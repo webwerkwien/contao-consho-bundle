@@ -7,6 +7,8 @@ use Contao\StringUtil;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
+use Symfony\Contracts\Service\ResetInterface;
+use Webwerkwien\ContaoConshoBundle\Customer\CustomerType;
 
 /**
  * Turns "who is looking" into "how this shop prices for them" (C-4).
@@ -25,20 +27,50 @@ use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInt
  * on the back end start page. Skipping and reporting are separate on purpose:
  * a front-end request must not depend on the operator having read a finding.
  */
-final class PriceAudienceResolver
+final class PriceAudienceResolver implements ResetInterface
 {
+    /**
+     * The shop's customer type and net price groups, read once per request:
+     * a checkout asks for its audience many times while it renders. Cleared
+     * between requests of a long-running worker (kernel.reset).
+     *
+     * @var array<int, array<string, mixed>|false>
+     */
+    private array $settings = [];
+
     public function __construct(
         private readonly TokenStorageInterface $tokens,
         private readonly Connection $connection,
     ) {
     }
 
+    public function reset(): void
+    {
+        $this->settings = [];
+    }
+
     public function forShop(int $shopId, string $currency = '', int $now = 0): PriceAudience
     {
         $user = $this->tokens->getToken()?->getUser();
+        $settings = $this->settings[$shopId] ??= $this->connection->fetchAssociative(
+            'SELECT customerType, netPriceGroups FROM tl_consho_shop WHERE id = :id',
+            ['id' => $shopId],
+        );
+
+        /*
+         * A shop for businesses only offers nothing to consumers. The Austrian
+         * price marking act covers offers "Verbrauchern von Unternehmern"
+         * only (§ 1 Abs 1 PrAG), so its gross rule (§ 9 Abs 1) does not reach
+         * it, and everybody reads net — a guest too. Which price is asked
+         * stays the visitor's own: only how it reads changes.
+         *
+         * BusinessOnlyIssueSource warns while consumers can still buy there;
+         * as long as they can, the shop does offer to them.
+         */
+        $businessOnly = false !== $settings && CustomerType::Business === CustomerType::of($settings['customerType'] ?? null);
 
         if (!$user instanceof FrontendUser) {
-            return PriceAudience::guest();
+            return $businessOnly ? new PriceAudience([], true) : PriceAudience::guest();
         }
 
         /*
@@ -54,26 +86,24 @@ final class PriceAudienceResolver
         ));
 
         if ([] === $groups) {
-            return PriceAudience::guest();
+            return $businessOnly ? new PriceAudience([], true) : PriceAudience::guest();
         }
+
+        $netPriceGroup = $this->inNetPriceGroup($groups, false === $settings ? null : $settings['netPriceGroups']);
 
         return new PriceAudience(
             $groups,
-            $this->showsNet($groups, $shopId),
+            $businessOnly || $netPriceGroup,
             $this->labelOf($groups, $shopId, $currency, $now),
+            $netPriceGroup,
         );
     }
 
     /**
      * @param list<int> $groups
      */
-    private function showsNet(array $groups, int $shopId): bool
+    private function inNetPriceGroup(array $groups, mixed $selected): bool
     {
-        $selected = $this->connection->fetchOne(
-            'SELECT netPriceGroups FROM tl_consho_shop WHERE id = :id',
-            ['id' => $shopId],
-        );
-
         if (!\is_string($selected) || '' === $selected) {
             return false;
         }

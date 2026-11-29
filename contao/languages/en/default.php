@@ -104,7 +104,8 @@ $GLOBALS['TL_LANG']['CONSHO']['findings'] = [
     'customerPageLocksOut' => 'The page "%page%" (shop "%shop%") shows customers their orders or subscriptions, but it is protected without admitting these groups: %groups%. Their members get "access denied", with no entry in the log. Add the groups under "Protect page" in the site structure — on the parent page if the protection comes from there.',
     'orderPageProtected' => 'The order page "%page%" (shop "%shop%") is protected, but the shop allows orders without an account. A guest opens it from the link in the confirmation mail and gets "access denied" instead of their order. Remove "Protect page" from the page in the site structure — on the parent page if the protection comes from there.',
     'loginPageMissing' => 'Shop "%shop%": start points with protected customer pages but no published 401 page: %roots%. A visitor who is logged out sees Contao\'s generic error page instead of the login. Create a page of type "401 Not authenticated" with a login module directly below the start point and set "Redirect to last page visited" there — otherwise the customer lands on the module\'s redirect page after the login instead of their customer page.',
-    'accountPasswordPageMissing' => 'Shop "%shop%": start points without a "Lost password" page: %roots%. Guests therefore cannot create a customer account from their order on the order page. Create a published, unprotected page with Contao\'s "Lost password" module below the start point and select it on the start point under ""Lost password" page". A page below another start point does not count: the account would join the other shop\'s customer group.',
+    'loginLinkMissing' => 'Shop "%shop%": start points without a login page: %roots%. Buying in this shop needs a customer account — guest checkout is off, or a product is open to certain customer groups only. The product page and the checkout say so but link no login. Select the page with Contao\'s "Login" module on the start point under "Login page" and switch on "Redirect to last page visited" there, so the customer comes back afterwards.',
+    'accountPasswordPageMissing' =>'Shop "%shop%": start points without a "Lost password" page: %roots%. Guests therefore cannot create a customer account from their order on the order page. Create a published, unprotected page with Contao\'s "Lost password" module below the start point and select it on the start point under ""Lost password" page". A page below another start point does not count: the account would join the other shop\'s customer group.',
     'cancellationPageMissing' =>'Shop "%shop%" sells subscriptions, but these start points have no reachable page with "Cancel contracts here": %roots%. On the start point under "\'Cancel contracts here\' page" choose a published page without login that carries the element "Cancel contracts here". Whether § 312k BGB applies to the shop is for you to judge.',
     'mandateMethodUnavailable' => 'Subscriptions in the shop "%shop%" are charged through a payment method that is no longer available: %count% (%numbers%). Their follow-up orders go "on account". Once the method is published and assigned to the shop again, they are charged again.',
     'subscriptionsSuspended' => 'Subscriptions on hold in shop "%shop%": %count% (%numbers%). An invoice is open past its payment term and grace period, and the access is on hold. Consho neither cancels nor sends reminders; once the payment is recorded in the order, the subscription comes back by itself.',
@@ -137,7 +138,7 @@ $GLOBALS['TL_LANG']['CONSHO']['findings'] = [
     'reverseChargeNoteMissing' => 'Shop configuration "%shop%" can issue reverse charge invoices (a VAT ID and delivery countries outside the home country) but has no note for them. Such an invoice would go out without one. The operator sets the wording, at the shop under "Reverse charge note".',
     'deliveryTimeMissing' => 'Shop configuration "%shop%" issues the invoice at the purchase with a selected payment method (prepayment, for instance) but has no delivery time. Such an invoice is written before shipping and should state the expected delivery period; without a delivery time it stays empty. Set "Delivery time from/to (working days)" at the shop.',
     'noticeParamStripped' => 'The environment variable QUERY_PARAMS_ALLOW_LIST is set and does not let these parameters through: %param%. The shared cache strips them before the request arrives — the checkout then never leaves its first step, every link to an order page ends in a 404, and a refused add reaches the visitor as silence. Add "consho_.*" to the list.',
-    'businessShopOpen' => 'By its customer type the shop "%shop%" sells to businesses only, but others can buy too: %reasons%. In Consho a business is whoever is in a net price group of the shop (through a verified VAT ID or set by you). A consumer buying here gets neither a withdrawal right nor the guarantee notice. Switch guest checkout off and limit prices and subscription rules to the net price groups — or set the customer type to "Consumers".',
+    'businessShopOpen' => 'By its customer type the shop "%shop%" sells to businesses only, but others can buy too: %reasons%. In Consho a business is whoever is in a net price group of the shop (through a verified VAT ID or set by you). A consumer buying here gets neither a withdrawal right nor the guarantee notice, and prices read net to everybody — the Austrian price marking act allows that only while the shop offers nothing to consumers (§ 1 Abs. 1, § 9 Abs. 1 PrAG). Switch guest checkout off and limit prices and subscription rules to the net price groups — or set the customer type to "Consumers".',
     'businessWithdrawalPageSet' => 'The shop "%shop%" sells to businesses only, but these start points still name a "Withdraw from contract" page: %roots%. Orders from the switch on carry no withdrawal right; orders from before keep their period, and their withdrawal still runs through this page. Consho changes no pages; clear the selection only once none of those periods is running.',
 ];
 
@@ -1304,6 +1305,10 @@ $GLOBALS['TL_LANG']['CONSHO']['subscription'] = [
     'oneTimeSale' => 'One-time purchase',
     'choose' => 'Plan',
     'accountRequired' => 'A subscription needs a customer account. You sign in or register at the checkout.',
+    // The same on the checkout page itself, where "at the checkout" points
+    // nowhere; the login link next to it, or the login module on the page,
+    // says what to do.
+    'accountRequiredCheckout' => 'A subscription needs a customer account.',
     // Abo-7b (P70).
     'renewalRefused' => 'The licence of subscription %s can no longer be renewed. Please remove the line from your basket.',
 ];
@@ -1404,6 +1409,13 @@ $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['intro'] = '"%s" is avai
 $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['button'] = 'To the article';
 $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['once'] = 'This message comes only once. Your request is done.';
 $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['confirm'] = 'The link also lets you confirm your e-mail address: signed in with your customer account, on the article\'s page. This works for 24 hours; the article itself stays reachable.';
+// Where the buy button goes because no plan is open to the visitor.
+$GLOBALS['TL_LANG']['CONSHO']['planAccess'] = [
+    'login' => 'This product is available with a customer account only.',
+    'loginLink' => 'Log in or register',
+    'account' => 'This product is not available with your customer account.',
+];
+
 $GLOBALS['TL_LANG']['CONSHO']['stockNotice'] = [
     'subscribe' => 'Notify me when back',
     'unsubscribe' => 'Stop notifying me',

@@ -43,6 +43,32 @@ class SubscriptionOffers
     }
 
     /**
+     * Whether the article is sold, but nothing of it to these groups: plans
+     * exist, each limited to other customer groups, and no one-time sale. The
+     * product page says so instead of a buy button that every click would
+     * refuse.
+     *
+     * @param list<int> $groups
+     */
+    public function closedTo(int $articleId, array $groups): bool
+    {
+        return [] === $this->offered($articleId, $groups) && [] !== $this->sold($articleId);
+    }
+
+    /**
+     * Every plan the article is sold with, in the operator's order, whoever
+     * looks — no one-time entry. A closed product page names them with their
+     * prices: what is advertised may be shown, gross where consumers look
+     * (§ 13 Abs 1, § 9 Abs 1 PrAG).
+     *
+     * @return array<int, SubscriptionRule>
+     */
+    public function sold(int $articleId): array
+    {
+        return $this->rules->byIds($this->saleModes->of($articleId)->rules);
+    }
+
+    /**
      * @param list<int> $groups
      */
     public function allows(int $articleId, int $ruleId, array $groups): bool

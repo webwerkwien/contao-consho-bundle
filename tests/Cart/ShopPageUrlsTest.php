@@ -7,8 +7,13 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\PageModel;
 use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Doctrine\DBAL\DriverManager;
 use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
+use Webwerkwien\ContaoConshoBundle\Customer\StartPointPage;
+use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopResolver;
 
 /**
@@ -118,6 +123,112 @@ class ShopPageUrlsTest extends TestCase
         $urls->expects(self::never())->method('generate');
 
         self::assertNull($this->cartPageUrl($this->frameworkWithRoot(0), $urls)->checkoutOfPage($this->subpage()));
+    }
+
+    /**
+     * Contao's login module follows `?redirect=` only when the address is
+     * signed by its URI signer (ModuleLogin) — a check against the same
+     * signer, not a look at the string.
+     */
+    public function testDieAnmeldeseiteMitSigniertemRueckweg(): void
+    {
+        $signer = new UriSigner('geheim');
+        // Two parameters: unencoded, the second would become the login page's own.
+        $back = 'https://example.com/produkt/modul.html?variant=4&plan=9';
+
+        $login = $this->loginPageUrls($signer)->loginOfPage($this->subpage(), $back);
+
+        self::assertIsString($login);
+        self::assertStringStartsWith('https://example.com/anmelden.html?', $login);
+        self::assertTrue($signer->check($login), 'signiert');
+        parse_str((string) parse_url($login, PHP_URL_QUERY), $query);
+        self::assertSame($back, $query['redirect'] ?? null);
+        self::assertFalse((new UriSigner('anders'))->check($login), 'mit einem anderen Schlüssel nicht');
+    }
+
+    public function testDieAnmeldeseiteOhneRueckwegOderOhneSigniererBleibtSchlicht(): void
+    {
+        self::assertSame('https://example.com/anmelden.html', $this->loginPageUrls(new UriSigner('geheim'))->loginOfPage($this->subpage()));
+        self::assertSame('https://example.com/anmelden.html', $this->loginPageUrls(null)->loginOfPage($this->subpage(), 'https://example.com/x.html'));
+    }
+
+    public function testOhneAnmeldeseiteKeineAdresse(): void
+    {
+        self::assertNull($this->loginPageUrls(new UriSigner('geheim'), 0)->loginOfPage($this->subpage(), 'https://example.com/x.html'));
+    }
+
+    public function testEineUnveroeffentlichteAnmeldeseiteWirdNichtVerlinkt(): void
+    {
+        self::assertNull($this->loginPageUrls(new UriSigner('geheim'), published: false)->loginOfPage($this->subpage(), 'https://example.com/x.html'));
+        self::assertNull($this->loginPageUrls(null, published: false)->loginOfPage($this->subpage()));
+    }
+
+    /**
+     * Wired as in the container, the link asks StartPointPage — the note's
+     * own test — not only the page's published flag: an expired page is not
+     * linked although it is published.
+     */
+    public function testMitDerStartpunktPruefungZaehltDasZeitfenster(): void
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        DcaSchema::createCore($connection, 'tl_page');
+        $connection->insert('tl_page', ['id' => self::ROOT, 'pid' => 0, 'type' => 'root', 'published' => 1, 'consho_loginPage' => 9]);
+        $connection->insert('tl_page', ['id' => 9, 'pid' => self::ROOT, 'type' => 'regular', 'published' => 1]);
+
+        $urls = $this->loginPageUrls(null, startPointPages: new StartPointPage($connection));
+        self::assertSame('https://example.com/anmelden.html', $urls->loginOfPage($this->subpage()));
+
+        $connection->update('tl_page', ['stop' => (string) (time() - 60)], ['id' => 9]);
+        self::assertNull($urls->loginOfPage($this->subpage()), 'abgelaufen, obwohl veröffentlicht');
+    }
+
+    /**
+     * The check as Contao's login module makes it (ModuleLogin::generate()):
+     * not on the URL as built, but rebuilt from the request — scheme and host,
+     * base URL, path info, and the raw query string. With a login page that
+     * already carries a parameter.
+     */
+    public function testDieSignaturHaeltDiePruefungDesLoginModulsAus(): void
+    {
+        $signer = new UriSigner('geheim');
+        $back = 'https://example.com/produkt/modul.html?variant=4&plan=9';
+
+        $login = $this->loginPageUrls($signer, loginUrl: 'https://example.com/anmelden.html?lang=de')->loginOfPage($this->subpage(), $back);
+        self::assertIsString($login);
+
+        $request = Request::create($login);
+        $rebuilt = $request->getSchemeAndHttpHost().$request->getBaseUrl().$request->getPathInfo()
+            .(null !== ($qs = $request->server->get('QUERY_STRING')) ? '?'.$qs : '');
+
+        self::assertTrue($signer->check($rebuilt));
+        self::assertSame($back, $request->query->get('redirect'));
+        self::assertSame('de', $request->query->get('lang'), 'der eigene Parameter der Seite bleibt');
+    }
+
+    private function loginPageUrls(UriSigner|null $signer, int $loginPageId = 9, bool $published = true, string $loginUrl = 'https://example.com/anmelden.html', StartPointPage|null $startPointPages = null): ShopPageUrls
+    {
+        $root = $this->createMock(PageModel::class);
+        $root->method('__get')->willReturnMap([['id', self::ROOT], ['rootId', self::ROOT]]);
+        $root->method('row')->willReturn(['id' => self::ROOT, 'consho_cartPage' => 7, 'consho_loginPage' => $loginPageId]);
+
+        $loginPage = $this->createMock(PageModel::class);
+        $loginPage->method('__get')->willReturnMap([['id', 9], ['published', $published]]);
+        $pages = $this->createMock(Adapter::class);
+        $pages->method('__call')->willReturnCallback(
+            static fn (string $method, array $arguments): PageModel|null => match (true) {
+                'findByPk' === $method && self::ROOT === $arguments[0] => $root,
+                'findById' === $method && 9 === $arguments[0] => $loginPage,
+                default => null,
+            },
+        );
+
+        $framework = $this->createMock(ContaoFramework::class);
+        $framework->method('getAdapter')->willReturn($pages);
+
+        $urls = $this->createMock(ContentUrlGenerator::class);
+        $urls->method('generate')->willReturnCallback(static fn (object $page): string => $page === $loginPage ? $loginUrl : 'https://example.com/anders.html');
+
+        return new ShopPageUrls($framework, new ShopResolver($framework), $urls, $signer, $startPointPages);
     }
 
     private function subpage(): PageModel

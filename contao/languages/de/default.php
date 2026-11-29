@@ -104,7 +104,8 @@ $GLOBALS['TL_LANG']['CONSHO']['findings'] = [
     'customerPageLocksOut' => 'Die Seite „%page%" (Shop „%shop%") zeigt Kunden ihre Bestellungen oder Abos, ist aber geschützt, ohne diese Gruppen zuzulassen: %groups%. Deren Mitglieder bekommen „Zugriff verweigert", ohne Eintrag im Log. In der Seitenstruktur unter „Zugriffsschutz" die Gruppen ergänzen — auch auf der Elternseite, wenn der Schutz von dort kommt.',
     'orderPageProtected' => 'Die Bestellseite „%page%" (Shop „%shop%") ist geschützt, der Shop erlaubt aber Bestellungen ohne Konto. Ein Gast öffnet sie über den Link in der Bestätigungsmail und bekommt „Zugriff verweigert" statt seiner Bestellung. In der Seitenstruktur den „Zugriffsschutz" der Seite entfernen — auch auf der Elternseite, wenn der Schutz von dort kommt.',
     'loginPageMissing' => 'Shop „%shop%": Startpunkte mit geschützten Kundenseiten, aber ohne veröffentlichte 401-Seite: %roots%. Wer abgemeldet eine solche Seite öffnet, sieht Contaos allgemeine Fehlerseite statt der Anmeldung. Direkt unter dem Startpunkt eine Seite vom Typ „401 Nicht authentifiziert" mit einem Login-Modul anlegen und dort „Zur zuletzt besuchten Seite" setzen — sonst landet der Kunde nach der Anmeldung auf der Weiterleitungsseite des Moduls statt auf seiner Kundenseite.',
-    'accountPasswordPageMissing' => 'Shop „%shop%": Startpunkte ohne Seite „Passwort vergessen": %roots%. Gäste können deshalb auf der Bestellseite kein Kundenkonto aus ihrer Bestellung anlegen. Legen Sie unter dem Startpunkt eine veröffentlichte, nicht geschützte Seite mit Contaos Modul „Passwort vergessen" an und wählen Sie sie am Startpunkt unter „Seite „Passwort vergessen"". Eine Seite unter einem anderen Startpunkt zählt nicht: Das Konto käme sonst in die Kundengruppe des anderen Shops.',
+    'loginLinkMissing' => 'Shop „%shop%": Startpunkte ohne Anmeldeseite: %roots%. In diesem Shop braucht ein Kauf ein Kundenkonto — die Gastbestellung ist aus, oder ein Produkt steht nur bestimmten Kundengruppen offen. Produktseite und Kasse sagen das, verlinken aber keine Anmeldung. Wählen Sie am Startpunkt unter „Anmeldeseite" die Seite mit Contaos Modul „Login" und schalten Sie dort „Weiterleitung zur zuletzt besuchten Seite" ein, damit der Kunde danach zurückkommt.',
+    'accountPasswordPageMissing' =>'Shop „%shop%": Startpunkte ohne Seite „Passwort vergessen": %roots%. Gäste können deshalb auf der Bestellseite kein Kundenkonto aus ihrer Bestellung anlegen. Legen Sie unter dem Startpunkt eine veröffentlichte, nicht geschützte Seite mit Contaos Modul „Passwort vergessen" an und wählen Sie sie am Startpunkt unter „Seite „Passwort vergessen"". Eine Seite unter einem anderen Startpunkt zählt nicht: Das Konto käme sonst in die Kundengruppe des anderen Shops.',
     'cancellationPageMissing' =>'Shop „%shop%" verkauft Abos, aber diese Startpunkte haben keine erreichbare Seite mit „Verträge hier kündigen": %roots%. Am Startpunkt unter „Seite ‚Verträge hier kündigen‘" eine veröffentlichte Seite ohne Anmeldepflicht wählen, auf der das Element „Verträge hier kündigen" steht. Ob § 312k BGB für den Shop gilt, beurteilen Sie.',
     'mandateMethodUnavailable' => 'Abos im Shop „%shop%" buchen über eine Zahlungsart ab, die nicht mehr verfügbar ist: %count% (%numbers%). Ihre Folgebestellungen gehen „Auf Rechnung". Ist die Zahlungsart wieder veröffentlicht und dem Shop zugeordnet, wird wieder abgebucht.',
     'subscriptionsSuspended' => 'Ruhende Abos im Shop „%shop%": %count% (%numbers%). Eine Rechnung ist über Zahlungsziel und Nachfrist offen, der Zugang ruht. Consho kündigt nicht und mahnt nicht; sobald die Zahlung in der Bestellung erfasst ist, lebt das Abo von selbst wieder auf.',
@@ -137,7 +138,7 @@ $GLOBALS['TL_LANG']['CONSHO']['findings'] = [
     'reverseChargeNoteMissing' => 'Die Shop-Konfiguration „%shop%" kann Rechnungen mit Reverse Charge ausstellen (UID-Nummer und Lieferländer außerhalb des Heimatlands), hat aber keinen Hinweis dafür. Eine solche Rechnung ginge ohne Hinweis hinaus. Den Wortlaut legt der Betreiber fest, am Shop unter „Hinweis bei Reverse Charge".',
     'deliveryTimeMissing' => 'Die Shop-Konfiguration „%shop%" stellt mit einer gewählten Zahlungsart die Rechnung schon beim Kauf aus (etwa Vorkasse), hat aber keine Lieferzeit. Eine solche Rechnung entsteht vor dem Versand und soll den voraussichtlichen Lieferzeitraum nennen; ohne Lieferzeit bleibt die Angabe leer. Am Shop unter „Lieferzeit ab/bis (Werktage)" eintragen.',
     'noticeParamStripped' => 'Die Umgebungsvariable QUERY_PARAMS_ALLOW_LIST ist gesetzt und lässt diese Parameter nicht durch: %param%. Der geteilte Cache entfernt sie, bevor die Anfrage ankommt — der Checkout kommt dann nicht über den ersten Schritt, jeder Link zur Bestellseite endet mit 404, und eine abgelehnte Hinzufügung erscheint wortlos. Tragen Sie „consho_.*" in die Liste ein.',
-    'businessShopOpen' => 'Der Shop „%shop%" verkauft laut Kundentyp nur an Unternehmen, aber auch andere können kaufen: %reasons%. Als Unternehmer gilt in Consho nur, wer in einer Nettopreis-Gruppe des Shops ist (über eine geprüfte UID oder von Ihnen gesetzt). Ein Verbraucher, der hier kauft, bekommt weder Widerrufsrecht noch Gewährleistungs-Mitteilung. Gastbestellung ausschalten und Preise und Abo-Regeln auf die Nettopreis-Gruppen beschränken — oder den Kundentyp auf „Verbraucher" stellen.',
+    'businessShopOpen' => 'Der Shop „%shop%" verkauft laut Kundentyp nur an Unternehmen, aber auch andere können kaufen: %reasons%. Als Unternehmer gilt in Consho nur, wer in einer Nettopreis-Gruppe des Shops ist (über eine geprüfte UID oder von Ihnen gesetzt). Ein Verbraucher, der hier kauft, bekommt weder Widerrufsrecht noch Gewährleistungs-Mitteilung, und die Preise stehen für alle netto — das erlaubt das Preisauszeichnungsgesetz nur, solange der Shop Verbrauchern nichts anbietet (§ 1 Abs. 1, § 9 Abs. 1 PrAG). Gastbestellung ausschalten und Preise und Abo-Regeln auf die Nettopreis-Gruppen beschränken — oder den Kundentyp auf „Verbraucher" stellen.',
     'businessWithdrawalPageSet' => 'Der Shop „%shop%" verkauft nur an Unternehmen, an diesen Startpunkten ist aber noch eine Seite „Vertrag widerrufen" gewählt: %roots%. Bestellungen ab der Umstellung haben kein Widerrufsrecht; Bestellungen von davor behalten ihre Frist, und ihr Widerruf läuft weiter über diese Seite. Consho ändert keine Seiten; die Auswahl erst leeren, wenn keine dieser Fristen mehr läuft.',
 ];
 
@@ -1319,6 +1320,10 @@ $GLOBALS['TL_LANG']['CONSHO']['subscription'] = [
     'oneTimeSale' => 'Einmalkauf',
     'choose' => 'Modell',
     'accountRequired' => 'Für ein Abo brauchen Sie ein Kundenkonto. Sie melden sich in der Kasse an oder registrieren sich dort.',
+    // The same on the checkout page itself, where "in der Kasse" points
+    // nowhere; the login link next to it, or the login module on the page,
+    // says what to do.
+    'accountRequiredCheckout' => 'Für ein Abo brauchen Sie ein Kundenkonto.',
     // Abo-7b (P70).
     'renewalRefused' => 'Die Lizenz von Abo %s lässt sich nicht mehr verlängern. Bitte entfernen Sie die Zeile im Warenkorb.',
 ];
@@ -1421,6 +1426,13 @@ $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['intro'] = '„%s" ist w
 $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['button'] = 'Zum Artikel';
 $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['once'] = 'Diese Nachricht kommt nur einmal. Ihr Wunsch ist damit erledigt.';
 $GLOBALS['TL_LANG']['CONSHO']['mail']['stockAvailable']['confirm'] = 'Über den Link können Sie zugleich Ihre E-Mail-Adresse bestätigen: angemeldet mit Ihrem Kundenkonto, auf der Seite des Artikels. Das geht 24 Stunden lang; der Artikel selbst bleibt erreichbar.';
+// Where the buy button goes because no plan is open to the visitor.
+$GLOBALS['TL_LANG']['CONSHO']['planAccess'] = [
+    'login' => 'Dieses Produkt ist nur mit Kundenkonto erhältlich.',
+    'loginLink' => 'Anmelden oder registrieren',
+    'account' => 'Mit Ihrem Kundenkonto ist dieses Produkt nicht erhältlich.',
+];
+
 $GLOBALS['TL_LANG']['CONSHO']['stockNotice'] = [
     'subscribe' => 'Benachrichtigen, wenn wieder da',
     'unsubscribe' => 'Nicht mehr benachrichtigen',

@@ -288,6 +288,25 @@ class ProductDetailPurchaseTest extends TestCase
         self::assertMatchesRegularExpression('/\(\s*"CONSHO\.stock\."\s*~\s*stock\.state\s*\)\|trans/', $markup);
     }
 
+    /**
+     * No plan open to the visitor: purchase.articleId is null, so the notice
+     * must stand outside the buy button's condition. The key is composed from
+     * the state; the link only with an address.
+     */
+    public function testDerHinweisZumGeschlossenenAngebotStehtVorDemKaufknopf(): void
+    {
+        $markup = $this->markup();
+
+        $hinweis = strpos($markup, '{% if planAccess|default(null) %}');
+        $knopf = strpos($markup, '{% if purchase.articleId %}');
+
+        self::assertIsInt($hinweis);
+        self::assertIsInt($knopf);
+        self::assertLessThan($knopf, $hinweis);
+        self::assertMatchesRegularExpression('/\(\s*"CONSHO\.planAccess\."\s*~\s*planAccess\.state\s*\)\|trans/', $markup);
+        self::assertMatchesRegularExpression('/\{%-?\s*if planAccess\.url\s*%\}\s*<a href="\{\{ planAccess\.url \}\}">/', $markup);
+    }
+
     public function testDieModellwahlStehtImKaufformularUnterDemNamenDerRoute(): void
     {
         // Abo-2 (P10): AddToCartController reads `subscriptionRule`. If the

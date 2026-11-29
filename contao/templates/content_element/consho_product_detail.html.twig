@@ -11,7 +11,8 @@
     minPurchase, purchaseSteps), partial (Twig path or ''), notice (CartNotice
     or null — the reason a previous add was refused, C-3c), plans (list of
     {rule, label — null for the one-time sale, price, terms, checked}; empty
-    unless a subscription is offered, Abo-2), customFields (list of
+    unless a subscription is offered, Abo-2 — or sold, for a closed offer:
+    planAccess, then shown as a list), customFields (list of
     CustomFieldView — alias, title, type, value, formatted, yes; ZW-4).
 
     Order matters: the warnings and the age notice stand next to the price,
@@ -233,6 +234,25 @@
                         <button type="submit">{{ "CONSHO.stockNotice.subscribe"|trans({}, "contao_default") }}</button>
                     {% endif %}
                 </form>
+            {% endif %}
+        {% endif %}
+
+        {#- No plan open to this visitor: why, where the buy button went. The
+           login link carries the way back to this product (signed). #}
+        {% if planAccess|default(null) %}
+            <p class="consho-detail__plan-access">
+                {{- ("CONSHO.planAccess." ~ planAccess.state)|trans({}, "contao_default") -}}
+                {%- if planAccess.url %} <a href="{{ planAccess.url }}">{{ "CONSHO.planAccess.loginLink"|trans({}, "contao_default") }}</a>{% endif -%}
+            </p>
+            {#- The plans with their prices, as the price area reads them (gross
+               or net). The first one stands up top already; a list only for
+               more than one. Not a choice: there is nothing to buy here. #}
+            {% if plans|default([])|length > 1 %}
+                <ul class="consho-detail__plan-prices">
+                    {% for plan in plans %}
+                        <li>{{ plan.label ?? "CONSHO.subscription.oneTimeSale"|trans({}, "contao_default") }} — {{ plan.price }}{% if plan.terms %} <small>{{ plan.terms }}</small>{% endif %}</li>
+                    {% endfor %}
+                </ul>
             {% endif %}
         {% endif %}
 

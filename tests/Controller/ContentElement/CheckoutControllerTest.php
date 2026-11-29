@@ -26,6 +26,7 @@ use Symfony\Component\DependencyInjection\ServiceLocator;
 use Symfony\Component\HttpFoundation\Cookie;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Contao\FrontendUser;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -121,6 +122,10 @@ class CheckoutControllerTest extends TestCase
 
     /** Set to 0 means: the start point names no order page. */
     private int $orderPage = self::ORDER_PAGE;
+
+    private int $loginPage = 0;
+
+    private PageModel|null $checkoutPageModel = null;
 
     /**
      * Exactly 43 base64url characters. CartToken::fromRequest() filters for
@@ -800,6 +805,27 @@ class CheckoutControllerTest extends TestCase
         self::assertNull($this->render()['warranty_url']);
     }
 
+    /**
+     * With a login page on the start point the notice links it, signed, with
+     * the way back to the checkout — without the step, which starts anew.
+     */
+    public function testOhneGastbestellungFuehrtDerLinkZurAnmeldungUndZurueck(): void
+    {
+        $this->guestCheckout = false;
+        $this->loginPage = self::ORDER_PAGE;
+
+        // A host the visitor sent must not become the signed way back.
+        $url = $this->render(step: 2, host: 'attacker.example')['login_url'];
+
+        self::assertIsString($url);
+        self::assertTrue((new UriSigner('geheim'))->check($url));
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        self::assertSame('https://example.org/kasse.html', $query['redirect'] ?? null);
+
+        $this->loginPage = 0;
+        self::assertNull($this->render()['login_url'], 'ohne Anmeldeseite kein Link');
+    }
+
     public function testOhneGastbestellungIstDerGrundDerShop(): void
     {
         $this->guestCheckout = false;
@@ -1331,6 +1357,40 @@ class CheckoutControllerTest extends TestCase
         self::assertFalse($übergeben[11], 'kein Geschäftskunde');
     }
 
+    /**
+     * A shop for businesses only reads net to a guest as well (§ 1 Abs 1
+     * PrAG) — but the net display is no evidence of a business customer:
+     * the consent is still asked, and the order is not marked as a business's.
+     */
+    public function testImShopNurFuerUnternehmenLiestDerGastNettoUndBleibtOhneNachweis(): void
+    {
+        $übergeben = [];
+        $this->purchaseHandler = $this->createMock(PurchaseHandlerInterface::class);
+        $this->purchaseHandler->method('place')->willReturnCallback(
+            static function (...$args) use (&$übergeben): PlacedOrder {
+                $übergeben = $args;
+
+                return new PlacedOrder(77, str_repeat('a', 64));
+            },
+        );
+
+        $this->digital = true;
+        $this->kaufbereitDigital();
+        $this->cartConnection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => self::SHOP]);
+
+        $data = $this->render(step: 3);
+        self::assertTrue($data['review_net'], 'netto mit „zzgl. USt.“');
+        self::assertTrue($data['digital_consent'], 'kein Nachweis eines Unternehmens');
+
+        $this->post([
+            'consho_checkout_block' => 'review',
+            'consho_fingerprint' => $this->fingerprint(),
+            'consho_digital_consent' => '1',
+        ], step: 3);
+
+        self::assertFalse($übergeben[11], 'kein Geschäftskunde');
+    }
+
     public function testOhneZustimmungWirdTrotzdemBestellt(): void
     {
         $this->digital = true;
@@ -1730,11 +1790,11 @@ class CheckoutControllerTest extends TestCase
     /**
      * @return array<string, mixed>
      */
-    private function render(int $steps = 3, int $step = 1): array
+    private function render(int $steps = 3, int $step = 1, string $host = 'example.org'): array
     {
         $template = $this->template();
         $request = Request::create(
-            \sprintf('https://example.org/kasse.html?consho_step=%d', $step),
+            \sprintf('https://%s/kasse.html?consho_step=%d', $host, $step),
             'GET',
             [],
             [CartToken::NAME => $this->token],
@@ -1782,7 +1842,12 @@ class CheckoutControllerTest extends TestCase
     private function urlGenerator(): ContentUrlGenerator
     {
         $urls = $this->createMock(ContentUrlGenerator::class);
-        $urls->method('generate')->willReturn('https://example.org/bestellung.html');
+        // The checkout page has its own address: the way back after the login
+        // must be the generated one, not the request's.
+        // The order page shares the page double's id, so the instance decides.
+        $urls->method('generate')->willReturnCallback(
+            fn (PageModel $page): string => $page === $this->checkoutPageModel ? 'https://example.org/kasse.html' : 'https://example.org/bestellung.html',
+        );
 
         return $urls;
     }
@@ -1791,7 +1856,7 @@ class CheckoutControllerTest extends TestCase
     {
         $page = $this->createMock(PageModel::class);
         $page->method('__get')->willReturnCallback(
-            static fn (string $key): mixed => ['id' => self::PAGE, 'type' => 'regular', 'rootId' => self::ROOT, 'language' => 'de'][$key] ?? null,
+            static fn (string $key): mixed => ['id' => self::PAGE, 'type' => 'regular', 'rootId' => self::ROOT, 'language' => 'de', 'published' => true][$key] ?? null,
         );
 
         // __isset, not just __get — see ProductListAudienceTest.
@@ -1807,7 +1872,7 @@ class CheckoutControllerTest extends TestCase
             static fn (string $key): mixed => ['id' => self::ROOT, 'type' => 'root', 'rootId' => self::ROOT, 'language' => 'de'][$key] ?? null,
         );
         $root->method('__isset')->willReturn(true);
-        $root->method('row')->willReturn(['consho_shop' => self::SHOP, 'consho_currency' => 'EUR', 'consho_orderPage' => $this->orderPage, 'consho_warrantyPage' => self::ORDER_PAGE]);
+        $root->method('row')->willReturn(['consho_shop' => self::SHOP, 'consho_currency' => 'EUR', 'consho_orderPage' => $this->orderPage, 'consho_warrantyPage' => self::ORDER_PAGE, 'consho_loginPage' => $this->loginPage]);
 
         $shop = $this->createMock(ShopModel::class);
         $shop->method('__get')->willReturnCallback(
@@ -1834,7 +1899,8 @@ class CheckoutControllerTest extends TestCase
          */
         $shop->method('__isset')->willReturn(true);
 
-        $pages = [self::PAGE => $this->page(), self::ROOT => $root, self::ORDER_PAGE => $this->page()];
+        $this->checkoutPageModel = $this->page();
+        $pages = [self::PAGE => $this->checkoutPageModel, self::ROOT => $root, self::ORDER_PAGE => $this->page()];
 
         $pageAdapter = $this->createMock(Adapter::class);
         $pageAdapter->method('__call')->willReturnCallback(
@@ -1866,7 +1932,7 @@ class CheckoutControllerTest extends TestCase
             new CheckoutReadiness($this->blockers),
             $this->createMock(DbalLegalTextSource::class),
             new CheckoutFingerprint(),
-            new ShopPageUrls($framework, new ShopResolver($framework), $this->urlGenerator()),
+            new ShopPageUrls($framework, new ShopResolver($framework), $this->urlGenerator(), new UriSigner('geheim')),
             new CartTitles($this->cartConnection),
             $this->purchaseHandler,
 

@@ -5,6 +5,54 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+## [0.9.4] – 2026-11-29
+
+### Before updating
+
+- Run `contao:migrate` afterwards: the start point gets the new column `consho_loginPage`.
+- A shop set to "Businesses only (B2B)" shows net prices to every visitor after the update, guests included. If
+  consumers can still buy there (finding `businessShopOpen`), set the shop up for businesses only first, or set the
+  customer type to "Consumers".
+
+### Added
+
+- Start point: new field "Login page" in the Consho legend. Select the page with Contao's "Login" module; product page
+  and checkout link it with a signed way back. A page a visitor who is not logged in cannot open (unpublished, outside
+  its start/stop window, protected itself or below a protected page, or under another start point) is not linked. To
+  return the customer to where they came from, switch on "Redirect to last page visited" in the login module.
+  (Abo-Zugang)
+- Configuration note `loginLinkMissing`: buying in a shop needs a customer account (guest checkout off, or a product
+  open to certain customer groups only), and a published start point names no login page such a visitor can open —
+  the same test as the link. (Abo-Zugang)
+
+### Changed
+
+- Product page: when every subscription plan of a product is limited to other customer groups and there is no one-time
+  sale, the buy button is no longer shown. A visitor who is not logged in reads "This product is available with a
+  customer account only" with a link to the login page; a logged-in member outside those groups reads "This product
+  is not available with your customer account". The template receives `planAccess` (`state`, `url`) for this.
+  (Abo-Zugang)
+- Checkout: the notice that a customer account is required links the login page, with the way back to the checkout.
+  The template receives `login_url`. (Abo-Zugang)
+- Product page of such a closed offer: the plans keep their price, read as for any other product — the first one in
+  the price area, all of them in a list below the notice when there are several (`consho-detail__plan-prices`).
+  `plans` then carries the plans the product is sold with. Prices limited to other customer groups stay hidden, and
+  no price reaches the schema.org markup. (Abo-Zugang)
+- **Shop for businesses only: prices read net to everybody**, guests and members outside the net price groups
+  included — in lists, on the product page, in the basket and in the checkout. The Austrian price marking act covers
+  offers to consumers only (§ 1 Abs. 1 PrAG); a consumer shop keeps gross prices for guests (§ 9 Abs. 1 PrAG). The net
+  display alone no longer counts as evidence of a business customer: the checkout still asks for the consent on
+  digital content unless the buyer is in a net price group or has a verified VAT ID. `PriceAudience` has a new
+  property `netPriceGroup`.
+- Finding `businessShopOpen`: also says that net prices are allowed only while the shop offers nothing to consumers.
+
+### Fixed
+
+- Checkout: the notice that a subscription needs a customer account no longer tells the customer to sign in "at the
+  checkout" on the checkout page itself; it has its own sentence (`CONSHO.subscription.accountRequiredCheckout`).
+
 ## [0.9.3] – 2026-11-28
 
 ### Changed

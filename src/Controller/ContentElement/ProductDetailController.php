@@ -18,6 +18,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Cart\CartNotice;
+use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
 use Webwerkwien\ContaoConshoBundle\Catalog\CatalogCacheTags;
 use Webwerkwien\ContaoConshoBundle\Catalog\CustomFieldDisplay;
 use Webwerkwien\ContaoConshoBundle\Catalog\DbalCatalogSchedule;
@@ -167,6 +168,9 @@ class ProductDetailController extends AbstractContentElementController
         // "Angaben" and in its partial. Optional like the ones above —
         // without it the page shows none.
         private readonly CustomFieldDisplay|null $customFields = null,
+        // The login page for an offer open only to certain customer groups.
+        // Optional like the ones above — without it the notice has no link.
+        private readonly ShopPageUrls|null $pageUrls = null,
     ) {
     }
 
@@ -307,7 +311,18 @@ class ProductDetailController extends AbstractContentElementController
         $articlePrice = $oneTime?->price;
         $variantPrices = $matrix->needsChoice() ? $this->variantPrices($main, $matrix, $currency, $country, $language, $fallback, $now, $audience) : [];
 
-        $plans = null === $offered ? [] : $this->plans($offered, $detail, $productId, $articlePrice, $currency, $country, $now, $audience, $language);
+        /*
+         * Sold, but no plan open to this visitor (see planAccess below). The
+         * page still names the plans with the price the visitor's own rows
+         * give — gross to a guest unless the shop sells to businesses only
+         * (PriceAudienceResolver): a shown price follows the price marking
+         * act whether it has to be shown or not (§ 13 Abs 1 PrAG). A row for
+         * other customer groups only shows nothing. Such a product is never
+         * sold once, so no price reaches the markup (ProductJsonLd).
+         */
+        $closed = !$matrix->needsChoice() && null !== $this->offers && $this->offers->closedTo($detail->articleId, $audience->groups);
+
+        $plans = null === $offered ? [] : $this->plans($closed ? $this->offers->sold($detail->articleId) : $offered, $detail, $productId, $articlePrice, $currency, $country, $now, $audience, $language);
 
         /*
          * A product not sold once shows its FIRST plan up top (P10) — the
@@ -363,10 +378,25 @@ class ProductDetailController extends AbstractContentElementController
         // request's PageModel (checked above); AbstractFragmentController's
         // own getPageModel() would only fetch the very same instance through
         // the page_finder service, for no benefit.
+        /*
+         * Sold, but no plan open to this visitor: every plan is limited to
+         * other customer groups (a business-only offer, say). The buy button
+         * goes — the add route would refuse each click with NotOffered — and
+         * the page says why: a guest is sent to the login page and back here,
+         * a member is told the account does not qualify. A logged-in member's
+         * page is private, so the guest's version is the one in the cache.
+         */
+        $user = $this->security?->getUser();
+        $member = $user instanceof FrontendUser ? $user : null;
+        $template->set('planAccess', $closed ? [
+            'state' => null === $member ? 'login' : 'account',
+            'url' => null === $member ? $this->pageUrls?->loginOfPage($page, $this->offerUrl($request, $matrix, $productId, $rootPageId)) : null,
+        ] : null);
+
         $template->set('purchase', [
             // Sold out: no buy button (G7); the refusal of the add route is the
             // belt to this.
-            'articleId' => $matrix->needsChoice() || false === $articleStock?->state->purchasable() ? null : $detail->articleId,
+            'articleId' => $closed || $matrix->needsChoice() || false === $articleStock?->state->purchasable() ? null : $detail->articleId,
             'minPurchase' => $detail->minPurchase,
             'purchaseSteps' => $detail->purchaseSteps,
             'pageId' => (int) $page->id,
@@ -400,8 +430,6 @@ class ProductDetailController extends AbstractContentElementController
          * the session — a logged-in member's page is private, so nothing of
          * this reaches the shared cache; a guest's page says "sign in".
          */
-        $user = $this->security?->getUser();
-        $member = $user instanceof FrontendUser ? $user : null;
         $template->set('stockNoticeResult', StockNoticeResult::fromQuery($request->query->all()[StockNoticeResult::PARAM] ?? null));
         $template->set('stockNotice', null === $this->notices || null === $articleStock || $articleStock->state->purchasable() ? null : [
             'articleId' => $detail->articleId,

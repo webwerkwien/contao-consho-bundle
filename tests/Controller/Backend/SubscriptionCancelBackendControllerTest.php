@@ -10,6 +10,7 @@ use Contao\DataContainer;
 use Contao\Message;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
@@ -26,10 +27,21 @@ use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationResult;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationSource;
 use Webwerkwien\ContaoConshoBundle\Cancellation\OperatorCancellationDates;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\SubscriptionCancelBackendController;
+use Webwerkwien\ContaoConshoBundle\Cart\CartPricer;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryState;
+use Webwerkwien\ContaoConshoBundle\Order\OrderBalance;
+use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
+use Webwerkwien\ContaoConshoBundle\Order\PaymentState;
+use Webwerkwien\ContaoConshoBundle\Pricing\ArticleTreeInterface;
+use Webwerkwien\ContaoConshoBundle\Pricing\CartLinePriceSource;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
+use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquency;
+use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLineTerms;
+use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLockInterface;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionOffers;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRenewal;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
 
 /**
  * The operator's cancellation in the back end (Abo-9, P128): the dates, the
@@ -38,6 +50,8 @@ use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
  */
 final class SubscriptionCancelBackendControllerTest extends TestCase
 {
+    use TaxFixture;
+
     private Connection $connection;
 
     /** @var list<array{string, string}> */
@@ -54,6 +68,12 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
 
     private bool $contractRenewable = true;
 
+    /** The real contract side instead of the double: SubscriptionRenewal against the schema. */
+    private bool $realRenewal = false;
+
+    /** @var array<int, string> outstanding amount by order, for the real overdue check */
+    private array $outstanding = [];
+
     private int $shortAt = 0;
 
     private int $keptAt = 0;
@@ -63,6 +83,9 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         DcaSchema::create($this->connection, 'tl_consho_subscription');
         DcaSchema::create($this->connection, 'tl_consho_shop');
+        DcaSchema::create($this->connection, 'tl_consho_order');
+        DcaSchema::create($this->connection, 'tl_consho_entitlement');
+        $this->connection->insert('tl_consho_order', ['id' => 90, 'orderNumber' => 'WEB-00096', 'grandTotal' => '2.4000']);
         $this->connection->executeStatement('CREATE TABLE tl_member (id INTEGER PRIMARY KEY, "groups" TEXT)');
         $this->connection->insert('tl_member', ['id' => 5, $this->connection->quoteSingleIdentifier('groups') => serialize(['3'])]);
         $this->connection->insert('tl_consho_shop', ['id' => 1, 'subscriptionOperatorDays' => 56]);
@@ -77,7 +100,7 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
         $this->connection->insert('tl_consho_subscription', [
             'id' => 1, 'subscriptionNumber' => 'WEB-00096-1', 'shop' => 1, 'member' => 5, 'product' => 7, 'rule' => 2,
             'state' => 'active', 'phase' => 'minimum', 'renewal' => 'sameTerm', 'termLength' => 1, 'termUnit' => 'year', 'billingInterval' => 12,
-            'startedAt' => $row['startedAt'], 'minimumEndsAt' => $this->shortAt, 'pausedMonths' => 0,
+            'startedAt' => $row['startedAt'], 'minimumEndsAt' => $this->shortAt, 'pausedMonths' => 0, 'firstOrder' => 90,
         ]);
 
         require __DIR__.'/../../../contao/languages/de/tl_consho_subscription.php';
@@ -140,6 +163,59 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
 
         self::assertFalse($this->lastRecorded()?->renewalHint);
         self::assertSame([], $this->offerGroups, 'die Angebotsseite wird gar nicht erst gefragt');
+    }
+
+    /**
+     * The hint against the real contract side, not a double: the controller
+     * hands SubscriptionRenewal::renewable() the row with the end it is about
+     * to set — the row alone renews itself (sameTerm, no end) and would never
+     * be renewable.
+     *
+     * @param array<string, mixed> $subscription
+     */
+    #[DataProvider('contracts')]
+    public function testVerlaengerungshinweisNachDerEchtenVertragsseite(array $subscription, bool $resting, bool $overdue, bool $purchaseCancelled, bool $hint): void
+    {
+        $this->realRenewal = true;
+
+        if ([] !== $subscription) {
+            $this->connection->update('tl_consho_subscription', $subscription, ['id' => 1]);
+        }
+
+        if ($resting) {
+            $this->connection->insert('tl_consho_entitlement', ['id' => 1, 'subscription' => 1, 'suspendedAt' => time() - 86_400]);
+        }
+
+        if ($overdue) {
+            $this->connection->insert('tl_consho_order', ['id' => 91, 'orderNumber' => 'WEB-00097', 'grandTotal' => '2.4000', 'subscription' => 1, 'paymentDueAt' => time() - 30 * 86_400]);
+            $this->outstanding[91] = '2.4000';
+        }
+
+        if ($purchaseCancelled) {
+            $this->connection->update('tl_consho_order', ['cancelledAt' => time() - 86_400], ['id' => 90]);
+        }
+
+        try {
+            $this->controller($this->post($this->keptAt, 'Grund'))($this->dc());
+            self::fail('POST leitet um');
+        } catch (RedirectResponseException) {
+        }
+
+        self::assertSame($hint, $this->lastRecorded()?->renewalHint);
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool, bool, bool, bool}>
+     */
+    public static function contracts(): iterable
+    {
+        yield 'verlängerbar' => [[], false, false, false, true];
+        yield 'pausiert' => [['state' => 'paused'], false, false, false, false];
+        yield 'ruht' => [['state' => 'suspended'], false, false, false, false];
+        yield 'schon verlängert' => [['renewedBy' => 2], false, false, false, false];
+        yield 'Berechtigung ruht' => [[], true, false, false, false];
+        yield 'Rechnung überfällig' => [[], false, true, false, false];
+        yield 'Kauf storniert' => [[], false, false, true, false];
     }
 
     /**
@@ -303,12 +379,34 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
             return 7 === $article && 2 === $rule;
         });
 
-        $renewal = $this->createMock(SubscriptionRenewal::class);
-        $renewal->method('renewable')->willReturnCallback(function (array $row): bool {
-            $this->renewalRows[] = $row;
+        if ($this->realRenewal) {
+            $balances = $this->createStub(OrderBalanceReaderInterface::class);
+            $balances->method('of')->willReturnCallback(fn (int $orderId): OrderBalance => new OrderBalance(
+                $this->outstanding[$orderId] ?? '0',
+                '0',
+                PaymentState::Open,
+                DeliveryState::Complete,
+                [],
+                true,
+            ));
 
-            return $this->contractRenewable;
-        });
+            // Only the contract side is asked; the pricer and the line terms
+            // serve the offer, which the hint does not use.
+            $renewal = new SubscriptionRenewal(
+                $this->connection,
+                new CartPricer($this->createStub(ArticleTreeInterface::class), $this->createStub(CartLinePriceSource::class), $this->grossCalculator()),
+                $this->createStub(SubscriptionOffers::class),
+                $this->createStub(SubscriptionLineTerms::class),
+                new SubscriptionDelinquency($this->connection, $this->createStub(SubscriptionLockInterface::class), $balances, new SubscriptionCalendar()),
+            );
+        } else {
+            $renewal = $this->createMock(SubscriptionRenewal::class);
+            $renewal->method('renewable')->willReturnCallback(function (array $row): bool {
+                $this->renewalRows[] = $row;
+
+                return $this->contractRenewable;
+            });
+        }
 
         return new SubscriptionCancelBackendController($this->connection, $security, $framework, $requests, $twig, new OperatorCancellationDates(new SubscriptionCalendar()), $recorder, $offers, $renewal);
     }

@@ -5,8 +5,10 @@ namespace Webwerkwien\ContaoConshoBundle\Cart;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\PageModel;
+use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Exception\ExceptionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Webwerkwien\ContaoConshoBundle\Customer\StartPointPage;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopResolver;
 
 /**
@@ -41,7 +43,42 @@ final class ShopPageUrls
         private readonly ContaoFramework $framework,
         private readonly ShopResolver $shops,
         private readonly ContentUrlGenerator $urls,
+        // For the way back after the login (loginOfPage). Optional for the
+        // tests built by hand; the container wires Contao's own signer.
+        private readonly UriSigner|null $signer = null,
+        // Whether a guest can open the login page — the same test as the note
+        // loginLinkMissing. Optional for the tests built by hand; without it
+        // only the page's own published flag is asked.
+        private readonly StartPointPage|null $startPointPages = null,
     ) {
+    }
+
+    /**
+     * The page with Contao's login module — where a visitor signs in to buy
+     * what only a customer account may (the product page, the checkout).
+     *
+     * With a way back: Contao's login module follows `?redirect=` only when
+     * the address is signed by its URI signer and the module has "Redirect to
+     * last page visited" on (ModuleLogin). Without that option the module
+     * takes its own redirect page, and the signed parameter does no harm.
+     */
+    public function loginOfPage(PageModel $page, string $back = ''): string|null
+    {
+        $root = $this->shops->rootOf($page);
+        // Only a page a guest can open (StartPointPage): an unpublished,
+        // expired or protected one would answer the link with an error, and
+        // the note loginLinkMissing counts it as missing too.
+        $login = match (true) {
+            null === $root => null,
+            null !== $this->startPointPages => $this->route($this->startPointPages->reachable((int) $root->id, 'consho_loginPage') ?? 0),
+            default => $this->route((int) ($root->row()['consho_loginPage'] ?? 0), true),
+        };
+
+        if (null === $login || '' === $back || null === $this->signer) {
+            return $login;
+        }
+
+        return $this->signer->sign($login.(str_contains($login, '?') ? '&' : '?').'redirect='.rawurlencode($back));
     }
 
     /**
@@ -143,7 +180,7 @@ final class ShopPageUrls
         return $this->route($pageId);
     }
 
-    private function route(int $pageId): string|null
+    private function route(int $pageId, bool $publishedOnly = false): string|null
     {
         if ($pageId < 1) {
             return null;
@@ -151,7 +188,7 @@ final class ShopPageUrls
 
         $page = $this->framework->getAdapter(PageModel::class)->findById($pageId);
 
-        if (!$page instanceof PageModel) {
+        if (!$page instanceof PageModel || ($publishedOnly && !$page->published)) {
             return null;
         }
 

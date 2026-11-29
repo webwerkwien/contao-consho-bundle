@@ -254,6 +254,13 @@ class CheckoutController extends AbstractContentElementController
             // requires an account" is untrue in a shop that welcomes guests —
             // there it is the subscription that asks for one.
             $template->set('login_reason', (bool) $shop->guestCheckout ? 'subscription' : 'shop');
+            // The shop's login page with the way back here, where set; the
+            // operator may also have put the login module on this page. The
+            // way back is the address the installation generates for this
+            // page, not the request's: the URL gets signed, and a host header
+            // the visitor sent would otherwise become a redirect the login
+            // module trusts. The step is dropped; the checkout starts anew.
+            $template->set('login_url', $this->pageUrls->loginOfPage($page, $this->pageUrls->ofPageId((int) $page->id) ?? ''));
 
             $response = $template->getResponse();
             $response->setPrivate();
@@ -550,8 +557,8 @@ class CheckoutController extends AbstractContentElementController
      */
     /**
      * Whether the buyer counts as a business (F-3): a net price group of the
-     * shop (the same audience that shows them net prices) or a verified VAT
-     * ID. Both are the shop's own evidence; a company name typed into the
+     * shop or a verified VAT ID — not the net display itself, which a shop
+     * for businesses only gives a guest as well. Both are the shop's own evidence; a company name typed into the
      * address is not.
      *
      * Treating a consumer as a business would skip a consent they are owed;
@@ -561,7 +568,7 @@ class CheckoutController extends AbstractContentElementController
      */
     private function isBusiness(object $shop, CheckoutState $state): bool
     {
-        return $this->audiences->forShop((int) $shop->id)->showsNet || $state->data->hasVerifiedVatId();
+        return $this->audiences->forShop((int) $shop->id)->netPriceGroup || $state->data->hasVerifiedVatId();
     }
 
     /**

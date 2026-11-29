@@ -21,13 +21,18 @@ namespace Webwerkwien\ContaoConshoBundle\Pricing;
 final class PriceAudience
 {
     /**
-     * @param list<int> $groups     the visitor's member groups — empty for a guest
-     * @param string    $groupLabel the groups that actually carry prices, for the hint
+     * @param list<int> $groups        the visitor's member groups — empty for a guest
+     * @param string    $groupLabel    the groups that actually carry prices, for the hint
+     * @param bool      $netPriceGroup whether the visitor is in a net price group of the shop — the
+     *                                 shop's evidence of a business customer (F-3). Not `showsNet`:
+     *                                 a shop for businesses only reads net to a guest as well, and a
+     *                                 guest is no evidence of anything.
      */
     public function __construct(
         public readonly array $groups = [],
         public readonly bool $showsNet = false,
         public readonly string $groupLabel = '',
+        public readonly bool $netPriceGroup = false,
     ) {
     }
 
@@ -35,8 +40,9 @@ final class PriceAudience
      * Nobody logged in: no group, gross, nothing to explain.
      *
      * Named rather than assembled at each call site, because it is a rule and
-     * not a default. Before a display can be net, someone has to be liable for
-     * the VAT they then add themselves — a guest never is.
+     * not a default: a guest may be a consumer, and prices offered to
+     * consumers read gross (§ 9 Abs 1 PrAG). The one exception is a shop for
+     * businesses only (PriceAudienceResolver), which offers nothing to them.
      */
     public static function guest(): self
     {

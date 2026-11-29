@@ -28,6 +28,7 @@ PaletteManipulator::create()
     ->addField('consho_cancellationPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_subscriptionsPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_passwordPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
+    ->addField('consho_loginPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_termsElement', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_withdrawalElement', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_privacyPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
@@ -194,6 +195,22 @@ $GLOBALS['TL_DCA']['tl_page']['fields']['consho_subscriptionsPage'] = [
  * this page the order page offers no account.
  */
 $GLOBALS['TL_DCA']['tl_page']['fields']['consho_passwordPage'] = [
+    'inputType' => 'pageTree',
+    'exclude' => true,
+    'foreignKey' => 'tl_page.title',
+    'eval' => ['fieldType' => 'radio', 'tl_class' => 'clr'],
+    'relation' => ['type' => 'hasOne', 'load' => 'lazy'],
+    'sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0],
+];
+
+/*
+ * The page with Contao's "Login" module — optional. The product page links it
+ * where a plan is open only to certain customer groups and the visitor is not
+ * signed in, the checkout where an account is required. Without it both say
+ * so without a link. The 401 page is no substitute: it is rendered for a
+ * refused request and has no address of its own to link.
+ */
+$GLOBALS['TL_DCA']['tl_page']['fields']['consho_loginPage'] = [
     'inputType' => 'pageTree',
     'exclude' => true,
     'foreignKey' => 'tl_page.title',

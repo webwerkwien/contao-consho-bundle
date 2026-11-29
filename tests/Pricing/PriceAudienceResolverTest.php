@@ -78,7 +78,9 @@ class PriceAudienceResolverTest extends TestCase
         $this->shop([3]);
 
         self::assertTrue($this->resolve([3])->showsNet);
+        self::assertTrue($this->resolve([3])->netPriceGroup);
         self::assertFalse($this->resolve([4])->showsNet);
+        self::assertFalse($this->resolve([4])->netPriceGroup);
         // One of the two is enough.
         self::assertTrue($this->resolve([4, 3])->showsNet);
     }
@@ -111,6 +113,62 @@ class PriceAudienceResolverTest extends TestCase
 
         self::assertTrue($this->resolve([3], 1)->showsNet);
         self::assertFalse($this->resolve([3], 2)->showsNet);
+    }
+
+    /**
+     * A shop for businesses only (CustomerType::Business) offers nothing to
+     * consumers, so the Austrian price marking act does not apply (§ 1 Abs 1
+     * PrAG) and its gross rule (§ 9 Abs 1) neither: everybody reads net there,
+     * a guest and a member outside the net price groups included.
+     */
+    public function testImShopNurFuerUnternehmenSiehtJederNetto(): void
+    {
+        $this->shop([3]);
+        $this->connection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => self::SHOP]);
+
+        $guest = $this->resolve(null);
+        self::assertSame([], $guest->groups, 'ein Gast bleibt ohne Gruppe — welcher Preis, ändert sich nicht');
+        self::assertTrue($guest->showsNet);
+        self::assertFalse($guest->hasOwnPrices());
+
+        self::assertTrue($this->resolve([])->showsNet, 'Mitglied ohne Gruppe');
+        self::assertTrue($this->resolve([4])->showsNet, 'Mitglied außerhalb der Nettopreis-Gruppen');
+        self::assertTrue($this->resolve([3])->showsNet);
+
+        // The net display is no evidence of a business customer (F-3): only
+        // the net price group is.
+        self::assertFalse($guest->netPriceGroup);
+        self::assertFalse($this->resolve([4])->netPriceGroup);
+        self::assertTrue($this->resolve([3])->netPriceGroup);
+    }
+
+    public function testDerShopNurFuerUnternehmenGiltNurFuerSich(): void
+    {
+        $this->shop([], 1);
+        $this->shop([], 2);
+        $this->connection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => 2]);
+
+        self::assertFalse($this->resolve(null, 1)->showsNet);
+        self::assertFalse($this->resolve([4], 1)->showsNet);
+        self::assertTrue($this->resolve(null, 2)->showsNet);
+    }
+
+    /**
+     * The shop's settings are read once per request — a checkout asks for its
+     * audience many times — and anew after kernel.reset.
+     */
+    public function testDieShopEinstellungenEinmalJeAnfrage(): void
+    {
+        $this->shop();
+        $resolver = new PriceAudienceResolver($this->tokens(null), $this->connection);
+
+        self::assertFalse($resolver->forShop(self::SHOP)->showsNet);
+
+        $this->connection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => self::SHOP]);
+        self::assertFalse($resolver->forShop(self::SHOP)->showsNet, 'dieselbe Anfrage');
+
+        $resolver->reset();
+        self::assertTrue($resolver->forShop(self::SHOP)->showsNet, 'nach kernel.reset');
     }
 
     public function testDerHinweisNenntNurGruppenDieWirklichPreiseHaben(): void

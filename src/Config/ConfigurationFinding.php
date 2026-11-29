@@ -259,6 +259,10 @@ enum ConfigurationFinding: string
     // IssueSource).
     case AccountPasswordPageMissing = 'accountPasswordPageMissing';
 
+    // A shop in which buying needs an account, whose start points name no
+    // login page — product page and checkout link nothing (LoginLinkIssueSource).
+    case LoginLinkMissing = 'loginLinkMissing';
+
     // Block R (R15, R18): invoicing switched off, its module gone, documents
     // that did not reach the module (InvoicingIssueSource).
     case InvoicingOff = 'invoicingOff';
@@ -365,7 +369,7 @@ enum ConfigurationFinding: string
             self::WarrantyNoticeFileMissing, self::WithdrawalFunctionMissing, self::WithdrawalFunctionAdvised,
             self::ShippingCostsPageMissing, self::StartPointWithoutDomain, self::StartPointForwardsToProductPage, self::CancellationPageMissing,
             self::CustomerPageLocksOut, self::OrderPageProtected, self::LoginPageMissing, self::AccountPasswordPageMissing,
-            self::SubscriptionsPageMissing, self::BusinessWithdrawalPageSet => ['page'],
+            self::LoginLinkMissing, self::SubscriptionsPageMissing, self::BusinessWithdrawalPageSet => ['page'],
             // The registration is a front end module of a theme.
             self::RegistrationPathMissing, self::RegistrationPathMissingNoGuests => ['themes'],
             self::PinnedProductMissing, self::MiniCartMissing, self::CheckoutElementMissing, self::CartElementMissing,
@@ -938,6 +942,10 @@ enum ConfigurationFinding: string
             // K1: an offer the shop does not make — nothing fails, a guest
             // still buys and can register the usual way. A note.
             self::AccountPasswordPageMissing => false,
+
+            // The notice still says an account is needed, and the login may
+            // be in the navigation — only the link is missing. A note.
+            self::LoginLinkMissing => false,
 
             // Block R: "off" is the operator's choice, said so the invoices
             // are not forgotten — a note. A module that is gone leaves every

@@ -29,6 +29,8 @@ use Symfony\Component\DependencyInjection\Container;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Response;
+use Symfony\Component\HttpFoundation\UriSigner;
+use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorage;
 use Symfony\Component\Security\Core\Authentication\Token\Storage\TokenStorageInterface;
@@ -120,6 +122,8 @@ class ProductDetailControllerTest extends TestCase
     private const ML_1000 = 13;
 
     private const ELEMENT = 42;
+
+    private const SIGNER_SECRET = 'geheim';
 
     private Connection $connection;
 
@@ -427,6 +431,121 @@ class ProductDetailControllerTest extends TestCase
         self::assertStringNotContainsString('"price"', $rendered['jsonLd']);
     }
 
+    /**
+     * Sold only to other customer groups: no buy button (every click would be
+     * refused), and a guest is sent to the login page with a signed way back
+     * to this product.
+     */
+    public function testGeschlossenesAngebotFuehrtDenGastZurAnmeldung(): void
+    {
+        $this->subscriptionProduct();
+
+        $data = $this->render('https://example.org/produkt/ebook.html', productId: 10, offers: $this->closedOffers([]), loginPage: 77)['data'];
+
+        self::assertNull($data['purchase']['articleId']);
+        self::assertSame('login', $data['planAccess']['state']);
+
+        $url = $data['planAccess']['url'];
+        self::assertIsString($url);
+        self::assertStringStartsWith('https://example.org/anmelden.html?', $url);
+        self::assertTrue((new UriSigner(self::SIGNER_SECRET))->check($url));
+        parse_str((string) parse_url($url, PHP_URL_QUERY), $query);
+        self::assertSame('https://example.org/produkt/ebook.html', $query['redirect'] ?? null);
+    }
+
+    /**
+     * The closed offer still shows its price — what the visitor's own price
+     * rows say, gross to a guest (§ 9 Abs 1, § 13 Abs 1 PrAG). No buy button,
+     * and no price in the markup: a crawler would read it as an offer anyone
+     * can take.
+     */
+    public function testGeschlossenesAngebotZeigtDenPreisBrutto(): void
+    {
+        $this->subscriptionProduct();
+
+        $rendered = $this->render('https://example.org/produkt/ebook.html', productId: 10, offers: $this->closedOffers([]));
+        $data = $rendered['data'];
+
+        self::assertSame('1,20 €', $this->spaces($data['price']['formatted']));
+        self::assertFalse($data['price']['showsNet']);
+        self::assertSame('Bedingungen 5 zu 1.2000', $data['price']['terms']);
+        self::assertSame([5], array_column($data['plans'], 'rule'));
+        self::assertNull($data['purchase']['articleId']);
+        self::assertStringNotContainsString('"price"', $rendered['jsonLd']);
+    }
+
+    /**
+     * In a shop for businesses only the guest reads it net (§ 1 Abs 1 PrAG).
+     */
+    public function testGeschlossenesAngebotImShopNurFuerUnternehmenNetto(): void
+    {
+        $this->subscriptionProduct();
+        $this->catalogConnection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => 1]);
+
+        $data = $this->render('https://example.org/produkt/ebook.html', productId: 10, offers: $this->closedOffers([]))['data'];
+
+        self::assertSame('1,00 €', $this->spaces($data['price']['formatted']));
+        self::assertTrue($data['price']['showsNet']);
+    }
+
+    /**
+     * Two closed plans, a shop for businesses only, a guest: the headline is
+     * the first plan, the list carries both in the same net reading, no buy
+     * form, no price in the markup — through the real controller path.
+     */
+    public function testZweiGeschlosseneModelleImShopNurFuerUnternehmen(): void
+    {
+        $this->subscriptionProduct();
+        $this->insertPrice(['pid' => 10, 'net' => '10.0000', 'minQuantity' => '1.0000', 'subscriptionRule' => 6]);
+        $this->catalogConnection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => 1]);
+
+        $rendered = $this->render('https://example.org/produkt/ebook.html', productId: 10, offers: $this->closedOffers([], [5, 6]));
+        $data = $rendered['data'];
+
+        self::assertSame('1,00 €', $this->spaces($data['price']['formatted']));
+        self::assertTrue($data['price']['showsNet']);
+        self::assertSame([5, 6], array_column($data['plans'], 'rule'));
+        self::assertSame(['1,00 €', '10,00 €'], array_map($this->spaces(...), array_column($data['plans'], 'price')));
+        self::assertSame(['Monatsabo', 'Regel 6'], array_column($data['plans'], 'label'));
+        self::assertNull($data['purchase']['articleId']);
+        self::assertSame('login', $data['planAccess']['state']);
+        self::assertStringNotContainsString('"price"', $rendered['jsonLd']);
+    }
+
+    public function testGeschlossenesAngebotOhneAnmeldeseiteNurMitHinweis(): void
+    {
+        $this->subscriptionProduct();
+
+        $data = $this->render('https://example.org/produkt/ebook.html', productId: 10, offers: $this->closedOffers([]))['data'];
+
+        self::assertSame(['state' => 'login', 'url' => null], $data['planAccess']);
+        self::assertNull($data['purchase']['articleId']);
+    }
+
+    /**
+     * A member whose groups do not qualify: no login link — signing in again
+     * would change nothing.
+     */
+    public function testGeschlossenesAngebotFuerEinMitgliedDerFalschenGruppe(): void
+    {
+        $this->subscriptionProduct();
+
+        $data = $this->render('https://example.org/produkt/ebook.html', productId: 10, memberGroups: [4], offers: $this->closedOffers([4]), memberId: 1, loginPage: 77)['data'];
+
+        self::assertSame(['state' => 'account', 'url' => null], $data['planAccess']);
+        self::assertNull($data['purchase']['articleId']);
+    }
+
+    public function testOffenesAngebotOhneHinweis(): void
+    {
+        $this->subscriptionProduct();
+
+        $data = $this->render('https://example.org/produkt/ebook.html', productId: 10, offers: $this->offersOf([5]), loginPage: 77)['data'];
+
+        self::assertNull($data['planAccess']);
+        self::assertSame(10, $data['purchase']['articleId']);
+    }
+
     public function testDieAngeboteFragenMitDerGruppe(): void
     {
         $this->subscriptionProduct();
@@ -677,6 +796,26 @@ class ProductDetailControllerTest extends TestCase
         $this->insertProductShop(['pid' => 10, 'shop' => 1]);
         $this->insertPrice(['pid' => 10, 'net' => '80.0000', 'minQuantity' => '1.0000']);
         $this->insertPrice(['pid' => 10, 'net' => '1.0000', 'minQuantity' => '1.0000', 'subscriptionRule' => 5]);
+    }
+
+    /**
+     * Nothing offered to the visitor, the article closed to exactly these
+     * groups (SubscriptionOffersTest checks the rule itself against the schema).
+     *
+     * @param list<int> $groups
+     * @param list<int> $sold   the plans the product is sold with
+     */
+    private function closedOffers(array $groups, array $sold = [5]): SubscriptionOffers
+    {
+        $offers = $this->createMock(SubscriptionOffers::class);
+        $offers->method('offered')->willReturn([]);
+        $offers->expects(self::once())->method('closedTo')->with(10, $groups)->willReturn(true);
+        $offers->method('sold')->with(10)->willReturn(array_combine($sold, array_map(
+            static fn (int $id): SubscriptionRule => new SubscriptionRule($id, 5 === $id ? 'Monatsabo' : 'Regel '.$id, 1, 'month', 1, RenewalKind::Indefinite, 14, 30, 14, [3]),
+            $sold,
+        )));
+
+        return $offers;
     }
 
     /**
@@ -1272,6 +1411,7 @@ class ProductDetailControllerTest extends TestCase
         array $shopRow = [],
         ArticleShippingRates|null $shippingRates = null,
         ArticleShippingDataInterface|null $articles = null,
+        int $loginPage = 0,
     ): array {
         $page = $this->createMock(PageModel::class);
         $page->method('__get')->willReturnCallback(static fn (string $key): mixed => ['id' => 123, 'type' => 'regular', 'rootId' => 1, 'language' => $language][$key] ?? null);
@@ -1282,16 +1422,18 @@ class ProductDetailControllerTest extends TestCase
         // the original and leave the tree walk unchecked.
         $root = $this->createMock(PageModel::class);
         $root->method('__get')->willReturnCallback(static fn (string $key): mixed => ['id' => 1, 'type' => 'root', 'rootId' => 1, 'language' => $language][$key] ?? null);
-        $root->method('row')->willReturn(['consho_shop' => $shopOfRoot, 'consho_currency' => $currency]);
+        $root->method('row')->willReturn(['consho_shop' => $shopOfRoot, 'consho_currency' => $currency, 'consho_loginPage' => $loginPage]);
 
         $productPage = $this->createMock(PageModel::class);
         $productPage->method('row')->willReturn(['conshoPathTemplate' => '{alias}']);
+        $loginPageModel = $this->createMock(PageModel::class);
+        $loginPageModel->method('__get')->willReturnCallback(static fn (string $key): mixed => ['id' => 77, 'published' => true][$key] ?? null);
 
         $shop = $this->createMock(ShopModel::class);
         $shop->method('__get')->willReturnCallback(static fn (string $key): mixed => ['id' => 1, 'currency' => 'EUR', 'country' => 'AT'][$key] ?? null);
         $shop->method('row')->willReturn(['id' => 1, 'currency' => 'EUR', 'country' => 'AT', ...$shopRow]);
 
-        $pages = [123 => $productPage, 1 => $root];
+        $pages = [123 => $productPage, 1 => $root, 77 => $loginPageModel];
 
         $pageAdapter = $this->createMock(Adapter::class);
         $pageAdapter->method('__call')->willReturnCallback(
@@ -1312,7 +1454,11 @@ class ProductDetailControllerTest extends TestCase
         // else is appended as a query.
         $contentUrls = $this->createMock(ContentUrlGenerator::class);
         $contentUrls->method('generate')->willReturnCallback(
-            static function (object $content, array $values, int $referenceType): string {
+            static function (object $content, array $values, int $referenceType) use ($loginPageModel): string {
+                if ($content === $loginPageModel) {
+                    return 'https://example.org/anmelden.html';
+                }
+
                 $alias = $values['alias'] ?? '';
                 unset($values['alias']);
 
@@ -1386,6 +1532,8 @@ class ProductDetailControllerTest extends TestCase
             null,
             $durability,
             $shippingRates,
+            null,
+            new ShopPageUrls($framework, $shops, $contentUrls, new UriSigner(self::SIGNER_SECRET)),
         ) extends ProductDetailController {
             public function respond(FragmentTemplate $template, ContentModel $model, Request $request): Response
             {

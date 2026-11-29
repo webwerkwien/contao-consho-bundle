@@ -32,12 +32,15 @@
     {% set element_id = data.id|default('') %}
     {% if login_required|default(false) %}
         {#
-            C14: Gastbestellung aus und niemand angemeldet. Das Anmelde-Element
-            steht auf derselben Seite — Contaos eigenes, vom Betreiber gesetzt.
+            C14: guest checkout off and nobody logged in. The login is
+            Contao's own module, set by the operator — on this page, or on the
+            start point's login page, which the notice then links.
         #}
         {#- Abo-2 (P12): in a shop that welcomes guests, it is a subscription
            in the basket that asks for the account — and the sentence says so. #}
-        <p class="consho-checkout__login-required">{{ (login_reason|default('shop') == 'subscription' ? "CONSHO.subscription.accountRequired" : "CONSHO.checkout.login_required")|trans({}, "contao_default") }}</p>
+        <p class="consho-checkout__login-required">{{ (login_reason|default('shop') == 'subscription' ? "CONSHO.subscription.accountRequiredCheckout" : "CONSHO.checkout.login_required")|trans({}, "contao_default") }}
+            {%- if login_url|default(null) %} <a href="{{ login_url }}">{{ "CONSHO.planAccess.loginLink"|trans({}, "contao_default") }}</a>{% endif -%}
+        </p>
     {% elseif renewal_refused|default('') %}
         {#- Abo-7b (P70): a renewal line that cannot renew any more — the
            customer removes it on the basket page, as the sentence says. #}

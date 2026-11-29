@@ -10,6 +10,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SaleModeSettings;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionOffers;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRule;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRules;
+use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
  * Rules: 5 monthly subscription (open-ended), 9 yearly subscription only for group 3,
@@ -65,6 +66,70 @@ class SubscriptionOffersTest extends TestCase
         self::assertFalse($offers->allows(1, 0, []));
         self::assertFalse($offers->allows(1, 7, []));
         self::assertFalse($offers->allows(1, -1, []));
+    }
+
+    /**
+     * Sold, but not to these groups: every plan limited to others, no
+     * one-time sale. The product page says so instead of a buy button.
+     */
+    public function testGeschlossenNurWennAlleModelleAnderenGruppenGehoeren(): void
+    {
+        $offers = $this->offers(new SaleModeSettings(false, [9]));
+
+        self::assertTrue($offers->closedTo(1, []), 'Gast');
+        self::assertTrue($offers->closedTo(1, [4]), 'andere Gruppe');
+        self::assertFalse($offers->closedTo(1, [3]), 'die Gruppe der Regel');
+
+        self::assertFalse($this->offers(new SaleModeSettings(true, [9]))->closedTo(1, []), 'Einmalkauf steht allen offen');
+        self::assertFalse($this->offers(new SaleModeSettings(false, [9, 5]))->closedTo(1, []), 'ein offenes Modell daneben');
+    }
+
+    /**
+     * Every plan the article is sold with, whoever looks — what a closed
+     * product page names with its price. No one-time entry, no deleted rule.
+     */
+    public function testSoldNenntJedesModellUnabhaengigVonDerGruppe(): void
+    {
+        $offers = $this->offers(new SaleModeSettings(false, [9, 77, 5]));
+
+        self::assertSame([9, 5], array_keys($offers->sold(1)));
+        self::assertSame([9], array_keys($this->offers(new SaleModeSettings(true, [9]))->sold(1)), 'ohne Einmalkauf');
+        self::assertSame([], $this->offers(new SaleModeSettings(true, []))->sold(1));
+    }
+
+    /**
+     * Not sold at all is another case: nothing to sign in for. A product with
+     * neither sale mode, or only rules that were deleted since.
+     */
+    public function testNichtVerkauftIstNichtGeschlossen(): void
+    {
+        self::assertFalse($this->offers(new SaleModeSettings(false, []))->closedTo(1, []));
+        self::assertFalse($this->offers(new SaleModeSettings(false, [77]))->closedTo(1, []));
+    }
+
+    /**
+     * The same against the schema, not the doubles above: SaleModes reads the
+     * main product and its type, SubscriptionRules the stored groups.
+     */
+    public function testGeschlossenGegenDasSchema(): void
+    {
+        $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+
+        foreach (['tl_consho_product', 'tl_consho_product_type', 'tl_consho_subscription_rule'] as $table) {
+            DcaSchema::create($connection, $table);
+        }
+
+        $connection->insert('tl_consho_product_type', ['id' => 1, 'title' => 'Lizenz', 'kind' => 'digital']);
+        $connection->insert('tl_consho_subscription_rule', ['id' => 9, 'title' => 'Jahresabo B2B', 'termLength' => 1, 'termUnit' => 'year', 'billingInterval' => 12, 'renewal' => 'sameTerm', $connection->quoteIdentifier('groups') => serialize(['3'])]);
+        $connection->insert('tl_consho_subscription_rule', ['id' => 5, 'title' => 'Monatsabo', 'termLength' => 1, 'termUnit' => 'month', 'billingInterval' => 1, 'renewal' => 'indefinite']);
+        $connection->insert('tl_consho_product', ['id' => 1, 'title' => 'Modul', 'alias' => 'modul', 'productType' => 1, 'saleOnce' => 0, 'saleSubscription' => 1, 'subscriptionRules' => serialize(['9'])]);
+        $connection->insert('tl_consho_product', ['id' => 2, 'title' => 'Offen', 'alias' => 'offen', 'productType' => 1, 'saleOnce' => 0, 'saleSubscription' => 1, 'subscriptionRules' => serialize(['9', '5'])]);
+
+        $offers = new SubscriptionOffers(new SaleModes($connection), new SubscriptionRules($connection));
+
+        self::assertTrue($offers->closedTo(1, []));
+        self::assertFalse($offers->closedTo(1, [3]));
+        self::assertFalse($offers->closedTo(2, []));
     }
 
     /**
