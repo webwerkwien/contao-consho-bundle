@@ -63,6 +63,16 @@ class SubscriptionRuleRefreshTriggerListenerTest extends TestCase
         self::assertSame([2, 3], $this->queue->take(), 'auch beim Löschen');
     }
 
+    /** Undo and restore can turn the kind back — the products are reported like on save. */
+    public function testEineProduktartNachRueckgaengigUndWiederherstellen(): void
+    {
+        $this->listener()->onTypeUndo('tl_consho_product_type', ['id' => 4], $this->dc(0));
+        self::assertSame([2, 3], $this->queue->take());
+
+        $this->listener()->onTypeRestore('tl_consho_product_type', 3, 2, []);
+        self::assertSame([1], $this->queue->take());
+    }
+
     private function listener(): SubscriptionRuleRefreshTriggerListener
     {
         return new SubscriptionRuleRefreshTriggerListener($this->connection, $this->queue);

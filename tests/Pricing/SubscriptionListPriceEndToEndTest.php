@@ -62,9 +62,24 @@ class SubscriptionListPriceEndToEndTest extends TestCase
         $this->price(2, '9.0000');
         $this->price(2, '1.0000', 1);
 
-        // 3: only one model, for one customer group.
+        // 3: only one model, for one customer group — a closed offer.
         $this->product(3, once: false, rules: ['3']);
         $this->price(3, '1.0000', 3);
+
+        // 4: closed, the first plan priced for its group only, the second for everyone.
+        $this->connection->insert('tl_consho_subscription_rule', ['id' => 4, 'title' => 'Firmen', 'billingInterval' => 12, 'renewal' => 'ends', $groups => serialize(['7'])]);
+        $this->product(4, once: false, rules: ['3', '4']);
+        $this->price(4, '2.0000', 3, customerGroup: 7);
+        $this->price(4, '20.0000', 4);
+
+        // 5: a plan for everyone after a closed one — the open plan heads the tile.
+        $this->product(5, once: false, rules: ['3', '1']);
+        $this->price(5, '1.0000', 3);
+        $this->price(5, '3.0000', 1);
+
+        // 6: closed, and no plan has a price for everyone.
+        $this->product(6, once: false, rules: ['3']);
+        $this->price(6, '1.0000', 3, customerGroup: 7);
     }
 
     public function testDieProjektionSchreibtJeProduktDasErsteAngebotFuerAlle(): void
@@ -80,11 +95,14 @@ class SubscriptionListPriceEndToEndTest extends TestCase
         self::assertSame([
             1 => [10.0, 12.0, 2, false],
             2 => [9.0, 10.8, 0, true],
-        ], $rows, 'Produkt 3 fehlt: sein einziges Modell steht nicht allen offen (P91)');
+            3 => [1.0, 1.2, 3, false],
+            4 => [20.0, 24.0, 4, false],
+            5 => [3.0, 3.6, 1, false],
+        ], $rows, 'P91 as changed: a closed offer lists its first plan priced for everyone; 6 has none');
 
         // A second run finds nothing to change. Not verify(): it
         // compares strings, and SQLite strips the zeros.
-        self::assertSame(0, $this->projector()->refresh([1, 2, 3], self::NOW));
+        self::assertSame(0, $this->projector()->refresh([1, 2, 3, 4, 5, 6], self::NOW));
     }
 
     public function testEinGeaendertesModellIstEineAenderung(): void
@@ -109,9 +127,9 @@ class SubscriptionListPriceEndToEndTest extends TestCase
         ]);
     }
 
-    private function price(int $productId, string $net, int $rule = 0): void
+    private function price(int $productId, string $net, int $rule = 0, int $customerGroup = 0): void
     {
-        $this->connection->insert('tl_consho_price', ['pid' => $productId, 'tstamp' => 1, 'currency' => 'EUR', 'net' => $net, 'subscriptionRule' => $rule]);
+        $this->connection->insert('tl_consho_price', ['pid' => $productId, 'tstamp' => 1, 'currency' => 'EUR', 'net' => $net, 'subscriptionRule' => $rule, 'customerGroup' => $customerGroup]);
     }
 
     private function projector(): ListPriceProjector

@@ -7,6 +7,25 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.9.5] – 2026-12-02
+
+### Before updating
+
+- Run `contao:migrate` afterwards: a migration refreshes the list prices of products sold by subscription only, once.
+  Until it has run, a product sold only to some customer groups stays out of listings as before.
+
+### Changed
+
+- A product without variants sold only by plans limited to customer groups (no plan open to everyone, no one-time
+  sale) now appears in product listings, the sitemap and the catalogue readers. Its tile shows the first plan with a
+  price for everyone, the same figure as its product page; the page still asks the visitor to log in. Product feeds
+  leave it out as before, like every subscription-only product. (Abo-Zugang, P91)
+- Undoing or restoring a product type now refreshes the listing figures of its products, like saving it.
+
+### Removed
+
+- The finding `subscriptionNotListed`: such a product is no longer missing from listings. (P91)
+
 ## [0.9.4] – 2026-11-29
 
 ### Before updating

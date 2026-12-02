@@ -15,7 +15,9 @@ use Webwerkwien\ContaoConshoBundle\Pricing\PriceRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Pricing\PriceRow;
 use Webwerkwien\ContaoConshoBundle\Pricing\PriceSource;
 use Webwerkwien\ContaoConshoBundle\Pricing\ResolvedPrice;
+use Webwerkwien\ContaoConshoBundle\Subscription\RenewalKind;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionOffers;
+use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRule;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxRateRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxResolver;
@@ -497,12 +499,51 @@ class ArticlePriceResolverTest extends TestCase
         self::assertSame(['9.0000', 0, false], [$price?->net, $price?->subscriptionRule, $price?->alsoSubscription], 'ein Modell ohne Preis ist kein Angebot');
     }
 
-    /** Abo-2b, P91: only models for everyone — the question is asked as a guest, not as a business customer. */
+    /**
+     * Abo-2b, P91: models for everyone — the question is asked as a guest,
+     * not as a business customer. Not a closed offer here (the mock's
+     * closedTo() answers false); the closed fallback is covered end to end
+     * in SubscriptionListPriceEndToEndTest.
+     */
     public function testNurModelleFuerAlle(): void
     {
         $this->rows = [['pid' => 1, 'net' => '1.0000', 'rule' => 2]];
 
         self::assertNull($this->resolver($this->repository(), ['AT' => '0.0000'], [], [[]])->listPrice(1, 1, 'EUR', 'AT', self::NOW), 'kein Angebot für alle, keine Zeile');
+    }
+
+    /**
+     * P91 as changed: a closed offer lists its first plan priced for
+     * everyone — a product without variants only, like its page.
+     */
+    public function testEinGeschlossenesAngebotNurOhneVarianten(): void
+    {
+        $this->rows = [
+            ['pid' => 1, 'net' => '5.0000', 'rule' => 2, 'group' => 7],
+            ['pid' => 1, 'net' => '10.0000', 'rule' => 3],
+            ['pid' => 2, 'net' => '10.0000', 'rule' => 3],
+        ];
+
+        $offers = $this->createMock(SubscriptionOffers::class);
+        $offers->method('offered')->willReturn([]);
+        $offers->method('closedTo')->willReturn(true);
+        $offers->method('sold')->willReturn([2 => $this->rule(2), 3 => $this->rule(3)]);
+
+        $taxClasses = $this->createMock(ArticleTaxClassesInterface::class);
+        $taxClasses->method('taxClassOf')->willReturn(1);
+
+        $repository = $this->repository();
+        $resolver = new ArticlePriceResolver(new PriceCalculator($repository), $repository, new BasePriceCalculator(), $this->grossCalculator(['AT' => '0.0000']), $taxClasses, $offers);
+
+        $price = $resolver->listPrice(1, 1, 'EUR', 'AT', self::NOW);
+        self::assertSame(['10.0000', 3, false], [$price?->net, $price?->subscriptionRule, $price?->alsoSubscription], 'plan 2 has a price for group 7 only');
+
+        self::assertNull($resolver->listPrice(2, 1, 'EUR', 'AT', self::NOW), 'a variant: its page shows no closed offer');
+    }
+
+    private function rule(int $id): SubscriptionRule
+    {
+        return new SubscriptionRule($id, 'Plan '.$id, 1, 'year', 12, RenewalKind::Ends, 0, 0, 0, [7]);
     }
 
     /**

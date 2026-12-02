@@ -42,6 +42,13 @@ final class ProjectionState
     public const LIST_PRICE_MARKETS = 'list_price_markets';
 
     /**
+     * When the subscription-only products were refreshed once after P91
+     * changed (ClosedOfferListPriceMigration) — a marker, not a result: a
+     * shop without closed offers writes nothing.
+     */
+    public const LIST_PRICE_CLOSED_OFFERS = 'list_price_closed_offers';
+
+    /**
      * When tl_consho_sold_out was first built (block Verfügbarkeit,
      * SoldOutMarksMigration) — a marker, not the table: a shop with nothing
      * sold out keeps it empty.

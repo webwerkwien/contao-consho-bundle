@@ -9,7 +9,6 @@ use Webwerkwien\ContaoConshoBundle\Config\ConfigurationFinding;
 use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssue;
 use Webwerkwien\ContaoConshoBundle\Subscription\SaleModeIssueSource;
 use Webwerkwien\ContaoConshoBundle\Subscription\SaleModes;
-use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRules;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -111,21 +110,14 @@ class SaleModeIssueSourceTest extends TestCase
         self::assertSame([], $this->issues());
     }
 
-    /** Abo-2b, P91: only rules for customer groups — the product appears in no list. */
-    public function testNurRegelnFuerGruppenFehlenInDerListe(): void
+    /** P91 as changed: only rules for customer groups — listed with that plan, nothing to report. */
+    public function testNurRegelnFuerGruppenSindKeinBefundMehr(): void
     {
         $this->connection->insert('tl_consho_subscription_rule', ['id' => 7, 'title' => 'Mitglieder', 'renewal' => 'indefinite', $this->connection->quoteIdentifier('groups') => serialize(['3'])]);
         $this->product(1, 'Plugin', rules: ['7'], once: false);
         $this->price(1, 7);
 
-        self::assertEquals([new ConfigurationIssue(ConfigurationFinding::SubscriptionNotListed, ['product' => 'Plugin'])], $this->issues());
-        self::assertFalse(ConfigurationFinding::SubscriptionNotListed->isWarning());
-
-        $this->product(2, 'Plugin 2', rules: ['7', '5'], once: false);
-        $this->price(2, 7);
-        $this->price(2, 5);
-
-        self::assertCount(1, $this->issues(), 'eine Regel für alle genügt');
+        self::assertSame([], $this->issues());
     }
 
     /**
@@ -157,7 +149,7 @@ class SaleModeIssueSourceTest extends TestCase
      */
     private function issues(): array
     {
-        return (new SaleModeIssueSource($this->connection, new SaleModes($this->connection), new SubscriptionRules($this->connection)))->issues();
+        return (new SaleModeIssueSource($this->connection, new SaleModes($this->connection)))->issues();
     }
 
     /**

@@ -153,10 +153,11 @@ final class ArticlePriceResolver implements CartLinePriceSource
      * Which offer (Abo-2b): the first of SubscriptionOffers::offered() with a
      * price — the one-time sale first, then the plans in the operator's order;
      * exactly what the product page puts up top (P88). Asked for a guest who
-     * is no business, so only plans open to everyone (P91): the projection is
-     * per market, not per visitor, and a tile must not show a plan the visitor
-     * cannot book. An article not sold once ignores a one-time row left over
-     * from before (Abo-2 — the page already does).
+     * is no business, so plans open to everyone first (P91): the projection is
+     * per market, not per visitor. Only a closed offer — no plan open to
+     * everyone, no one-time sale — falls back to its first plan priced for
+     * everyone, as its page does. An article not sold once ignores a one-time
+     * row left over from before (Abo-2 — the page already does).
      *
      * ⚠️ So the tile and the page can differ for a visitor in a group on
      * purpose (Abo-2b): with a plan for that group first, the
@@ -191,7 +192,33 @@ final class ArticlePriceResolver implements CartLinePriceSource
             return new ListPrice($first->net, $first->gross, 0, true, $first->promotion);
         }
 
-        return $first;
+        if (null !== $first || $articleId !== $mainProductId || null === $this->offers || !$this->offers->closedTo($articleId, [])) {
+            return $first;
+        }
+
+        /*
+         * A closed offer: sold, but every plan limited to customer groups and
+         * no one-time sale (P91 as changed on 2026-12-02). It is listed like
+         * its product page shows it — the first plan in the operator's order
+         * that has a price for everyone — so a shop selling to businesses only
+         * appears in its listings, sitemap and catalogue readers at all. The
+         * tile has no buy button for a plan anyway; the page tells the guest
+         * to log in (planAccess).
+         *
+         * Products without variants only: the page takes this path only when
+         * no variant has to be chosen (ProductDetailController, `$closed`). A
+         * variant would list a product whose page shows neither the plans nor
+         * the notice.
+         */
+        foreach (array_keys($this->offers->sold($articleId)) as $rule) {
+            $price = $this->listPriceOf($articleId, $mainProductId, $currency, $country, $now, $rule);
+
+            if (null !== $price) {
+                return $price;
+            }
+        }
+
+        return null;
     }
 
     private function listPriceOf(int $articleId, int $mainProductId, string $currency, string $country, int $now, int $rule): ListPrice|null

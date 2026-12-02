@@ -141,10 +141,6 @@ enum ConfigurationFinding: string
     // (variant A).
     case SaleModePriceMissing = 'saleModePriceMissing';
 
-    // Abo-2b (P91): sold only by plans for some customer groups — listings
-    // show plans open to everyone, so the product is in none.
-    case SubscriptionNotListed = 'subscriptionNotListed';
-
     // Variant A (A1): a rule renewing for the full minimum term open beyond
     // business customers (SameTermOpenIssueSource).
     case SubscriptionSameTermOpen = 'subscriptionSameTermOpen';
@@ -347,7 +343,6 @@ enum ConfigurationFinding: string
             self::DurabilityLabelNotPublic, self::DurabilityLabelTooLarge, self::DurabilityNestedUnused => ['consho_product', 'files'],
             self::MailFooterEmpty => ['consho_shop'],
             self::MailLogoTooLarge => ['consho_shop', 'files'],
-            self::SubscriptionNotListed => ['consho_product', 'consho_subscription_rule'],
             self::SubscriptionSameTermOpen => ['consho_subscription_rule'],
             self::BusinessShopOpen => ['consho_shop', 'consho_product', 'consho_subscription_rule'],
             self::ManufacturerEmailMissing, self::ManufacturerEuResponsibleMissing => ['consho_manufacturer'],
@@ -834,8 +829,6 @@ enum ConfigurationFinding: string
 
             // The product cannot be bought that way (Abo-1, A4) — a warning.
             self::SaleModePriceMissing => true,
-            // Right in a closed shop (Abo-2b, P91) — a note.
-            self::SubscriptionNotListed => false,
             // May be meant in another country: a note, not a lock.
             self::SubscriptionSameTermOpen => false,
 

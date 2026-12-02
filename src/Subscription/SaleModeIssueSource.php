@@ -9,19 +9,16 @@ use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssue;
 use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssueSource;
 
 /**
- * Sale modes that cannot be bought (Abo-1, A3, A4).
+ * Sale modes that cannot be bought (Abo-1, A4): a mode on offer — the
+ * one-time sale or a rule — has no saved price row. The product cannot be
+ * bought that way, and nothing else says so: the catalogue simply leaves the
+ * model out. One finding per product, naming the modes, because the operator
+ * has to know WHICH price to enter.
  *
- * - SaleModePriceMissing: a mode on offer — the one-time sale or a rule — has
- *   no saved price row. The product cannot be bought that way, and nothing
- *   else says so: the catalogue simply leaves the model out. One finding per
- *   product, naming the modes, because the operator has to know WHICH price
- *   to enter.
- * - SubscriptionNotListed: sold only by rules limited to customer groups.
- *   Listings show plans open to everyone (Abo-2b, P91), so the product is in
- *   none — only on its page. Since variant A (A3) a rule's
- *   renewal kind no longer matters here; until then "sameTerm" counted as
- *   closed and had a note of its own (SubscriptionConsumersExcluded, gone
- *   with the fixed business-only lock).
+ * A product sold only by rules limited to customer groups had a note of its
+ * own until P91 changed: such a closed offer is listed with its first plan
+ * priced for everyone (ArticlePriceResolver::listPrice()), so there is
+ * nothing left to report.
  *
  * Published, digital MAIN products only: variants take their main product's
  * modes (SaleModes) and, lacking prices of their own, its prices
@@ -33,7 +30,6 @@ final class SaleModeIssueSource implements ConfigurationIssueSource
     public function __construct(
         private readonly Connection $connection,
         private readonly SaleModes $saleModes,
-        private readonly SubscriptionRules $rules,
     ) {
     }
 
@@ -71,10 +67,6 @@ final class SaleModeIssueSource implements ConfigurationIssueSource
                     )),
                 ]);
             }
-
-            if (!$settings->once && $settings->subscription() && !$this->anyOpenToAll($settings->rules)) {
-                $issues[] = new ConfigurationIssue(ConfigurationFinding::SubscriptionNotListed, ['product' => (string) $title]);
-            }
         }
 
         return $issues;
@@ -98,23 +90,6 @@ final class SaleModeIssueSource implements ConfigurationIssueSource
         }
 
         return $titles;
-    }
-
-    /**
-     * A plan any visitor could book — the only kind a listing shows
-     * (ArticlePriceResolver::listPrice(), P91).
-     *
-     * @param list<int> $rules
-     */
-    private function anyOpenToAll(array $rules): bool
-    {
-        foreach ($this->rules->byIds($rules) as $rule) {
-            if ($rule->isFor([])) {
-                return true;
-            }
-        }
-
-        return false;
     }
 
     private function oneTimeSale(): string

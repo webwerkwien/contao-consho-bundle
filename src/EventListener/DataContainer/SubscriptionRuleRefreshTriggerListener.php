@@ -64,7 +64,33 @@ class SubscriptionRuleRefreshTriggerListener
     #[AsCallback(table: 'tl_consho_product_type', target: 'config.ondelete')]
     public function onType(DataContainer $dc, int|string|null $undoId = null): void
     {
-        foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_product WHERE productType = ? ORDER BY id', [(int) $dc->id]) as $productId) {
+        $this->reportProductsOfType((int) $dc->id);
+    }
+
+    /**
+     * Undone and restored like a rule: either can turn the kind back, and
+     * with it whether the products are sold by subscription at all.
+     *
+     * @param array<string, mixed> $row
+     */
+    #[AsCallback(table: 'tl_consho_product_type', target: 'config.onundo')]
+    public function onTypeUndo(string $table, array $row, DataContainer $dc): void
+    {
+        $this->reportProductsOfType((int) ($row['id'] ?? 0));
+    }
+
+    /**
+     * @param array<string, mixed> $data
+     */
+    #[AsCallback(table: 'tl_consho_product_type', target: 'config.onrestore_version')]
+    public function onTypeRestore(string $table, int $id, int $version, array $data): void
+    {
+        $this->reportProductsOfType($id);
+    }
+
+    private function reportProductsOfType(int $typeId): void
+    {
+        foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_product WHERE productType = ? ORDER BY id', [$typeId]) as $productId) {
             $this->queue->add((int) $productId);
         }
     }
