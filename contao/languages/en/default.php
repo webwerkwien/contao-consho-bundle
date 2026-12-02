@@ -1285,10 +1285,11 @@ $GLOBALS['TL_LANG']['CONSHO']['mail']['confirmation']['digitalConsent'] = 'Befor
 // ("with 14 days' notice"), `dayNominative`/`daysNominative` stand alone
 // ("notice period 30 days").
 $GLOBALS['TL_LANG']['CONSHO']['subscription'] = [
-    'once' => '%s one-off',
+    'forTerm' => '%s for %s',
     'perMonth' => '%s / month',
     'perYear' => '%s / year',
     'perMonths' => '%s / %s months',
+    'perYears' => '%s / %s years',
     'term' => 'Term %s',
     'month' => '%s month',
     'months' => '%s months',

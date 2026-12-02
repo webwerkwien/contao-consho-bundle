@@ -47,11 +47,33 @@ final class SubscriptionTerms
     private function amount(SubscriptionRule $rule, string $amount, string $language): string
     {
         return match ($rule->billingInterval) {
-            0 => $this->t('once', [$amount], $language),
+            0 => $this->wholeTerm($rule, $amount, $language),
             1 => $this->t('perMonth', [$amount], $language),
             12 => $this->t('perYear', [$amount], $language),
             default => $this->t('perMonths', [$amount, (string) $rule->billingInterval], $language),
         };
+    }
+
+    /**
+     * One payment for the whole term. A plan that renews charges it again
+     * every term, so the amount is a price per term — "100,00 € / Jahr",
+     * "200,00 € / 2 Jahre". A plan that ends is paid once: "100,00 € für
+     * 1 Jahr". A legacy open-ended rule without monthly billing ends as well
+     * (see renewal()), so it reads the same.
+     */
+    private function wholeTerm(SubscriptionRule $rule, string $amount, string $language): string
+    {
+        if (RenewalKind::SameTerm !== $rule->renewal) {
+            return $this->t('forTerm', [$amount, $this->duration($rule->termLength, $rule->termUnit, $language)], $language);
+        }
+
+        $years = 'year' === $rule->termUnit;
+
+        if (1 === $rule->termLength) {
+            return $this->t($years ? 'perYear' : 'perMonth', [$amount], $language);
+        }
+
+        return $this->t($years ? 'perYears' : 'perMonths', [$amount, (string) $rule->termLength], $language);
     }
 
     private function renewal(SubscriptionRule $rule, string $language): string

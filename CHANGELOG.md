@@ -7,6 +7,16 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.9.6] – 2026-12-02
+
+### Changed
+
+- A plan paid once for its whole term no longer reads "one-off". A plan that renews shows the price per term
+  ("€100.00 / year", "€200.00 / 2 years", "€50.00 / 6 months"); one that ends shows the price for its term
+  ("€100.00 for 1 year"). This applies to tiles, the product page, basket, checkout and order lines. The language key
+  `CONSHO.subscription.once` is replaced by `forTerm` and `perYears`; a template or language override using `once`
+  must be adjusted. (P88)
+
 ## [0.9.5] – 2026-12-02
 
 ### Before updating

@@ -40,14 +40,14 @@ class SubscriptionLineTermsTest extends TestCase
     public function testEineAltregelOhneMonatlicheZahlungEndet(): void
     {
         self::assertSame(
-            '24,00 € einmalig · Laufzeit 1 Jahr · endet danach',
+            '24,00 € für 1 Jahr · Laufzeit 1 Jahr · endet danach',
             self::plain($this->terms()->of(9, '24.0000', 'EUR', 'de')),
         );
     }
 
     public function testJahresaboVerlaengertUmDieVolleLaufzeit(): void
     {
-        self::assertStringContainsString('24,00 € einmalig · Laufzeit 1 Jahr', self::plain($this->terms()->of(11, '24.0000', 'EUR', 'de')));
+        self::assertStringContainsString('24,00 € / Jahr · Laufzeit 1 Jahr',self::plain($this->terms()->of(11, '24.0000', 'EUR', 'de')));
         self::assertStringNotContainsString('endet danach', self::plain($this->terms()->of(11, '24.0000', 'EUR', 'de')));
     }
 

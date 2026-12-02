@@ -1300,10 +1300,11 @@ $GLOBALS['TL_LANG']['CONSHO']['mail']['confirmation']['digitalConsent'] = 'Sie h
 // (dative: „mit 14 Tagen Frist"), `dayNominative`/`daysNominative` stand alone
 // („Kündigungsfrist 30 Tage").
 $GLOBALS['TL_LANG']['CONSHO']['subscription'] = [
-    'once' => '%s einmalig',
+    'forTerm' => '%s für %s',
     'perMonth' => '%s / Monat',
     'perYear' => '%s / Jahr',
     'perMonths' => '%s / %s Monate',
+    'perYears' => '%s / %s Jahre',
     'term' => 'Laufzeit %s',
     'month' => '%s Monat',
     'months' => '%s Monate',
