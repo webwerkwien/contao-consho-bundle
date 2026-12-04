@@ -50,7 +50,8 @@
         "phpunit/phpunit": "^10.0",
         "phpstan/phpstan": "^2.1",
         "phpstan/phpstan-phpunit": "^2.0",
-        "contao/manager-plugin": "^2.13"
+        "contao/manager-plugin": "^2.13",
+        "terminal42/contao-changelanguage": "^3.9"
     },
     "autoload": {
         "psr-4": {

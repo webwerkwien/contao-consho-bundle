@@ -5,7 +5,17 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.9.7] – 2026-12-04
+
+### Fixed
+
+- On a product page, the language switcher of `terminal42/contao-changelanguage` links to the same product in the
+  other language, with that language's alias and a preselected variant kept, instead of the other language's start
+  page. The hreflang links in the page head, which were missing on product pages, follow. Where the product is not
+  offered in a language, the link goes to the page above that language's product page, marked as no direct
+  fallback; this needs the product pages to be linked like any other pages (main language page). Where there is no
+  such page and the start point of that language leads to a product page (directly or through forward pages), the
+  language is left out of the switcher on that page instead of failing the whole page. (M-7)
 
 ## [0.9.6] – 2026-12-02
 
