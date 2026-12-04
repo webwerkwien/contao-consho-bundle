@@ -5,6 +5,14 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.8] – 2026-12-04
+
+### Fixed
+
+- A shop that sells to businesses only no longer gets the warning about a missing "Verträge hier kündigen" page: the
+  statutory cancellation button applies where consumers can conclude the contract. The element keeps working where
+  an operator offers it anyway. (B2B)
+
 ## [0.9.7] – 2026-12-04
 
 ### Fixed

@@ -62,6 +62,24 @@ final class CancellationPageIssueSourceTest extends TestCase
         self::assertTrue($issues[0]->finding->isWarning());
     }
 
+    public function testEinShopNurFuerUnternehmenBrauchtKeineKuendigungsseite(): void
+    {
+        // § 312k BGB binds a shop only where consumers can conclude the contract.
+        $this->connection->update('tl_page', ['consho_cancellationPage' => 0], ['id' => 1]);
+        $this->connection->update('tl_consho_shop', ['customerType' => 'business'], ['id' => 1]);
+
+        self::assertSame([], $this->issues());
+        self::assertSame([], (new CancellationPageIssueSource($this->connection))->issuesForSetup());
+    }
+
+    public function testEinVerbraucherShopBrauchtSieWeiterhin(): void
+    {
+        $this->connection->update('tl_page', ['consho_cancellationPage' => 0], ['id' => 1]);
+        $this->connection->update('tl_consho_shop', ['customerType' => 'consumer'], ['id' => 1]);
+
+        self::assertCount(1, $this->issues());
+    }
+
     /**
      * @return iterable<string, array{string, array<string, mixed>, int}>
      */

@@ -25,6 +25,10 @@ use Webwerkwien\ContaoConshoBundle\Customer\PageTree;
  * its own or from a parent page, as Contao inherits it (PageTree): § 312k wants
  * the button "unmittelbar und leicht zugänglich", and a subscription always
  * has an account, so a login is exactly what the law keeps out of the way.
+ *
+ * A shop that sells to businesses only is left out: § 312k BGB applies where
+ * consumers can conclude the contract on the website. The element still
+ * works there if the operator offers it anyway.
  */
 final class CancellationPageIssueSource implements SetupIssueSource
 {
@@ -77,6 +81,7 @@ final class CancellationPageIssueSource implements SetupIssueSource
                     AND (target.stop = '' OR target.stop > :now)
                   WHERE root.type IN ('root', 'rootfallback')
                     AND %5\$s
+                    AND COALESCE(s.customerType, '') <> 'business'
                     AND (
                         EXISTS (SELECT 1 FROM tl_consho_subscription a WHERE a.shop = s.id AND a.state IN ('active', 'suspended', 'paused'))
                         OR EXISTS (
