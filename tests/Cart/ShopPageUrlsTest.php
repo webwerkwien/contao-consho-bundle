@@ -10,6 +10,7 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\UriSigner;
 use Symfony\Component\Routing\Exception\RouteNotFoundException;
+use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Doctrine\DBAL\DriverManager;
 use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
 use Webwerkwien\ContaoConshoBundle\Customer\StartPointPage;
@@ -123,6 +124,98 @@ class ShopPageUrlsTest extends TestCase
         $urls->expects(self::never())->method('generate');
 
         self::assertNull($this->cartPageUrl($this->frameworkWithRoot(0), $urls)->checkoutOfPage($this->subpage()));
+    }
+
+    /**
+     * "Continue shopping" in an empty basket (Nachlese KK-5): the page picked
+     * on the element, else the start of the site — also where the picked page
+     * is unpublished, so the link never leads to a 404.
+     */
+    public function testWeiterEinkaufenFuehrtZurGewaehltenSeite(): void
+    {
+        self::assertSame('https://example.com/produkte.html', $this->continueUrls(published: true)->continueOfPage($this->subpage(), 20));
+    }
+
+    public function testWeiterEinkaufenOhneAuswahlFuehrtZurStartseite(): void
+    {
+        self::assertSame('https://example.com/', $this->continueUrls(published: true)->continueOfPage($this->subpage(), 0));
+    }
+
+    public function testWeiterEinkaufenZuEinerUnveroeffentlichtenSeiteFuehrtZurStartseite(): void
+    {
+        self::assertSame('https://example.com/', $this->continueUrls(published: false)->continueOfPage($this->subpage(), 20));
+    }
+
+    /**
+     * Contao creates no root route for a start point without URL prefix that
+     * disables the language redirect: then the content URL generator is
+     * asked after all.
+     */
+    public function testWeiterEinkaufenOhneStartpunktRouteFragtDenGenerator(): void
+    {
+        $urls = $this->continueUrls(published: true, rootRoute: false, generatorKnowsRoot: true);
+
+        self::assertSame('https://example.com/start.html', $urls->continueOfPage($this->subpage(), 0));
+    }
+
+    /**
+     * Neither way to the start: no link rather than an error on the basket.
+     */
+    public function testWeiterEinkaufenOhneJedenWegGibtNull(): void
+    {
+        self::assertNull($this->continueUrls(published: true, rootRoute: false)->continueOfPage($this->subpage(), 0));
+    }
+
+    /**
+     * The content URL generator, as measured on a real installation: asked
+     * for a root page it forwards to the first regular page and throws where
+     * that page needs parameters — so by default it fails for the root here.
+     */
+    private function continueUrls(bool $published, bool $rootRoute = true, bool $generatorKnowsRoot = false): ShopPageUrls
+    {
+        $root = $this->root(0);
+
+        $picked = $this->createMock(PageModel::class);
+        $picked->method('__get')->willReturnMap([['id', 20], ['published', $published]]);
+
+        $pages = $this->createMock(Adapter::class);
+        $pages->method('__call')->willReturnCallback(
+            fn (string $method, array $arguments): PageModel|null => match (true) {
+                \in_array($method, ['findByPk', 'findById'], true) && self::ROOT === $arguments[0] => $root,
+                'findById' === $method && 20 === $arguments[0] => $picked,
+                default => null,
+            },
+        );
+
+        $framework = $this->createMock(ContaoFramework::class);
+        $framework->method('getAdapter')->willReturn($pages);
+
+        $urls = $this->createMock(ContentUrlGenerator::class);
+        $urls->method('generate')->willReturnCallback(
+            static function (PageModel $page) use ($picked, $generatorKnowsRoot): string {
+                if ($page === $picked) {
+                    return 'https://example.com/produkte.html';
+                }
+
+                if ($generatorKnowsRoot) {
+                    return 'https://example.com/start.html';
+                }
+
+                throw new RouteNotFoundException('Unable to generate route for page ID 123.');
+            },
+        );
+
+        $router = $this->createMock(UrlGeneratorInterface::class);
+        $router->method('generate')->willReturnCallback(
+            static function (string $name, array $parameters, int $type) use ($rootRoute): string {
+                self::assertSame('tl_page.'.self::ROOT.'.root', $name);
+                self::assertSame(UrlGeneratorInterface::ABSOLUTE_URL, $type);
+
+                return $rootRoute ? 'https://example.com/' : throw new RouteNotFoundException();
+            },
+        );
+
+        return new ShopPageUrls($framework, new ShopResolver($framework), $urls, null, null, $router);
     }
 
     /**

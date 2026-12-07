@@ -367,6 +367,11 @@ class CartController extends AbstractContentElementController
         ));
 
         $template->set('is_empty', $view->isEmpty());
+
+        // An empty basket is a dead end without a way back (Nachlese KK-5).
+        // Contao's own `jumpTo` on the element, no column of ours — read from
+        // the row, ContentModel does not declare it.
+        $template->set('continue_url', $view->isEmpty() ? $this->pages->continueOfPage($page, (int) ($model->row()['jumpTo'] ?? 0)) : null);
         $template->set('notice', null === $cart ? null : $this->repository->takeNotice($cart->id));
 
         /*

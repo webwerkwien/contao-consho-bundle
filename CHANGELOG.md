@@ -5,6 +5,38 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+## [0.9.11] – 2026-12-07
+
+### Changed
+
+- The checkout no longer asks for a salutation in the billing address; a posted one is ignored. Orders carry none
+  from now on. (Nachlese KK-5)
+- Checkout template: the box "different delivery address" sits in `<p class="consho-checkout__separate">`, the
+  delivery address in `<fieldset class="consho-checkout__shipping-address">` right after it, and the hint in its
+  legend has the class `consho-checkout__legend-hint` instead of `consho-checkout__hint`. A theme can now hide the
+  delivery address until the box is ticked, without script:
+  `.consho-checkout__separate:not(:has(:checked)) + .consho-checkout__shipping-address`. Themes that styled the
+  legend hint through `consho-checkout__hint` need the new class. (Nachlese KK-5)
+- Checkout: address, shipping and payment on the same step share one form with one "Weiter" button
+  (`<p class="consho-checkout__next">`) instead of a form and a button each; the blocks are
+  `<div class="consho-checkout__block …">` inside `<form class="consho-checkout__form">`. `consho_checkout_block`
+  now carries a comma-separated list (`shipping,payment`); a single name works as before. A shipping or payment
+  method is only replaced by one that was sent along. The VAT ID is not checked again with VIES as long as it is
+  unchanged and its result still holds. Themes that override `consho_checkout.html.twig` need the new
+  structure. (Nachlese KK-5)
+
+### Added
+
+- A registration module with "activate accounts at once" and "allow login" now also signs the new customer in,
+  through Contao's front end login authenticator: the session is renewed, last login is recorded, a guest basket is
+  taken over, and Contao then forwards to the module's redirect page. Where the login is refused or fails, the
+  registration still goes through and the system log says why. (Nachlese KK-5)
+- An empty basket links back into the shop ("Weiter einkaufen", `<p class="consho-cart__continue">`): to the page
+  chosen in the basket element's new section "Weiter einkaufen", else to the start page of the site. An unpublished
+  page falls back to the start page. New template variable `continue_url`. (Nachlese KK-5)
+
 ## [0.9.10] – 2026-12-07
 
 ### Fixed

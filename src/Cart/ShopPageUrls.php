@@ -50,6 +50,9 @@ final class ShopPageUrls
         // loginLinkMissing. Optional for the tests built by hand; without it
         // only the page's own published flag is asked.
         private readonly StartPointPage|null $startPointPages = null,
+        // For the start of a site (continueOfPage). Optional for the tests
+        // built by hand; the container wires Symfony's router.
+        private readonly UrlGeneratorInterface|null $router = null,
     ) {
     }
 
@@ -109,6 +112,45 @@ final class ShopPageUrls
         $root = $this->shops->rootOf($page);
 
         return null === $root ? null : $this->urlOf($root, 'consho_checkoutPage');
+    }
+
+    /**
+     * Where "continue shopping" in an empty basket leads (Nachlese KK-5): the
+     * page the operator picked on the element, else the start of the site
+     * the basket is in. A picked page that is unpublished or gone falls back
+     * rather than leading nowhere.
+     *
+     * 🔴 The start of the site through Contao's own route for it,
+     * `tl_page.<id>.root` ("/" or "/de/"), NOT through ContentUrlGenerator:
+     * asked for a root page, that one forwards to the root's first regular
+     * page and throws where that page needs parameters — measured on a test
+     * installation, where the link then silently vanished. Contao creates no
+     * such route for a root without URL prefix that disables the language
+     * redirect; only then the generator is tried after all.
+     */
+    public function continueOfPage(PageModel $page, int $pickedPageId): string|null
+    {
+        $picked = $this->route($pickedPageId, publishedOnly: true);
+
+        if (null !== $picked) {
+            return $picked;
+        }
+
+        $root = $this->shops->rootOf($page);
+
+        if (null === $root) {
+            return null;
+        }
+
+        if (null !== $this->router) {
+            try {
+                return $this->router->generate('tl_page.'.(int) $root->id.'.root', [], UrlGeneratorInterface::ABSOLUTE_URL);
+            } catch (ExceptionInterface) {
+                // No root route for this start point, see above.
+            }
+        }
+
+        return $this->route((int) $root->id);
     }
 
     /**

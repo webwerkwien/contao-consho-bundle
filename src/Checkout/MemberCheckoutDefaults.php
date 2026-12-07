@@ -36,12 +36,10 @@ use Webwerkwien\ContaoConshoBundle\Address\AddressNormalizer;
  *
  * ── What is deliberately NOT taken over ──────────────────────────────────
  *
- * **`gender`**. Contao stores `male`/`female`; Consho's
- * `salutation` is free text that ends up on the invoice. Copied across, an
- * invoice would read "male". Translating it to "Herr"/"Frau" would be an
- * assumption about the form of address that the field does not carry —
- * companies, other languages, people the two words do not fit. The field is
- * not required, so it stays empty.
+ * **`gender`**. Contao stores `male`/`female`, which is no form of address —
+ * companies, other languages, people the two words do not fit. And the
+ * checkout asks for no salutation at all any more, so there is nothing to
+ * fill.
  *
  * **Guests** (same decision). A guest is identified by the basket cookie, and
  * a cookie is no proof of who is sitting there. On a shared machine the next

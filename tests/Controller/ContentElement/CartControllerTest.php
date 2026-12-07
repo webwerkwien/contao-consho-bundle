@@ -372,6 +372,22 @@ class CartControllerTest extends TestCase
         self::assertFalse($data['is_empty']);
     }
 
+    /**
+     * An empty basket links back into the shop (Nachlese KK-5); a full one
+     * does not need to — it has the way to the checkout.
+     */
+    public function testNurDerLeereWarenkorbFuehrtZurueckInDenShop(): void
+    {
+        $empty = $this->render()['data'];
+        self::assertTrue($empty['is_empty']);
+        self::assertSame(self::CART_URL, $empty['continue_url']);
+
+        $this->fill([self::SHORT => '1.0000']);
+        $full = $this->render()['data'];
+        self::assertFalse($full['is_empty']);
+        self::assertNull($full['continue_url']);
+    }
+
     public function testDieZeilensummeKommtFertigFormatiertAusDemFormatierer(): void
     {
         $this->fill([self::SHORT => '3.0000']);

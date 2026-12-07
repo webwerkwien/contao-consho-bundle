@@ -108,9 +108,13 @@ class CheckoutController extends AbstractContentElementController
      * The address fields a form may set. Not `country` alone: everything here
      * is read through this list, so a field nobody listed cannot be smuggled
      * in by name.
+     *
+     * No salutation: nothing needs it — invoice, order and mails address the
+     * customer by name — and a field nobody needs is one more in the way of
+     * buying. Address and order still carry the field; it simply stays empty.
      */
     private const ADDRESS_FIELDS = [
-        'company', 'salutation', 'firstname', 'lastname',
+        'company', 'firstname', 'lastname',
         'street', 'postal', 'city', 'state', 'country', 'phone', 'email',
     ];
 
@@ -375,7 +379,7 @@ class CheckoutController extends AbstractContentElementController
              * token someone planted in the browser would otherwise show them
              * everything typed here.
              */
-            if (0 === $cart->memberId && CheckoutBlock::Address->value === $request->request->getString('consho_checkout_block')) {
+            if (0 === $cart->memberId && \in_array(CheckoutBlock::Address, self::postedBlocks($request), true)) {
                 $token = $this->repository->rotateToken(CartToken::fromRequest($request));
                 $redirect->getResponse()->headers->setCookie(CartToken::cookie($token, $request->isSecure(), time()));
             }
@@ -583,7 +587,16 @@ class CheckoutController extends AbstractContentElementController
 
     private function applyShipping(Request $request, CheckoutData $data): CheckoutData
     {
-        $data = $data->withShippingMethod((int) $request->request->getString('consho_shipping_method'));
+        /*
+         * Only what came along: with one form per step a click may carry the
+         * shipping block without a choice in it — no radio ticked, or the
+         * ticked one disabled since (a browser does not send those). That is
+         * no decision to drop the stored method; the calculator says whether
+         * it still holds.
+         */
+        if ($request->request->has('consho_shipping_method')) {
+            $data = $data->withShippingMethod((int) $request->request->getString('consho_shipping_method'));
+        }
 
         // Shown only where the method asks (AgeGate::asksDateOfBirth()). A
         // date that is no calendar date is kept as none, and the age check
@@ -621,22 +634,46 @@ class CheckoutController extends AbstractContentElementController
         return $value;
     }
 
+    /**
+     * The blocks a form carries: one form per step, so "address",
+     * "shipping,payment" or all three. In the fixed order of CheckoutBlock,
+     * whatever order was posted — the shipping phone is normalised for the
+     * delivery country, so the address goes first. Each block once; the
+     * review never, it has a form of its own; unknown names are a form nobody
+     * built and drop out.
+     *
+     * @return list<CheckoutBlock>
+     */
+    private static function postedBlocks(Request $request): array
+    {
+        $posted = array_map('trim', explode(',', $request->request->getString('consho_checkout_block')));
+
+        return array_values(array_filter(
+            [CheckoutBlock::Address, CheckoutBlock::Shipping, CheckoutBlock::Payment],
+            static fn (CheckoutBlock $block): bool => \in_array($block->value, $posted, true),
+        ));
+    }
+
     private function apply(Request $request, Cart $cart, string $shopVatId, string $shopCountry): void
     {
-        $block = CheckoutBlock::tryFrom($request->request->getString('consho_checkout_block'));
         $data = $this->repository->checkoutDataOf($cart->id);
 
         // Logged here, where it is typed; refused by the calculator, which
         // reads what is stored (CheckoutProblem::InsertTagIn…).
         $this->insertTags->refuses('checkout', $request->request->all());
 
-        $data = match ($block) {
-            CheckoutBlock::Address => $this->applyAddress($request, $data, $shopVatId, $shopCountry),
-            CheckoutBlock::Shipping => $this->applyShipping($request, $data),
-            CheckoutBlock::Payment => $data->withPaymentMethod((int) $request->request->getString('consho_payment_method')),
-            // Review is C-6; an unknown value is a form nobody built.
-            default => $data,
-        };
+        foreach (self::postedBlocks($request) as $block) {
+            $data = match ($block) {
+                CheckoutBlock::Address => $this->applyAddress($request, $data, $shopVatId, $shopCountry),
+                CheckoutBlock::Shipping => $this->applyShipping($request, $data),
+                // As the shipping method: only a sent choice replaces the stored one.
+                CheckoutBlock::Payment => $request->request->has('consho_payment_method')
+                    ? $data->withPaymentMethod((int) $request->request->getString('consho_payment_method'))
+                    : $data,
+                // Never listed by postedBlocks(): the review buys (C-6).
+                CheckoutBlock::Review => $data,
+            };
+        }
 
         $data = $this->refreshedForReverseCharge($data, $shopVatId, $shopCountry);
 

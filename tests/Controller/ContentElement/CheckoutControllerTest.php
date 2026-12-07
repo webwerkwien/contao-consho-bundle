@@ -283,6 +283,24 @@ class CheckoutControllerTest extends TestCase
         }
     }
 
+    /**
+     * The billing address asks for no salutation either: nothing needs it.
+     * A posted one is not taken over — the list is also what is read.
+     */
+    public function testDieRechnungsadresseFragtKeineAnrede(): void
+    {
+        self::assertNotContains('salutation', $this->render()['address_fields']);
+
+        $this->post([
+            'consho_checkout_block' => 'address',
+            'billing_salutation' => 'Frau',
+            'billing_lastname' => 'Muster',
+        ]);
+
+        self::assertSame('', $this->render()['checkout']->billing->salutation);
+        self::assertSame('Muster', $this->render()['checkout']->billing->lastname);
+    }
+
     public function testEinSchrittZeigtAlleVierBausteine(): void
     {
         self::assertSame(
@@ -519,6 +537,93 @@ class CheckoutControllerTest extends TestCase
         $this->post(['consho_checkout_block' => 'shipping', 'consho_shipping_method' => '4'], step: 2);
 
         self::assertSame(1, $this->seenCount());
+    }
+
+    /**
+     * One form per step (Nachlese KK-5): shipping and payment on one step go
+     * in with one click, and both are kept.
+     */
+    public function testVersandUndZahlungKommenMitEinemKlick(): void
+    {
+        $this->post(['consho_checkout_block' => 'shipping,payment', 'consho_shipping_method' => '4', 'consho_payment_method' => '9'], step: 2);
+
+        $data = $this->repository->checkoutDataOf($this->cartId);
+        self::assertSame(4, $data->shippingMethod);
+        self::assertSame(9, $data->paymentMethod);
+    }
+
+    /**
+     * A click that carries the shipping and payment blocks without a choice
+     * in them — nothing ticked, or the ticked option disabled since — keeps
+     * the stored methods instead of setting them to none.
+     */
+    public function testOhneGesendeteAuswahlBleibenVersandUndZahlungsart(): void
+    {
+        $this->post(['consho_checkout_block' => 'shipping,payment', 'consho_shipping_method' => '4', 'consho_payment_method' => '9'], step: 2);
+
+        $this->post(['consho_checkout_block' => 'address,shipping,payment', 'billing_lastname' => 'Muster']);
+
+        $data = $this->repository->checkoutDataOf($this->cartId);
+        self::assertSame('Muster', $data->billing->lastname);
+        self::assertSame(4, $data->shippingMethod);
+        self::assertSame(9, $data->paymentMethod);
+    }
+
+    /**
+     * The address goes along with every click of its step — and costs no
+     * second VIES query while the VAT ID stays the same.
+     */
+    public function testDieAdresseImSelbenFormularFragtViesNichtErneut(): void
+    {
+        $this->post($this->vatAddress('AT'));
+        self::assertSame(1, $this->seenCount());
+
+        $this->post(['consho_checkout_block' => 'address,shipping,payment', 'consho_shipping_method' => '4', 'consho_payment_method' => '9'] + $this->vatAddress('AT'));
+
+        self::assertSame(1, $this->seenCount());
+        self::assertSame(4, $this->repository->checkoutDataOf($this->cartId)->shippingMethod);
+    }
+
+    /**
+     * The address first, whatever the posted order: shipping reads the
+     * delivery country from it. A guest's address still moves the basket to a
+     * new token when it comes along with other blocks.
+     */
+    public function testDieAdresseGehtVorUndDerGastBekommtEinNeuesCookie(): void
+    {
+        $before = $this->token;
+
+        $this->post([
+            'consho_checkout_block' => 'shipping,address',
+            'billing_lastname' => 'Muster',
+            'billing_country' => 'AT',
+            'billing_email' => 'eva@example.org',
+            'consho_shipping_method' => '4',
+        ]);
+
+        $data = $this->repository->checkoutDataOf($this->cartId);
+        self::assertSame('Muster', $data->billing->lastname);
+        self::assertSame(4, $data->shippingMethod);
+        self::assertNotSame($before, $this->token);
+    }
+
+    /**
+     * Unknown names drop out, a repeated one counts once, and "review" in a
+     * list buys nothing: only the review's own form does.
+     */
+    public function testUnbekannteDoppelteUndPruefungImSpeicherformular(): void
+    {
+        $this->kaufbereit();
+
+        $target = $this->post([
+            'consho_checkout_block' => 'payment,payment,review,foo',
+            'consho_payment_method' => '9',
+            'consho_fingerprint' => $this->fingerprint(),
+        ], step: 3);
+
+        self::assertSame(9, $this->repository->checkoutDataOf($this->cartId)->paymentMethod);
+        self::assertStringContainsString('consho_step=', $target);
+        self::assertSame([], $this->confirmations->calls);
     }
 
     private function seenCount(): int

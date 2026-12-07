@@ -28,8 +28,8 @@ use Symfony\Component\HttpFoundation\RequestStack;
  * there, no group; the account is opened all the same, since the switch said
  * so.
  *
- * No login (KA4): signing the customer in belongs to "Konto in der Kasse
- * anlegen", a later and larger step.
+ * Signing the customer in is RegistrationLogin's, after this hook
+ * (Nachlese KK-5; KA4 had left it out).
  */
 final class RegistrationActivation
 {

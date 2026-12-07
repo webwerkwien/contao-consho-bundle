@@ -10,7 +10,9 @@
     position, quantity}), total (formatted), is_empty (bool),
     account_required (bool — a subscription line and nobody signed in, Abo-2),
     checkout_url (string or null), checkout_blocked (bool — the checkout is
-    blocked, so no link but its sentence, E4).
+    blocked, so no link but its sentence, E4), continue_url (string or null —
+    "continue shopping" in an empty basket: the element's page, else the start
+    of the site).
 
     All amounts arrive formatted — MoneyFormatter did the rounding and the
     currency, not this file (a template that rounds rounds differently from the
@@ -79,6 +81,9 @@
 
     {% if is_empty %}
         <p class="consho-cart__empty">{{ "CONSHO.cart.empty"|trans({}, "contao_default") }}</p>
+        {% if continue_url|default(null) %}
+            <p class="consho-cart__continue"><a href="{{ continue_url }}">{{ "CONSHO.cart.continue"|trans({}, "contao_default") }}</a></p>
+        {% endif %}
     {% else %}
         {% if unpriced is not empty %}
             <p class="consho-cart__unpriced" role="alert">{{ "CONSHO.cart.unpriced"|trans({}, "contao_default") }}</p>

@@ -313,6 +313,7 @@ $GLOBALS['TL_LANG']['CONSHO']['cart'] = [
     'quantityHint' => 'Mindestmenge %1$s, Schrittweite %2$s.',
     'add' => 'In den Warenkorb',
     'empty' => 'Ihr Warenkorb ist leer.',
+    'continue' => 'Weiter einkaufen',
     'article' => 'Artikel',
     'lineTotal' => 'Summe',
     'total' => 'Gesamt',

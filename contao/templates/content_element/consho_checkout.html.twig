@@ -10,13 +10,13 @@
     (the delivery address's, C-10), guest_checkout,
     total and net_total (formatted), problems, blocked_at, is_ready.
 
-    ⚠️ ONE FORM PER BLOCK, and each block posts its own name.
-
-    A browser submits every field of the form its button belongs to. With one
-    form around a step that shows address, shipping and payment at once
-    (step_count = 1), picking a shipping method would re-submit the address —
-    and the VIES check would run again on every click. Each block carries
-    `consho_checkout_block`, and the controller applies exactly that one.
+    ONE FORM PER STEP for address, shipping and payment, with one button.
+    `consho_checkout_block` names the blocks it carries ("shipping,payment"),
+    and the controller applies exactly those, in that order. The address going
+    along with every click costs nothing: VIES is asked only for a VAT ID that
+    has no verdict yet (applyAddress()). The review keeps a form of its own —
+    the buy button must not save anything, and nothing may stand between the
+    order details and it.
 
     ⚠️ No JavaScript anywhere. 15.5 requires all four step layouts to work
     without it and with the keyboard alone, which is why the country has a
@@ -96,11 +96,15 @@
             </div>
         {% endif %}
 
-        {% for block in blocks %}
+        {% set form_blocks = blocks|filter(b => b != 'review') %}
+        {% if form_blocks is not empty %}
+        <form method="post" class="consho-checkout__form">
+            <input type="hidden" name="consho_checkout_block" value="{{ form_blocks|join(',') }}">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+
+        {% for block in form_blocks %}
             {% if block == 'address' %}
-                <form method="post" class="consho-checkout__block consho-checkout__block--address">
-                    <input type="hidden" name="consho_checkout_block" value="address">
-                    <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                <div class="consho-checkout__block consho-checkout__block--address">
 
                     {#
                         WCAG 3.3.2: "required" alone is an instruction to the
@@ -165,7 +169,7 @@
                         {% endif %}
                     </fieldset>
 
-                    <p>
+                    <p class="consho-checkout__separate">
                         {% set separate_id = 'consho_separate_' ~ element_id %}
                         <input type="checkbox" id="{{ separate_id }}" name="consho_separate_shipping" value="1"{% if checkout.separateShipping %} checked{% endif %}>
                         <label for="{{ separate_id }}">{{ "CONSHO.checkout.address.separate"|trans({}, "contao_default") }}</label>
@@ -176,11 +180,18 @@
                         JavaScript a hidden fieldset is simply gone, and the
                         visitor who ticked the box above has nowhere to type.
                         The controller clears it when the box is not ticked.
+
+                        A theme that wants it out of sight until the box is
+                        ticked can do so without script, from the two classes:
+                        `.consho-checkout__separate:not(:has(:checked)) + .consho-checkout__shipping-address`.
+                        The legend's hint has a class of its own, not the one
+                        of the notices further down: a rule for those boxes
+                        would otherwise land inside the legend.
                     #}
-                    <fieldset>
+                    <fieldset class="consho-checkout__shipping-address">
                         <legend>
                             {{- "CONSHO.checkout.address.shipping"|trans({}, "contao_default") }}
-                            <span class="consho-checkout__hint">{{ "CONSHO.checkout.address.shippingHint"|trans({}, "contao_default") }}</span>
+                            <span class="consho-checkout__legend-hint">{{ "CONSHO.checkout.address.shippingHint"|trans({}, "contao_default") }}</span>
                         </legend>
                         {% for field in shipping_fields|default(address_fields) %}
                             {% set id = 'consho_shipping_' ~ field ~ '_' ~ element_id %}
@@ -208,17 +219,11 @@
                             </p>
                         {% endfor %}
                     </fieldset>
-
-                    <button type="submit">{{ "CONSHO.checkout.save"|trans({}, "contao_default") }}</button>
-                </form>
-
-
+                </div>
             {% endif %}
 
             {% if block == 'shipping' %}
-                <form method="post" class="consho-checkout__block consho-checkout__block--shipping">
-                    <input type="hidden" name="consho_checkout_block" value="shipping">
-                    <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                <div class="consho-checkout__block consho-checkout__block--shipping">
 
                     <fieldset>
                         <legend>{{ "CONSHO.checkout.shipping"|trans({}, "contao_default") }}</legend>
@@ -272,15 +277,11 @@
                             <span id="{{ id }}_hint">{{ "CONSHO.checkout.dateOfBirthHint"|trans({}, "contao_default") }}</span>
                         </p>
                     {% endif %}
-
-                    <button type="submit">{{ "CONSHO.checkout.save"|trans({}, "contao_default") }}</button>
-                </form>
+                </div>
             {% endif %}
 
             {% if block == 'payment' %}
-                <form method="post" class="consho-checkout__block consho-checkout__block--payment">
-                    <input type="hidden" name="consho_checkout_block" value="payment">
-                    <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                <div class="consho-checkout__block consho-checkout__block--payment">
 
                     <fieldset>
                         <legend>{{ "CONSHO.checkout.payment"|trans({}, "contao_default") }}</legend>
@@ -307,12 +308,17 @@
                             </p>
                         {% endfor %}
                     </fieldset>
-
-                    <button type="submit">{{ "CONSHO.checkout.save"|trans({}, "contao_default") }}</button>
-                </form>
+                </div>
             {% endif %}
+        {% endfor %}
 
-            {% if block == 'review' %}
+            <p class="consho-checkout__next">
+                <button type="submit">{{ "CONSHO.checkout.save"|trans({}, "contao_default") }}</button>
+            </p>
+        </form>
+        {% endif %}
+
+            {% if 'review' in blocks %}
                 {#
                     The button solution, § 8 Abs. 2 FAGG and § 312j Abs. 3 BGB.
 
@@ -566,6 +572,5 @@
                     </form>
                 </div>
             {% endif %}
-        {% endfor %}
     {% endif %}
 {% endblock %}

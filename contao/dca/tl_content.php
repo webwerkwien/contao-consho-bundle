@@ -289,6 +289,9 @@ $GLOBALS['TL_DCA']['tl_content']['fields']['conshoGroups'] = [
  */
 $GLOBALS['TL_DCA']['tl_content']['palettes']['consho_cart'] =
     '{type_legend},type,headline'
+    // Contao's own `jumpTo`: where "continue shopping" in an empty basket
+    // leads. Left empty, the start of the site (Nachlese KK-5).
+    .';{consho_continue_legend:hide},jumpTo'
     .';{expert_legend:hide},cssID'
     .';{invisible_legend:hide},invisible,start,stop'
 ;
