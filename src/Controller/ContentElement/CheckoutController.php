@@ -391,6 +391,8 @@ class CheckoutController extends AbstractContentElementController
         $template->set('blocks', array_map(static fn (CheckoutBlock $block): string => $block->value, $blocks));
         $template->set('step', $step);
         $template->set('step_count', \count($steps));
+        // Absolute, as the redirects below: Contao's <base href> would send a bare "?consho_step=" to the site root.
+        $template->set('step_url', strtok($request->getUri(), '?') ?: $request->getUri());
 
         /*
          * The names of the steps, formed from their blocks. Not from the

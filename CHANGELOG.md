@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.10] – 2026-12-07
+
+### Fixed
+
+- The links back to an earlier checkout step led to the start page: they were bare `?consho_step=…` links, which a
+  browser resolves against Contao's `<base href>`, the root of the site. They now carry the page's address (new
+  template variable `step_url`). Themes that override `consho_checkout.html.twig` should use it as well.
+  (Nachlese KK-4)
+
 ## [0.9.9] – 2026-12-07
 
 ### Fixed

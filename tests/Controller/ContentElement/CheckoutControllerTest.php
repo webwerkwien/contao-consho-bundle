@@ -251,6 +251,17 @@ class CheckoutControllerTest extends TestCase
     }
 
     /**
+     * The links back to an earlier step need the page's address: a bare
+     * "?consho_step=" resolves against Contao's <base href>, the site root.
+     */
+    public function testSchrittLinksKennenDieAdresseDerSeite(): void
+    {
+        $data = $this->render(3, 2);
+
+        self::assertSame('https://example.org/kasse.html', $data['step_url']);
+    }
+
+    /**
      * C-10: the delivery address asked for salutation and e-mail, and neither
      * went anywhere. Every field it offers needs its column on the order —
      * read from the real DCA, not copied.

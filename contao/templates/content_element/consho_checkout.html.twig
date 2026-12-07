@@ -5,6 +5,7 @@
     to four steps.
 
     Variables: blocks (the block names shown on THIS step), step, step_count,
+    step_url (the page's address without its query, for the links back),
     state (CheckoutState), checkout (CheckoutData), address_fields, shipping_fields
     (the delivery address's, C-10), guest_checkout,
     total and net_total (formatted), problems, blocked_at, is_ready.
@@ -67,11 +68,14 @@
             <ol>
                 {#- An earlier step is a way back, a plain link without JavaScript.
                     A later one is not: the controller sends a visitor forward
-                    only once the blocks before are complete. #}
+                    only once the blocks before are complete.
+                    ⚠️ With the page's address (step_url), never a bare "?…":
+                    Contao's page template sets <base href> to the site root,
+                    and a query-only link resolves against it — the start page. #}
                 {% for number in 1..step_count %}
                     {% set label = ("CONSHO.checkout.step." ~ step_labels[number - 1])|trans({}, "contao_default") %}
                     <li{% if number == step %} aria-current="step"{% endif %}>
-                        {% if number < step %}<a href="?consho_step={{ number }}">{{ label }}</a>{% else %}{{ label }}{% endif %}
+                        {% if number < step %}<a href="{{ step_url }}?consho_step={{ number }}">{{ label }}</a>{% else %}{{ label }}{% endif %}
                     </li>
                 {% endfor %}
             </ol>
