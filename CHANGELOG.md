@@ -5,6 +5,22 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.9] – 2026-12-07
+
+### Fixed
+
+- Registration without the field "Benutzername" (Username) created accounts nobody could log into: Contao signs
+  members in by username. Consho now puts the e-mail address in as username, as for accounts created from an order.
+  A username the customer chose stays; an address longer than 64 characters or already another account's username
+  is left out, with a warning in the system log. (Nachlese KK-3)
+
+### Changed
+
+- Below a start point with a shop, the login module labels its field "E-Mail-Adresse" / "E-mail address" instead of
+  "Benutzername" / "Username" (new key `CONSHO.login.username`). The back end login and sites without a shop are
+  unchanged; Contao's "Login" content element keeps its label. Accounts created by hand should use the e-mail
+  address as username. (Nachlese KK-3)
+
 ## [0.9.8] – 2026-12-04
 
 ### Fixed

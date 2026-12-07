@@ -1465,3 +1465,6 @@ $GLOBALS['TL_LANG']['CONSHO']['cart']['discount'] = [
 
 // Connect-2, CW-1: versions of order records are history, not a way back.
 $GLOBALS['TL_LANG']['CONSHO']['versionFrozen'] = 'Earlier versions of orders, payments, deliveries and their parts can be compared but not restored: that would reset payments received, statuses and locks past their checks. Please enter the value again instead.';
+
+// Nachlese KK-3: customer accounts sign in with their e-mail address; label of the login module on shop pages.
+$GLOBALS['TL_LANG']['CONSHO']['login']['username'] = 'E-mail address';

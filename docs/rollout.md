@@ -376,6 +376,11 @@ registration, or the operator creates them. Without a registration path, only gu
   The finding for a missing registration path reports a shop with subscriptions that lacks both.
 - **Default group = the shop's customer group** (`reg_groups` = `tl_consho_shop.customerGroup`). An account
   without the group is missing from the customer list.
+- **Customers sign in with their e-mail address** (Nachlese KK-3). The registration module does not need the field
+  "Benutzername" (Username): Consho puts the e-mail address in as username, as for accounts created from an order.
+  Below a start point with a shop, the login module labels the field "E-Mail-Adresse" (E-mail address); the back
+  end login and sites without a shop keep "Benutzername". Accounts you create by hand: use the e-mail address as
+  username too. Contao's "Login" content element keeps its own label — use the login module on shop pages.
 - 🔴 **Allow protected customer pages for all customer groups** — "Meine Abos" (My subscriptions)
   (`consho_subscriptionsPage`), "Meine Bestellungen" (My orders), member area: customer group **and** net groups.
   For protected pages Contao knows no "all members", only groups and "guests". If the group is missing, there is
