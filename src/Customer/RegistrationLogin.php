@@ -9,6 +9,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Security\Core\Exception\AuthenticationException;
 use Symfony\Component\Security\Core\User\UserProviderInterface;
 
@@ -38,6 +39,13 @@ use Symfony\Component\Security\Core\User\UserProviderInterface;
  * login — the account exists, the customer can still sign in by hand — and
  * the log says why.
  *
+ * Contao's success handler takes its redirect target from the form field
+ * `_target_path` and throws without it — after the token is set, but before
+ * LoginSuccessEvent: the customer would look signed in, yet keep the old
+ * session ID and lose the guest basket. The registration form has no such
+ * field, so the current address goes in for the duration of the login. Its
+ * redirect is never sent: the registration module redirects on its own.
+ *
  * What a programmatic login skips, and why that is right here: no password is
  * checked, so throttling has nothing to count; the account is seconds old, so
  * there is no second factor and no passkey to ask for; "stay logged in" is
@@ -50,6 +58,9 @@ final class RegistrationLogin
 
     public const FIREWALL = 'contao_frontend';
 
+    /** The form field Contao's success handler reads the redirect target from (base64). */
+    private const TARGET_PATH = '_target_path';
+
     /**
      * @param UserProviderInterface<\Contao\FrontendUser> $users
      */
@@ -58,6 +69,7 @@ final class RegistrationLogin
         private readonly Security $security,
         #[Autowire(service: 'contao.security.frontend_user_provider')]
         private readonly UserProviderInterface $users,
+        private readonly RequestStack $requestStack,
         #[Autowire(service: 'monolog.logger.contao.error')]
         private readonly LoggerInterface $logger = new NullLogger(),
     ) {
@@ -89,6 +101,13 @@ final class RegistrationLogin
             return;
         }
 
+        $request = $this->requestStack->getCurrentRequest();
+        $targetPathAdded = null !== $request && !$request->request->has(self::TARGET_PATH);
+
+        if ($targetPathAdded) {
+            $request->request->set(self::TARGET_PATH, base64_encode($request->getUri()));
+        }
+
         try {
             $this->security->login($this->users->loadUserByIdentifier($username), self::AUTHENTICATOR, self::FIREWALL);
         } catch (AuthenticationException $exception) {
@@ -102,6 +121,10 @@ final class RegistrationLogin
                 $exception::class,
                 $exception->getMessage(),
             ));
+        } finally {
+            if ($targetPathAdded) {
+                $request->request->remove(self::TARGET_PATH);
+            }
         }
     }
 }

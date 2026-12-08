@@ -165,7 +165,7 @@
                                     name="quantity"
                                     value="{{ line.quantity }}"
                                 >
-                                <button type="submit" name="consho_cart_action" value="update">
+                                <button type="submit" class="consho-button" name="consho_cart_action" value="update">
                                     {{ "CONSHO.cart.update"|trans({}, "contao_default") }}<span class="invisible"> {{ line_name }}</span>
                                 </button>
                             </form>
@@ -176,7 +176,7 @@
                             <form method="post" class="consho-cart__remove">
                                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                                 <input type="hidden" name="item" value="{{ line.itemId }}">
-                                <button type="submit" name="consho_cart_action" value="remove">
+                                <button type="submit" class="consho-button" name="consho_cart_action" value="remove">
                                     {{ "CONSHO.cart.remove"|trans({}, "contao_default") }}<span class="invisible"> {{ line_name }}</span>
                                 </button>
                             </form>
@@ -204,7 +204,7 @@
                             <form method="post" class="consho-cart__remove">
                                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                                 <input type="hidden" name="item" value="{{ line.itemId }}">
-                                <button type="submit" name="consho_cart_action" value="remove">
+                                <button type="submit" class="consho-button" name="consho_cart_action" value="remove">
                                     {{ "CONSHO.cart.remove"|trans({}, "contao_default") }}<span class="invisible"> {{ line_name }}</span>
                                 </button>
                             </form>
@@ -250,14 +250,14 @@
                         <p class="consho-cart__code-status consho-cart__code-status--{{ code_status }}" role="status">
                             {{ ("CONSHO.cart.discount.status." ~ code_status)|trans([discount_code, code_missing], "contao_default") }}
                         </p>
-                        <button type="submit" name="consho_cart_action" value="removeCode">{{ "CONSHO.cart.discount.remove"|trans({}, "contao_default") }}</button>
+                        <button type="submit" class="consho-button" name="consho_cart_action" value="removeCode">{{ "CONSHO.cart.discount.remove"|trans({}, "contao_default") }}</button>
                     </form>
                 {% else %}
                     <form method="post">
                         <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                         <label for="consho-discount-code">{{ "CONSHO.cart.discount.code"|trans({}, "contao_default") }}</label>
                         <input id="consho-discount-code" type="text" name="discount_code" maxlength="64" autocomplete="off" spellcheck="false" autocapitalize="off">
-                        <button type="submit" name="consho_cart_action" value="code">{{ "CONSHO.cart.discount.apply"|trans({}, "contao_default") }}</button>
+                        <button type="submit" class="consho-button" name="consho_cart_action" value="code">{{ "CONSHO.cart.discount.apply"|trans({}, "contao_default") }}</button>
                     </form>
                 {% endif %}
             </div>
@@ -276,7 +276,7 @@
                                     <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                                     <input type="hidden" name="voucher" value="{{ voucher.value }}">
                                     <span role="status">{{ ("CONSHO.cart.voucher.status." ~ voucher.status)|trans([voucher.code, voucher.balance], "contao_default") }}</span>
-                                    <button type="submit" name="consho_cart_action" value="removeVoucher" aria-label="{{ "CONSHO.cart.voucher.removeLabel"|trans([voucher.code], "contao_default") }}">{{ "CONSHO.cart.voucher.remove"|trans({}, "contao_default") }}</button>
+                                    <button type="submit" class="consho-button" name="consho_cart_action" value="removeVoucher" aria-label="{{ "CONSHO.cart.voucher.removeLabel"|trans([voucher.code], "contao_default") }}">{{ "CONSHO.cart.voucher.remove"|trans({}, "contao_default") }}</button>
                                 </form>
                             </li>
                         {% endfor %}
@@ -290,7 +290,7 @@
                         <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                         <label for="consho-voucher-code">{{ "CONSHO.cart.voucher.code"|trans({}, "contao_default") }}</label>
                         <input id="consho-voucher-code" type="text" name="voucher_code" maxlength="32" autocomplete="off" spellcheck="false" autocapitalize="characters">
-                        <button type="submit" name="consho_cart_action" value="voucher">{{ "CONSHO.cart.voucher.apply"|trans({}, "contao_default") }}</button>
+                        <button type="submit" class="consho-button" name="consho_cart_action" value="voucher">{{ "CONSHO.cart.voucher.apply"|trans({}, "contao_default") }}</button>
                     </form>
                 {% else %}
                     <p class="consho-cart__voucher-later">{{ "CONSHO.cart.voucher.notForVouchers"|trans({}, "contao_default") }}</p>
@@ -310,7 +310,7 @@
                 changes nothing, and a GET may be repeated.
             #}
             <p class="consho-cart__checkout">
-                <a href="{{ checkout_url }}" class="consho-cart__checkout-link">
+                <a href="{{ checkout_url }}" class="consho-button consho-button--primary">
                     {{ "CONSHO.cart.checkout"|trans({}, "contao_default") }}
                 </a>
             </p>

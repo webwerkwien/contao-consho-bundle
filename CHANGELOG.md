@@ -7,6 +7,37 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.9.12] – 2026-12-08
+
+### Added
+
+- A customer who changes their e-mail address in "Persönliche Daten" signs in with the new one: where the username
+  was the old address, it follows, and the signed-in session keeps going. A username the customer chose stays. Where
+  the new address cannot be a username (too long, or another account's username), the old login stays and the
+  system log says why. Changes in the back end are left to the operator. (Nachlese KK-6)
+
+### Changed
+
+- Under a website root with a shop, the member forms in the front end (registration, "Persönliche Daten") require
+  what the checkout needs: last name, street, postal code, city, country and e-mail address. Only fields the module
+  shows are affected; sites without a shop and the back end keep Contao's rules. (Nachlese KK-6)
+- A basket with only digital items has no delivery address: the checkout no longer shows the box "different delivery
+  address" and its fields, and a delivery address ticked earlier or stored on the account is not used — country, tax
+  and order follow the billing address. Themes that override `consho_checkout.html.twig` can read
+  `state.electronicDelivery`. (Nachlese KK-6)
+- Every button in the front end templates now carries the same classes: `consho-button` for all of them, and
+  `consho-button consho-button--primary` for the action a form or step exists for (continue and buy in the checkout,
+  "to checkout" in the cart — a link styled as a button —, add to cart, confirm in cancellation and withdrawal). The
+  former classes `consho-checkout__buy`, `consho-purchase__submit`, `consho-tile__purchase-submit`,
+  `consho-cart__checkout-link`, `consho-cancellation__confirm` and `consho-withdrawal__confirm` are gone: custom CSS
+  that used them has to switch to the new classes. (Nachlese KK-6)
+
+### Fixed
+
+- Signing in right after registering now completes: Contao's success handler needs a redirect target, which the
+  registration form does not send, and stopped before the session was renewed and a guest basket taken over. The
+  customer looked signed in, and every registration logged an error. (Nachlese KK-6)
+
 ## [0.9.11] – 2026-12-07
 
 ### Changed

@@ -908,6 +908,38 @@ class CheckoutCalculatorTest extends TestCase
     }
 
     /**
+     * KK-6: only digital lines — a separate delivery address, ticked earlier
+     * or taken over from the account, is dropped before it can decide the
+     * country (and with it the tax) or travel into the order. A parcel in the
+     * basket keeps it.
+     */
+    public function testNurDigitalKeineLieferadresse(): void
+    {
+        $digital = new class implements ArticleShippingDataInterface {
+            public function of(array $articleIds): array
+            {
+                return [7 => ['weight' => '0.0000', 'length' => '0.0000', 'width' => '0.0000', 'height' => '0.0000', 'kind' => 'digital']];
+            }
+        };
+        $mitLieferadresse = $this->vollstaendig()->withShipping(new Address(lastname: 'Beschenkt', street: 'Weg 2', postal: '10115', city: 'Berlin', country: 'DE'));
+
+        $state = $this->calculate($mitLieferadresse, shipping: [], articles: $digital);
+
+        self::assertFalse($state->data->separateShipping);
+        self::assertTrue($state->data->shipping->isEmpty());
+        self::assertSame('AT', $state->data->deliveryCountry(), 'das Land der Rechnungsadresse');
+        // PurchaseHandler hands deliveryAddress() to the order draft.
+        self::assertSame($state->data->billing, $state->data->deliveryAddress(), 'die Bestellung bekommt die Rechnungsadresse');
+        self::assertSame('60.00', $state->grossTotal, 'österreichische Steuer: 50 netto + 20 %');
+        self::assertFalse($state->has(CheckoutProblem::AddressIncomplete));
+
+        $paket = $this->calculate($mitLieferadresse);
+
+        self::assertTrue($paket->data->separateShipping, 'ein Paket behält die Lieferadresse');
+        self::assertSame('DE', $paket->data->deliveryCountry());
+    }
+
+    /**
      * E-5: the core asks countries (V3) and bulky goods (V4) before the type
      * is asked — a shipping method only for Germany is not available in
      * Austria, one with 100 cm side length not for 120 cm.

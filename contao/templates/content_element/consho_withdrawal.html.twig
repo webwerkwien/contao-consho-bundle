@@ -26,7 +26,7 @@
            theme styles it as a button, and a GET changes nothing. #}
         <form method="get" class="consho-withdrawal__start">
             <input type="hidden" name="consho_withdraw" value="1">
-            <button type="submit">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
+            <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
         </form>
     {% else %}
         {% if error %}
@@ -69,7 +69,7 @@
                 <textarea name="consho_withdrawal_message" id="consho-withdrawal-{{ element_id }}-message" rows="4">{{ input.message }}</textarea>
             </div>
 
-            <button type="submit" class="consho-withdrawal__confirm">{{ 'CONSHO.withdrawal.confirm'|trans({}, 'contao_default') }}</button>
+            <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.withdrawal.confirm'|trans({}, 'contao_default') }}</button>
         </form>
     {% endif %}
 {% endblock %}

@@ -162,13 +162,15 @@
                                 fixes an EU outage by waiting.
                             #}
                             <p class="consho-checkout__vat-retry">
-                                <button type="submit" name="consho_recheck_vat" value="1">
+                                <button type="submit" class="consho-button" name="consho_recheck_vat" value="1">
                                     {{ "CONSHO.checkout.vat.recheck"|trans({}, "contao_default") }}
                                 </button>
                             </p>
                         {% endif %}
                     </fieldset>
 
+                    {#- Only digital lines: nothing is delivered, so no delivery address to ask for (the calculator drops a stored one). -#}
+                    {% if not (state is defined and state.electronicDelivery) %}
                     <p class="consho-checkout__separate">
                         {% set separate_id = 'consho_separate_' ~ element_id %}
                         <input type="checkbox" id="{{ separate_id }}" name="consho_separate_shipping" value="1"{% if checkout.separateShipping %} checked{% endif %}>
@@ -219,6 +221,7 @@
                             </p>
                         {% endfor %}
                     </fieldset>
+                    {% endif %}
                 </div>
             {% endif %}
 
@@ -313,7 +316,7 @@
         {% endfor %}
 
             <p class="consho-checkout__next">
-                <button type="submit">{{ "CONSHO.checkout.save"|trans({}, "contao_default") }}</button>
+                <button type="submit" class="consho-button consho-button--primary">{{ "CONSHO.checkout.save"|trans({}, "contao_default") }}</button>
             </p>
         </form>
         {% endif %}
@@ -564,7 +567,7 @@
                                 shown above, in the problem region.
                             #}
                             {% if is_ready %}
-                                <button type="submit" class="consho-checkout__buy">
+                                <button type="submit" class="consho-button consho-button--primary">
                                     {{ buy_label|trans({}, "contao_default") }}
                                 </button>
                             {% endif %}

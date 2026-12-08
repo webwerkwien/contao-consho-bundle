@@ -206,7 +206,7 @@
                         <input type="hidden" name="main" value="{{ emailConfirm.main }}">
                         <input type="hidden" name="page" value="{{ emailConfirm.pageId }}">
                         <p>{{ "CONSHO.stockNotice.confirm.pending"|trans({}, "contao_default") }}</p>
-                        <button type="submit">{{ "CONSHO.stockNotice.confirm.button"|trans({}, "contao_default") }}</button>
+                        <button type="submit" class="consho-button">{{ "CONSHO.stockNotice.confirm.button"|trans({}, "contao_default") }}</button>
                     </form>
                 {% else %}
                     <p>{{ ("CONSHO.stockNotice.confirm." ~ emailConfirm.state)|trans({}, "contao_default") }}</p>
@@ -229,9 +229,9 @@
                         {% if stockNoticeResult|default(null) is null or stockNoticeResult.value != 'subscribed' %}
                             <p>{{ "CONSHO.stockNotice.subscribed"|trans({}, "contao_default") }}</p>
                         {% endif %}
-                        <button type="submit">{{ "CONSHO.stockNotice.unsubscribe"|trans({}, "contao_default") }}</button>
+                        <button type="submit" class="consho-button">{{ "CONSHO.stockNotice.unsubscribe"|trans({}, "contao_default") }}</button>
                     {% else %}
-                        <button type="submit">{{ "CONSHO.stockNotice.subscribe"|trans({}, "contao_default") }}</button>
+                        <button type="submit" class="consho-button">{{ "CONSHO.stockNotice.subscribe"|trans({}, "contao_default") }}</button>
                     {% endif %}
                 </form>
             {% endif %}
@@ -345,7 +345,7 @@
                     </p>
                 {% endif %}
 
-                <button type="submit" class="consho-purchase__submit">
+                <button type="submit" class="consho-button consho-button--primary">
                     {{ "CONSHO.cart.add"|trans({}, "contao_default") }}
                 </button>
             </form>

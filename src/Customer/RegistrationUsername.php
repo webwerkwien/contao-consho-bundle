@@ -61,10 +61,22 @@ final class RegistrationUsername
             return;
         }
 
-        if (mb_strlen($email) > self::USERNAME_LENGTH) {
-            $this->warn($id, 'its e-mail address is longer than a username may be ('.self::USERNAME_LENGTH.' characters).');
+        $reason = $this->assign($id, $email);
 
-            return;
+        if (null !== $reason) {
+            $this->logger->warning(\sprintf('No username was set for the newly registered member %d: %s', $id, $reason));
+        }
+    }
+
+    /**
+     * Makes the address the member's username, where it can be one; returns
+     * why not otherwise. Also used when a customer changes their address
+     * (UsernameFollowsEmail).
+     */
+    public function assign(int $id, string $email): string|null
+    {
+        if (mb_strlen($email) > self::USERNAME_LENGTH) {
+            return 'its e-mail address is longer than a username may be ('.self::USERNAME_LENGTH.' characters).';
         }
 
         $taken = $this->connection->fetchOne(
@@ -73,21 +85,16 @@ final class RegistrationUsername
         );
 
         if (false !== $taken) {
-            $this->warn($id, 'its e-mail address is the username of another account.');
-
-            return;
+            return 'its e-mail address is the username of another account.';
         }
 
         try {
             $this->connection->update('tl_member', ['username' => $email], ['id' => $id]);
         } catch (UniqueConstraintViolationException) {
-            // Another registration took the address as username in between.
-            $this->warn($id, 'its e-mail address is the username of another account.');
+            // Another account took the address as username in between.
+            return 'its e-mail address is the username of another account.';
         }
-    }
 
-    private function warn(int $id, string $reason): void
-    {
-        $this->logger->warning(\sprintf('No username was set for the newly registered member %d: %s', $id, $reason));
+        return null;
     }
 }

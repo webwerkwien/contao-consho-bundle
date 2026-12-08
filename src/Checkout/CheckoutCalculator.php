@@ -81,6 +81,13 @@ final class CheckoutCalculator
      */
     public const PAYMENT_BY_VOUCHER = 0;
 
+    /**
+     * The address fields every order needs (see addressIsComplete()); the
+     * billing address needs the e-mail address on top. The member's own forms
+     * in a shop ask for the same (ShopAddressMandatory).
+     */
+    public const REQUIRED_ADDRESS_FIELDS = ['lastname', 'street', 'postal', 'city', 'country'];
+
     public function __construct(
         private readonly CartPricer $pricer,
         private readonly ShippingMethodRepositoryInterface $shippingMethods,
@@ -154,6 +161,17 @@ final class CheckoutCalculator
          * amount the visitor was quoted (4,95 split 50/50 became 2,4750 + 2,4750 → 2,48 + 2,48 → 4,96).
          */
         $digits = Currencies::getFractionDigits($currency);
+
+        /*
+         * Nothing to deliver, no delivery address (Nachlese KK-6): with only
+         * digital lines a separate address — ticked earlier, or taken over
+         * from the account — is dropped before anything reads it. Otherwise it
+         * would decide the country, hence the tax, and travel into the order
+         * for goods that never go anywhere. The form leaves the box out then.
+         */
+        if ($data->separateShipping && [] !== $items && !$this->articlesNeedShipping(array_map(static fn (CartItemRow $item): int => $item->articleId, $items))) {
+            $data = $data->withShipping(new Address(), false);
+        }
 
         // ── 1 ── positions with price, customer group and all (C20) ────────
         $country = $this->countryFor($data, $shopCountry);
@@ -869,7 +887,7 @@ final class CheckoutCalculator
      */
     private function addressIsComplete(Address $address, bool $needsEmail): bool
     {
-        foreach (['lastname', 'street', 'postal', 'city', 'country'] as $field) {
+        foreach (self::REQUIRED_ADDRESS_FIELDS as $field) {
             if ('' === trim((string) $address->{$field})) {
                 return false;
             }
@@ -893,14 +911,22 @@ final class CheckoutCalculator
             return false;
         }
 
+        return $this->articlesNeedShipping(array_map(static fn (CartLine $line): int => $line->articleId, $cart->lines));
+    }
+
+    /**
+     * @param non-empty-list<int> $articleIds
+     */
+    private function articlesNeedShipping(array $articleIds): bool
+    {
         if (null === $this->articles) {
             return true;
         }
 
-        $data = $this->articles->of(array_map(static fn (CartLine $line): int => $line->articleId, $cart->lines));
+        $data = $this->articles->of($articleIds);
 
-        foreach ($cart->lines as $line) {
-            if (ProductKind::stored($data[$line->articleId]['kind'] ?? null)->isPhysical()) {
+        foreach ($articleIds as $articleId) {
+            if (ProductKind::stored($data[$articleId]['kind'] ?? null)->isPhysical()) {
                 return true;
             }
         }

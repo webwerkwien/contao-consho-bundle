@@ -31,7 +31,7 @@
                 <form method="post">
                     <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                     <input type="hidden" name="consho_confirm_token" value="{{ token }}">
-                    <button type="submit" name="consho_my_orders_action" value="confirm">{{ (t ~ 'confirmButton')|trans({}, 'contao_default') }}</button>
+                    <button type="submit" class="consho-button consho-button--primary" name="consho_my_orders_action" value="confirm">{{ (t ~ 'confirmButton')|trans({}, 'contao_default') }}</button>
                 </form>
             {% else %}
                 <p role="alert">{{ (t ~ 'confirmState.' ~ confirm)|trans({}, 'contao_default') }}</p>
@@ -73,7 +73,7 @@
             <form method="post" class="consho-my-orders__guest-request">
                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                 <p>{{ (t ~ 'guestHint')|trans([email], 'contao_default') }}</p>
-                <button type="submit" name="consho_my_orders_action" value="request">{{ (t ~ 'guestButton')|trans({}, 'contao_default') }}</button>
+                <button type="submit" class="consho-button consho-button--primary" name="consho_my_orders_action" value="request">{{ (t ~ 'guestButton')|trans({}, 'contao_default') }}</button>
             </form>
         {% endif %}
     {% endif %}

@@ -32,6 +32,22 @@ class CheckoutFormsTemplateTest extends TestCase
     }
 
     /**
+     * KK-6: nothing to deliver, nothing to ask a delivery address for.
+     */
+    public function testNurDigitalOhneHakenUndLieferadresse(): void
+    {
+        $parcel = $this->renderForms(['address']);
+        self::assertStringContainsString('consho-checkout__separate', $parcel);
+        self::assertStringContainsString('consho-checkout__shipping-address', $parcel);
+
+        $digital = $this->renderForms(['address'], electronic: true);
+        self::assertStringNotContainsString('consho-checkout__separate', $digital);
+        self::assertStringNotContainsString('consho-checkout__shipping-address', $digital);
+        self::assertStringNotContainsString('name="shipping_', $digital);
+        self::assertStringContainsString('name="billing_lastname"', $digital, 'the billing address stays');
+    }
+
+    /**
      * The legend's hint is no notice: the class of the notices further down
      * would pull their box styling into the legend.
      */
@@ -56,9 +72,9 @@ class CheckoutFormsTemplateTest extends TestCase
         $html = $this->renderForms($blocks);
 
         self::assertSame(1, substr_count($html, '<form '), 'Ein Formular je Schritt');
-        self::assertSame(1, substr_count($html, '<button type="submit">'), 'Ein Knopf je Schritt');
+        self::assertSame(1, substr_count($html, '<button '), 'Ein Knopf je Schritt');
         self::assertStringContainsString('<input type="hidden" name="consho_checkout_block" value="'.$posted.'">', $html);
-        self::assertMatchesRegularExpression('~<p class="consho-checkout__next">\s*<button type="submit">CONSHO\.checkout\.save</button>\s*</p>\s*</form>~', $html);
+        self::assertMatchesRegularExpression('~<p class="consho-checkout__next">\s*<button type="submit" class="consho-button consho-button--primary">CONSHO\.checkout\.save</button>\s*</p>\s*</form>~', $html);
 
         foreach ($blocks as $block) {
             self::assertStringContainsString('<div class="consho-checkout__block consho-checkout__block--'.$block.'">', $html);
@@ -89,7 +105,7 @@ class CheckoutFormsTemplateTest extends TestCase
      *
      * @param list<string> $blocks
      */
-    private function renderForms(array $blocks): string
+    private function renderForms(array $blocks, bool $electronic = false): string
     {
         $source = str_replace("\r\n", "\n", (string) file_get_contents(self::FILE));
         $start = strpos($source, '{% set form_blocks');
@@ -107,9 +123,13 @@ class CheckoutFormsTemplateTest extends TestCase
             'address_fields' => ['lastname'],
             'shipping_fields' => ['lastname'],
             'countries' => [],
-            'state' => new class {
+            'state' => new class($electronic) {
                 /** @var list<object> */
                 public array $shippingOptions = [];
+
+                public function __construct(public readonly bool $electronicDelivery)
+                {
+                }
 
                 /** @var list<object> */
                 public array $paymentOptions = [];

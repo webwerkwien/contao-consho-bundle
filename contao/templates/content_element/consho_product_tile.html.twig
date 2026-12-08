@@ -109,7 +109,7 @@
                 <input type="hidden" name="article" value="{{ product.id }}">
                 <input type="hidden" name="page" value="{{ purchasePage|default(0) }}">
                 <input type="hidden" name="quantity" value="{{ product.purchaseQuantity }}">
-                <button type="submit" class="consho-tile__purchase-submit">
+                <button type="submit" class="consho-button consho-button--primary">
                     {#- The title belongs in the label: on a page with twelve
                         tiles a screen reader would otherwise read "In den Warenkorb"
                         twelve times without a difference. -#}

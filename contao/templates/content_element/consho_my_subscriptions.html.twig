@@ -52,8 +52,8 @@
             <p>{{ 'CONSHO.mail.priceOffer.decline'|trans([priceOffer.effectiveAt], 'contao_default') }}</p>
             <p><strong>{{ ('CONSHO.mail.priceOffer.' ~ (priceOffer.business ? 'silenceBusiness' : 'silenceConsumer'))|trans([priceOffer.deadlineAt, priceOffer.effectiveAt], 'contao_default') }}</strong></p>
             <p>{{ 'CONSHO.mySubscriptions.priceOfferFinal'|trans({}, 'contao_default') }}</p>
-            <button type="submit" name="consho_price_offer_action" value="accept">{{ 'CONSHO.mySubscriptions.priceAccept'|trans({}, 'contao_default') }}</button>
-            <button type="submit" name="consho_price_offer_action" value="decline">{{ 'CONSHO.mySubscriptions.priceDecline'|trans([priceOffer.effectiveAt], 'contao_default') }}</button>
+            <button type="submit" class="consho-button consho-button--primary" name="consho_price_offer_action" value="accept">{{ 'CONSHO.mySubscriptions.priceAccept'|trans({}, 'contao_default') }}</button>
+            <button type="submit" class="consho-button" name="consho_price_offer_action" value="decline">{{ 'CONSHO.mySubscriptions.priceDecline'|trans([priceOffer.effectiveAt], 'contao_default') }}</button>
             <a href="{{ priceOffer.back }}">{{ 'CONSHO.mySubscriptions.back'|trans({}, 'contao_default') }}</a>
         </form>
     {% elseif pause %}
@@ -74,7 +74,7 @@
                 {% endfor %}
             </fieldset>
             <p><small>{{ 'CONSHO.mySubscriptions.pauseWithdrawHint'|trans({}, 'contao_default') }}</small></p>
-            <button type="submit">{{ 'CONSHO.mySubscriptions.pauseConfirm'|trans({}, 'contao_default') }}</button>
+            <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.mySubscriptions.pauseConfirm'|trans({}, 'contao_default') }}</button>
             <a href="{{ pause.back }}">{{ 'CONSHO.mySubscriptions.back'|trans({}, 'contao_default') }}</a>
         </form>
     {% elseif result %}
@@ -133,14 +133,14 @@
                                 {% if subscription.pauseWithdrawable %}
                                     <form method="post" class="consho-subscriptions__withdraw-pause">
                                         <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
-                                        <button type="submit" name="consho_withdraw_pause" value="{{ subscription.id }}">{{ 'CONSHO.mySubscriptions.withdrawPause'|trans({}, 'contao_default') }}</button>
+                                        <button type="submit" class="consho-button" name="consho_withdraw_pause" value="{{ subscription.id }}">{{ 'CONSHO.mySubscriptions.withdrawPause'|trans({}, 'contao_default') }}</button>
                                     </form>
                                 {% endif %}
                                 {# Abo-7b (P67): a POST — it puts a line into the basket. #}
                                 {% if subscription.renew %}
                                     <form method="post" class="consho-subscriptions__renew">
                                         <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
-                                        <button type="submit" name="consho_renew_subscription" value="{{ subscription.id }}">{{ 'CONSHO.mySubscriptions.renew'|trans({}, 'contao_default') }}</button>
+                                        <button type="submit" class="consho-button" name="consho_renew_subscription" value="{{ subscription.id }}">{{ 'CONSHO.mySubscriptions.renew'|trans({}, 'contao_default') }}</button>
                                         <br><small>{{ subscription.renew }}</small>
                                     </form>
                                 {% endif %}

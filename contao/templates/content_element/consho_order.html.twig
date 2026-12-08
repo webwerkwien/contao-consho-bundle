@@ -75,7 +75,7 @@
                             <input type="{{ field.type }}" name="consho_link_{{ field.name }}" id="{{ field_id }}" required autocomplete="{{ field.autocomplete }}">
                         </div>
                     {% endfor %}
-                    <button type="submit">{{ 'CONSHO.orderPage.linkRequest.submit'|trans({}, 'contao_default') }}</button>
+                    <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.orderPage.linkRequest.submit'|trans({}, 'contao_default') }}</button>
                 </form>
             {% endif %}
         </div>
@@ -90,7 +90,7 @@
             <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
             <input type="hidden" name="consho_order_action" value="view">
             <p>{{ 'CONSHO.orderPage.gate.text'|trans([order_number], 'contao_default') }}</p>
-            <button type="submit">{{ 'CONSHO.orderPage.gate.button'|trans({}, 'contao_default') }}</button>
+            <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.orderPage.gate.button'|trans({}, 'contao_default') }}</button>
         </form>
 
         {# E5: the withdrawal function before the gate, too — § 13a FAGG wants
@@ -99,7 +99,7 @@
             <form method="post" class="consho-order__withdraw-start">
                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                 <input type="hidden" name="consho_order_action" value="withdrawStart">
-                <button type="submit">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
+                <button type="submit" class="consho-button">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
             </form>
             {% if withdrawal.late %}
                 <p class="consho-order__withdraw-late">{{ 'CONSHO.withdrawal.late'|trans({}, 'contao_default') }}</p>
@@ -175,7 +175,7 @@
             <textarea name="consho_withdraw_message" id="consho-withdrawal-{{ element_id }}-message" rows="4"></textarea>
         </div>
 
-        <button type="submit" class="consho-withdrawal__confirm">{{ 'CONSHO.withdrawal.confirm'|trans({}, 'contao_default') }}</button>
+        <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.withdrawal.confirm'|trans({}, 'contao_default') }}</button>
     </form>
 
     <p><a href="{{ order_url }}">{{ 'CONSHO.withdrawal.back'|trans({}, 'contao_default') }}</a></p>
@@ -230,7 +230,7 @@
         <form method="get" class="consho-order__withdraw">
             <input type="hidden" name="consho_order" value="{{ withdrawal_token }}">
             <input type="hidden" name="consho_withdraw" value="1">
-            <button type="submit">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
+            <button type="submit" class="consho-button">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
         </form>
         {% if withdrawal.late %}
             <p class="consho-order__withdraw-late">{{ 'CONSHO.withdrawal.late'|trans({}, 'contao_default') }}</p>
@@ -266,7 +266,7 @@
                 <form method="post" class="consho-order__retry">
                     <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                     <input type="hidden" name="consho_order_action" value="retry">
-                    <button type="submit">{{ ('CONSHO.orderPage.online.' ~ (online.state == 'chargedBack' ? 'payAgain' : 'retry'))|trans({}, 'contao_default') }}</button>
+                    <button type="submit" class="consho-button consho-button--primary">{{ ('CONSHO.orderPage.online.' ~ (online.state == 'chargedBack' ? 'payAgain' : 'retry'))|trans({}, 'contao_default') }}</button>
                 </form>
             {% endif %}
         </div>
@@ -387,7 +387,7 @@
                                 <input type="hidden" name="document" value="{{ document.id }}">
                                 {# The document's name in the button: read out of context,
                                    "PDF" alone does not say which. #}
-                                <button type="submit" aria-label="{{ ('CONSHO.orderPage.retrieve.' ~ format)|trans([document_name], 'contao_default') }}">{{ ('CONSHO.orderPage.format.' ~ format)|trans({}, 'contao_default') }}</button>
+                                <button type="submit" class="consho-button" aria-label="{{ ('CONSHO.orderPage.retrieve.' ~ format)|trans([document_name], 'contao_default') }}">{{ ('CONSHO.orderPage.format.' ~ format)|trans({}, 'contao_default') }}</button>
                             </form>
                         {% endfor %}
                     </li>
@@ -444,7 +444,7 @@
                                                 <input type="hidden" name="consho_order_action" value="download">
                                                 <input type="hidden" name="entitlement" value="{{ entitlement.id }}">
                                                 <input type="hidden" name="item" value="{{ item.id }}">
-                                                <button type="submit" aria-label="{{ 'CONSHO.orderPage.downloadOf'|trans([item.label], 'contao_default') }}">{{ 'CONSHO.orderPage.download'|trans({}, 'contao_default') }}</button>
+                                                <button type="submit" class="consho-button" aria-label="{{ 'CONSHO.orderPage.downloadOf'|trans([item.label], 'contao_default') }}">{{ 'CONSHO.orderPage.download'|trans({}, 'contao_default') }}</button>
                                             </form>
                                         {% endif %}
                                         {% for button in item.actions|default([]) %}
@@ -454,7 +454,7 @@
                                                 <input type="hidden" name="entitlement" value="{{ entitlement.id }}">
                                                 <input type="hidden" name="item" value="{{ item.id }}">
                                                 <input type="hidden" name="delivery_action" value="{{ button.action }}">
-                                                <button type="submit">{{ button.label }}</button>
+                                                <button type="submit" class="consho-button">{{ button.label }}</button>
                                             </form>
                                         {% endfor %}
                                     </li>
@@ -466,7 +466,7 @@
                                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                                 <input type="hidden" name="consho_order_action" value="download">
                                 <input type="hidden" name="entitlement" value="{{ entitlement.id }}">
-                                <button type="submit" aria-label="{{ 'CONSHO.orderPage.downloadOf'|trans([entitlement.name], 'contao_default') }}">{{ 'CONSHO.orderPage.download'|trans({}, 'contao_default') }}</button>
+                                <button type="submit" class="consho-button" aria-label="{{ 'CONSHO.orderPage.downloadOf'|trans([entitlement.name], 'contao_default') }}">{{ 'CONSHO.orderPage.download'|trans({}, 'contao_default') }}</button>
                             </form>
                         {% endif %}
                     </li>
@@ -525,7 +525,7 @@
                     <input type="checkbox" name="consho_confirm" value="1" id="consho-order-{{ element_id }}-confirm" required>
                     <label for="consho-order-{{ element_id }}-confirm">{{ 'CONSHO.orderPage.change.confirm'|trans({}, 'contao_default') }}</label>
                 </div>
-                <button type="submit">{{ 'CONSHO.orderPage.change.submit'|trans({}, 'contao_default') }}</button>
+                <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.orderPage.change.submit'|trans({}, 'contao_default') }}</button>
             </form>
         </section>
     {% endif %}
@@ -538,7 +538,7 @@
             <form method="post" class="consho-order__account-form">
                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                 <input type="hidden" name="consho_order_action" value="createAccount">
-                <button type="submit">{{ 'CONSHO.orderPage.account.submit'|trans({}, 'contao_default') }}</button>
+                <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.orderPage.account.submit'|trans({}, 'contao_default') }}</button>
             </form>
         </section>
     {% endif %}
