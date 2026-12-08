@@ -57,7 +57,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 class OrderAddressLockListener
 {
     public const CUSTOMER_FIELDS = [
-        'salutation', 'firstname', 'lastname', 'email', 'phone', 'company',
+        'firstname', 'lastname', 'email', 'phone', 'company',
         'billingStreet', 'billingPostal', 'billingCity', 'billingState', 'billingCountry',
     ];
 

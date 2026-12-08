@@ -813,7 +813,6 @@ final class AfterSaleAgreesWithOrderTest extends TestCase
             'paymentMethod' => $method,
             'paymentMethodTitle' => (string) $this->connection->fetchOne('SELECT title FROM tl_consho_payment_method WHERE id = ?', [$method]),
             'termsAcceptedAt' => self::at('2026-09-29 12:00:00'),
-            'salutation' => 'Frau',
             'firstname' => 'Erika',
             'lastname' => 'Muster',
             'email' => 'erika@example.org',

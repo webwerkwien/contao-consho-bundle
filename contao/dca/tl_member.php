@@ -71,15 +71,6 @@ foreach ($conshoShippingFields as $name => $config) {
 
 unset($conshoShippingFields);
 
-/*
- * No salutation in the delivery address: the checkout stopped asking for it
- * (C-10) and an order has no column for it. Stored only, in no
- * palette, so what members entered before stays in access and erasure.
- */
-$GLOBALS['TL_DCA']['tl_member']['fields']['consho_shippingSalutation'] = [
-    'sql' => ['type' => 'string', 'length' => 128, 'default' => ''],
-];
-
 // Options come from ShopCountryOptions, the same source the tax rates and the
 // shop whitelist use — one canonical list, ISO 3166-1 alpha-2 in upper case.
 $GLOBALS['TL_DCA']['tl_member']['fields']['consho_shippingCountry'] = [

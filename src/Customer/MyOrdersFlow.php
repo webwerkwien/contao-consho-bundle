@@ -95,6 +95,7 @@ class MyOrdersFlow
             'notice' => \in_array($notice, self::NOTICES, true) ? $notice : '',
             'signedIn' => $memberId > 0,
             'guestConfirmed' => $this->orders->guestOrdersConfirmed($memberId),
+            'guestOrders' => $this->orders->shopHasGuestOrders($shopId),
             'orders' => array_map(fn (array $order): array => [
                 'number' => $order['orderNumber'],
                 'date' => (string) (new \IntlDateFormatter(str_replace('-', '_', $language), \IntlDateFormatter::MEDIUM, \IntlDateFormatter::NONE, date_default_timezone_get()))->format($order['createdAt']),
@@ -112,6 +113,11 @@ class MyOrdersFlow
     private function act(Request $request, int $shopId, int $memberId, string $email, string $language, string $here, int $now): string|null
     {
         $action = $request->request->getString(self::ACTION);
+
+        // No section for it, no mail: there is nothing to claim.
+        if ('request' === $action && !$this->orders->shopHasGuestOrders($shopId)) {
+            return $here;
+        }
 
         if ('request' === $action && $memberId > 0) {
             $notice = 'tooMany';

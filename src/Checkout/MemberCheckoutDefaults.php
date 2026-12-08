@@ -37,9 +37,8 @@ use Webwerkwien\ContaoConshoBundle\Address\AddressNormalizer;
  * ── What is deliberately NOT taken over ──────────────────────────────────
  *
  * **`gender`**. Contao stores `male`/`female`, which is no form of address —
- * companies, other languages, people the two words do not fit. And the
- * checkout asks for no salutation at all any more, so there is nothing to
- * fill.
+ * companies, other languages, people the two words do not fit. And Consho
+ * keeps no salutation at all, so there is nothing to fill.
  *
  * **Guests** (same decision). A guest is identified by the basket cookie, and
  * a cookie is no proof of who is sitting there. On a shared machine the next
@@ -108,7 +107,7 @@ final class MemberCheckoutDefaults
 
         $row = $this->connection->fetchAssociative(
             'SELECT company, firstname, lastname, street, postal, city, state, country, phone, email,
-                    consho_shippingCompany, consho_shippingSalutation, consho_shippingFirstname,
+                    consho_shippingCompany, consho_shippingFirstname,
                     consho_shippingLastname, consho_shippingStreet, consho_shippingPostal,
                     consho_shippingCity, consho_shippingState, consho_shippingCountry, consho_vatId
              FROM tl_member WHERE id = ?',
@@ -145,7 +144,6 @@ final class MemberCheckoutDefaults
          */
         $shipping = new Address(
             company: self::stringOf($row['consho_shippingCompany']),
-            salutation: self::stringOf($row['consho_shippingSalutation']),
             firstname: self::stringOf($row['consho_shippingFirstname']),
             lastname: self::stringOf($row['consho_shippingLastname']),
             street: self::stringOf($row['consho_shippingStreet']),

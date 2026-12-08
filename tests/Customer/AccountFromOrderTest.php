@@ -322,7 +322,7 @@ final class AccountFromOrderTest extends TestCase
     {
         $order = $override + [
             'id' => 7, 'shop' => 1, 'member' => 0, 'language' => 'de', 'orderNumber' => 'WEB-00054',
-            'email' => 'Kundin@Example.org', 'company' => 'Muster GmbH', 'salutation' => '', 'firstname' => 'Erika', 'lastname' => 'Muster',
+            'email' => 'Kundin@Example.org', 'company' => 'Muster GmbH', 'firstname' => 'Erika', 'lastname' => 'Muster',
             'phone' => '+43 1 234', 'billingStreet' => 'Hauptstraße 1', 'billingPostal' => '1100', 'billingCity' => 'Wien', 'billingState' => '',
             'billingCountry' => 'AT', 'vatId' => 'ATU12345678',
             'shippingCompany' => '', 'shippingFirstname' => '', 'shippingLastname' => '', 'shippingStreet' => '', 'shippingPostal' => '',

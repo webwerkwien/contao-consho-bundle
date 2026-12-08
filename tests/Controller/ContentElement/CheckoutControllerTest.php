@@ -297,7 +297,6 @@ class CheckoutControllerTest extends TestCase
             'billing_lastname' => 'Muster',
         ]);
 
-        self::assertSame('', $this->render()['checkout']->billing->salutation);
         self::assertSame('Muster', $this->render()['checkout']->billing->lastname);
     }
 

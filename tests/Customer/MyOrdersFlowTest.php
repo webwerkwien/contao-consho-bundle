@@ -56,6 +56,9 @@ final class MyOrdersFlowTest extends TestCase
         $this->connection->executeStatement("CREATE TABLE tl_member (id INTEGER PRIMARY KEY, tstamp INTEGER NOT NULL DEFAULT 0, email TEXT NOT NULL DEFAULT '', consho_confirmedEmail TEXT NOT NULL DEFAULT '', consho_confirmedEmailAt INTEGER NULL)");
         DcaSchema::create($this->connection, 'tl_consho_order');
         DcaSchema::create($this->connection, 'tl_consho_order_token');
+        DcaSchema::create($this->connection, 'tl_consho_shop');
+        $this->connection->insert('tl_consho_shop', ['id' => 1, 'guestCheckout' => 0]);
+        $this->connection->insert('tl_consho_shop', ['id' => 2, 'guestCheckout' => 0]);
 
         $this->connection->insert('tl_member', ['id' => 5, 'email' => 'erika@example.org']);
         $this->connection->insert('tl_member', ['id' => 6, 'email' => 'andere@example.org']);
@@ -166,6 +169,45 @@ final class MyOrdersFlowTest extends TestCase
         // A new account with the same address does not help.
         self::assertSame(['redirect' => self::HERE.'?consho_my_orders=tooMany'], $this->handle(Request::create(self::HERE, 'POST', [MyOrdersFlow::ACTION => 'request']), 6, 'Erika@example.org'));
         self::assertCount(3, $this->transport->sent);
+    }
+
+    /** A guest order in the shop is enough to offer the section, even with guest checkout off. */
+    public function testEineGastbestellungImShopZeigtDenAbschnitt(): void
+    {
+        self::assertTrue($this->handle(Request::create(self::HERE), 5)['view']['guestOrders'] ?? null);
+    }
+
+    /** Guest checkout alone is enough as well. */
+    public function testGastbestellungenErlaubtZeigtDenAbschnitt(): void
+    {
+        $this->connection->delete('tl_consho_order', ['id' => 2]);
+        $this->connection->update('tl_consho_shop', ['guestCheckout' => 1], ['id' => 1]);
+
+        self::assertTrue($this->handle(Request::create(self::HERE), 5)['view']['guestOrders'] ?? null);
+    }
+
+    /**
+     * Neither: no section, and a request sent anyway sends no mail. A guest
+     * order in another shop does not count, nor does one by an account that
+     * still exists.
+     */
+    public function testOhneGastbestellungenKeinAbschnittUndKeineMail(): void
+    {
+        $this->connection->update('tl_consho_order', ['shop' => 2], ['id' => 2]);
+        $this->connection->update('tl_consho_shop', ['guestCheckout' => 1], ['id' => 2]);
+
+        self::assertFalse($this->handle(Request::create(self::HERE), 5)['view']['guestOrders'] ?? null);
+        self::assertSame(['redirect' => self::HERE], $this->handle(Request::create(self::HERE, 'POST', [MyOrdersFlow::ACTION => 'request']), 5));
+        self::assertCount(0, $this->transport->sent);
+    }
+
+    /** An order whose account was deleted counts as a guest order, as in the list. */
+    public function testEineBestellungEinesGeloeschtenKontosZaehltAlsGastbestellung(): void
+    {
+        $this->connection->delete('tl_consho_order', ['id' => 2]);
+        $this->connection->insert('tl_consho_order', ['id' => 4, 'shop' => 1, 'member' => 99, 'orderNumber' => 'WEB-4', 'email' => 'weg@example.org', 'createdAt' => 400]);
+
+        self::assertTrue($this->handle(Request::create(self::HERE), 5)['view']['guestOrders'] ?? null);
     }
 
     /** Only known notices, no free text from the URL. */

@@ -197,7 +197,7 @@
                         </legend>
                         {% for field in shipping_fields|default(address_fields) %}
                             {% set id = 'consho_shipping_' ~ field ~ '_' ~ element_id %}
-                            {#- No salutation and no e-mail in the delivery address (C-10): the order does not store them there, the contact details are those of the billing address. And everything here applies only when the box above is ticked — which is why the legend says so. -#}
+                            {#- No e-mail in the delivery address (C-10): the order does not store them there, the contact details are those of the billing address. And everything here applies only when the box above is ticked — which is why the legend says so. -#}
                             {% set required = field in ['lastname', 'street', 'postal', 'city', 'country'] %}
                             <p>
                                 <label for="{{ id }}">

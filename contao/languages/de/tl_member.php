@@ -10,7 +10,6 @@ $GLOBALS['TL_LANG']['tl_member']['consho_taxDetails'] = 'Umsatzsteuer';
 // "(Lieferadresse)" in every label: the field list of "Persönliche Daten" and the
 // registration shows Contao's own address fields beside these, by label only.
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingCompany'] = ['Firma (Lieferadresse)', 'Leer lassen, wenn die Lieferadresse der Rechnungsadresse entspricht.'];
-$GLOBALS['TL_LANG']['tl_member']['consho_shippingSalutation'] = ['Anrede (Lieferadresse)', ''];
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingFirstname'] = ['Vorname (Lieferadresse)', ''];
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingLastname'] = ['Nachname (Lieferadresse)', ''];
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingStreet'] = ['Straße und Hausnummer (Lieferadresse)', ''];

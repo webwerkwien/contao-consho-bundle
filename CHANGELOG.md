@@ -7,6 +7,31 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.9.13] – 2026-12-08
+
+### Added
+
+- `consho:check`, the back end start page and the setup assistant warn about a shop configuration without a
+  default language: mails without a language of their own, the operator's copies above all, then go out in
+  English. Set it under "Sprache" in the shop configuration. (Nachlese KK-7)
+
+### Changed
+
+- "Meine Bestellungen" offers to show earlier guest orders only in a shop that takes guest orders or already has
+  one; elsewhere the hint and the button are gone, and a request sent anyway sends no mail. The button now reads
+  "Frühere Gastbestellungen anzeigen" ("Show earlier guest orders"), the hint asks whether the customer ordered
+  without an account before. Installations that override `CONSHO.myOrders.guestButton` or `guestHint` keep their
+  own text. (Nachlese KK-7)
+
+### Removed
+
+- The salutation is gone for good: the checkout stopped asking for it, and now order, address, invoice, delivery
+  note, customer export, erasure and anonymisation no longer carry it either. `contao:migrate` drops the columns
+  `tl_consho_order.salutation` and `tl_member.consho_shippingSalutation` with what they held; invoices and delivery
+  notes show name and company without one, also when an earlier document is opened again. Contao's own
+  `tl_member.gender` stays. A buyer who has the last checkout step open during the update sees it once more before
+  ordering. (Nachlese KK-7)
+
 ## [0.9.12] – 2026-12-08
 
 ### Added

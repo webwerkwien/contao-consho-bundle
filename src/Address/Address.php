@@ -13,7 +13,6 @@ final class Address
 {
     public function __construct(
         public readonly string $company = '',
-        public readonly string $salutation = '',
         public readonly string $firstname = '',
         public readonly string $lastname = '',
         public readonly string $street = '',
@@ -38,7 +37,7 @@ final class Address
      */
     public function isEmpty(): bool
     {
-        return '' === $this->company.$this->salutation.$this->firstname.$this->lastname
+        return '' === $this->company.$this->firstname.$this->lastname
             .$this->street.$this->postal.$this->city.$this->state.$this->country
             .$this->phone.$this->email;
     }
@@ -49,17 +48,16 @@ final class Address
     public function with(array $values): self
     {
         return new self(
-            (string) ($values['company'] ?? $this->company),
-            (string) ($values['salutation'] ?? $this->salutation),
-            (string) ($values['firstname'] ?? $this->firstname),
-            (string) ($values['lastname'] ?? $this->lastname),
-            (string) ($values['street'] ?? $this->street),
-            (string) ($values['postal'] ?? $this->postal),
-            (string) ($values['city'] ?? $this->city),
-            (string) ($values['state'] ?? $this->state),
-            (string) ($values['country'] ?? $this->country),
-            (string) ($values['phone'] ?? $this->phone),
-            (string) ($values['email'] ?? $this->email),
+            company: (string) ($values['company'] ?? $this->company),
+            firstname: (string) ($values['firstname'] ?? $this->firstname),
+            lastname: (string) ($values['lastname'] ?? $this->lastname),
+            street: (string) ($values['street'] ?? $this->street),
+            postal: (string) ($values['postal'] ?? $this->postal),
+            city: (string) ($values['city'] ?? $this->city),
+            state: (string) ($values['state'] ?? $this->state),
+            country: (string) ($values['country'] ?? $this->country),
+            phone: (string) ($values['phone'] ?? $this->phone),
+            email: (string) ($values['email'] ?? $this->email),
         );
     }
 }

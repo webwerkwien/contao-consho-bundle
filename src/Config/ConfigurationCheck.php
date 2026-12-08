@@ -170,4 +170,25 @@ final class ConfigurationCheck
             $shopId,
         )];
     }
+
+    /**
+     * A shop without a default language: mails that carry no language of
+     * their own fall back to English (RecipientResolver), the operator's
+     * copies above all — with the order details in the language of the
+     * purchase, one mail in two languages.
+     *
+     * @return list<ConfigurationIssue>
+     */
+    public function shopLanguage(string $language, string $shopTitle, int $shopId = 0): array
+    {
+        if ('' !== trim($language)) {
+            return [];
+        }
+
+        return [new ConfigurationIssue(
+            ConfigurationFinding::ShopLanguageMissing,
+            ['shop' => $shopTitle],
+            $shopId,
+        )];
+    }
 }

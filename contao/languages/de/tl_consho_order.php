@@ -7,7 +7,6 @@ $GLOBALS['TL_LANG']['tl_consho_order']['createdAt'] = ['Bestellt am', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['language'] = ['Sprache', 'Die Sprache, in der bestellt wurde. Stammt vom Startpunkt und bleibt unverändert — auch wenn die Mail Jahre später erneut versendet wird.'];
 $GLOBALS['TL_LANG']['tl_consho_order']['member'] = ['Mitglied', '„Gast“ bei einer Gastbestellung — die Kundendaten stehen trotzdem vollständig hier.'];
 
-$GLOBALS['TL_LANG']['tl_consho_order']['salutation'] = ['Anrede', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['firstname'] = ['Vorname', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['lastname'] = ['Nachname', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['email'] = ['E-Mail', ''];

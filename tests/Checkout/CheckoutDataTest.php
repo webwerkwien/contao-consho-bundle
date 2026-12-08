@@ -23,7 +23,7 @@ class CheckoutDataTest extends TestCase
     public function testEverythingSurvivesTheRoundTrip(): void
     {
         $data = (new CheckoutData())
-            ->withBilling(new Address('Musterfirma', 'Frau', 'Eva', 'Muster', 'Hauptstr. 1', '1100', 'Wien', '', 'AT', '+43 1 234', 'eva@example.org'))
+            ->withBilling(new Address('Musterfirma', 'Eva', 'Muster', 'Hauptstr. 1', '1100', 'Wien', '', 'AT', '+43 1 234', 'eva@example.org'))
             ->withShipping(new Address(street: 'Nebenweg 2', postal: '1010', city: 'Wien', country: 'AT'))
             ->withShippingMethod(4)
             ->withPaymentMethod(7)
@@ -41,6 +41,20 @@ class CheckoutDataTest extends TestCase
         self::assertSame('Nebenweg 2', $back->shipping->street);
         self::assertTrue($back->separateShipping);
         self::assertSame('WAPI1', $back->vatCheck?->requestIdentifier);
+    }
+
+    /**
+     * A checkout stored before Consho dropped the salutation still loads: the
+     * key is left behind, nothing after it shifts into the wrong field.
+     */
+    public function testEineGespeicherteAnredeWirdUebergangen(): void
+    {
+        $back = CheckoutData::fromJson((string) json_encode(['billing' => [
+            'company' => 'Musterfirma', 'salutation' => 'Frau', 'firstname' => 'Eva', 'lastname' => 'Muster', 'country' => 'AT',
+        ]]));
+
+        self::assertEquals(new Address(company: 'Musterfirma', firstname: 'Eva', lastname: 'Muster', country: 'AT'), $back->billing);
+        self::assertArrayNotHasKey('salutation', json_decode($back->toJson(), true)['billing']);
     }
 
     /**

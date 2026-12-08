@@ -10,7 +10,6 @@ $GLOBALS['TL_LANG']['tl_member']['consho_taxDetails'] = 'VAT';
 // "(delivery address)" in every label: the field list of "Personal data" and the
 // registration shows Contao's own address fields beside these, by label only.
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingCompany'] = ['Company (delivery address)', 'Leave empty if the delivery address is the billing address.'];
-$GLOBALS['TL_LANG']['tl_member']['consho_shippingSalutation'] = ['Salutation (delivery address)', ''];
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingFirstname'] = ['First name (delivery address)', ''];
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingLastname'] = ['Last name (delivery address)', ''];
 $GLOBALS['TL_LANG']['tl_member']['consho_shippingStreet'] = ['Street and number (delivery address)', ''];

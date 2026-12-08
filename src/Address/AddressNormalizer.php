@@ -50,7 +50,6 @@ final class AddressNormalizer
             'lastname' => $address->lastname,
 
             'company' => $this->collapse($address->company),
-            'salutation' => $this->collapse($address->salutation),
             'street' => $this->collapse($address->street),
             'postal' => (string) preg_replace('/\s+/u', '', trim($address->postal)),
             'city' => $this->collapse($address->city),

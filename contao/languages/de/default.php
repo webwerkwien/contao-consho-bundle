@@ -10,6 +10,7 @@
 $GLOBALS['TL_LANG']['CONSHO']['findings'] = [
     'taxRateMissing' => 'Die Shop-Konfiguration „%shop%" hat für %country% nicht hinterlegt, wie die Gruppe „%taxClass%" dort besteuert wird. Ohne Eintrag scheitern Bestellungen aus diesem Land im Checkout; ist es das Heimatland des Shops, zeigt er für die Gruppe keine Preise.',
     'homeCountryMissing' => 'Die Shop-Konfiguration „%shop%" hat kein Heimatland. Ohne Heimatland gibt es keinen Bruttopreis: Der Shop zeigt in Listen und auf Produktseiten keine Preise. In der Shop-Konfiguration unter „Länder" eintragen.',
+    'shopLanguageMissing' => 'Die Shop-Konfiguration „%shop%" hat keine Standardsprache. Mails ohne eigene Sprache gehen dann auf Englisch hinaus, vor allem die Kopien an den Betreiber — mit den Bestelldaten in der Sprache des Kaufs.',
     'duplicateVatId' => 'Zwei Shop-Konfigurationen führen dieselbe UID-Nummer %vatId%: %shops%. Falls das ein Shop in mehreren Sprachen ist, gehört er auf EINE Konfiguration — sonst laufen zwei getrennte Rechnungsnummernkreise.',
     'mailTransportMissing' => 'Die Shop-Konfiguration „%shop%" hat keine Mail-Konfiguration. Es können keine Bestellbestätigungen versendet werden.',
     'productManufacturerMissing' => 'Waren ohne Hersteller: %count%. Die EU-Produktsicherheitsverordnung verlangt die Herstellerangabe bei jedem einzelnen Angebot.',
@@ -403,7 +404,6 @@ $GLOBALS['TL_LANG']['CONSHO']['checkout'] = [
     ],
     'field' => [
         'company' => 'Firma',
-        'salutation' => 'Anrede',
         'firstname' => 'Vorname',
         'lastname' => 'Nachname',
         'street' => 'Straße und Hausnummer',
@@ -780,8 +780,8 @@ $GLOBALS['TL_LANG']['CONSHO']['myOrders'] = [
     'colDate' => 'Bestellt am',
     'colTotal' => 'Gesamtsumme',
     'asGuest' => '(als Gast)',
-    'guestHint' => 'Bestellungen, die Sie ohne Konto unter %s aufgegeben haben, zeigen wir hier, sobald Sie bestätigt haben, dass die Adresse Ihnen gehört.',
-    'guestButton' => 'Bestellungen als Gast anzeigen',
+    'guestHint' => 'Haben Sie früher ohne Kundenkonto unter %s bestellt? Diese Bestellungen zeigen wir hier, sobald Sie bestätigt haben, dass die Adresse Ihnen gehört.',
+    'guestButton' => 'Frühere Gastbestellungen anzeigen',
     'confirmIntro' => 'Bitte bestätigen Sie, dass die Adresse %s Ihnen gehört. Danach sehen Sie hier auch Ihre Bestellungen als Gast.',
     'confirmButton' => 'Adresse bestätigen',
     'confirmState' => [

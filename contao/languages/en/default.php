@@ -10,6 +10,7 @@
 $GLOBALS['TL_LANG']['CONSHO']['findings'] = [
     'taxRateMissing' => 'The shop configuration "%shop%" has not recorded how the group "%taxClass%" is taxed in %country%. Without an entry orders from that country fail at checkout; if it is the shop\'s home country, it shows no prices for the group.',
     'homeCountryMissing' => 'The shop configuration "%shop%" has no home country. Without one there is no gross price: the shop shows no prices in listings or on product pages. Enter it under "Countries" in the shop configuration.',
+    'shopLanguageMissing' => 'The shop configuration "%shop%" has no default language. Mails without a language of their own then go out in English, above all the copies to the operator — with the order details in the language of the purchase.',
     'duplicateVatId' => 'Two shop configurations carry the same VAT ID %vatId%: %shops%. If this is one shop in several languages it belongs on ONE configuration — otherwise two separate invoice number sequences are running.',
     'mailTransportMissing' => 'The shop configuration "%shop%" has no mail configuration. No order confirmations can be sent.',
     'productManufacturerMissing' => 'Goods without a manufacturer: %count%. The EU product safety regulation requires the manufacturer details on every single offer.',
@@ -398,7 +399,6 @@ $GLOBALS['TL_LANG']['CONSHO']['checkout'] = [
     ],
     'field' => [
         'company' => 'Company',
-        'salutation' => 'Salutation',
         'firstname' => 'First name',
         'lastname' => 'Last name',
         'street' => 'Street and number',
@@ -769,8 +769,8 @@ $GLOBALS['TL_LANG']['CONSHO']['myOrders'] = [
     'colDate' => 'Ordered on',
     'colTotal' => 'Total',
     'asGuest' => '(as a guest)',
-    'guestHint' => 'Orders you placed without an account under %s appear here once you have confirmed that the address is yours.',
-    'guestButton' => 'Show orders placed as a guest',
+    'guestHint' => 'Did you order without an account under %s before? Those orders appear here once you have confirmed that the address is yours.',
+    'guestButton' => 'Show earlier guest orders',
     'confirmIntro' => 'Please confirm that the address %s is yours. Your orders placed as a guest will then appear here too.',
     'confirmButton' => 'Confirm address',
     'confirmState' => [

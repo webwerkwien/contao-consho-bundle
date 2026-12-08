@@ -7,7 +7,6 @@ $GLOBALS['TL_LANG']['tl_consho_order']['createdAt'] = ['Ordered on', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['language'] = ['Language', 'The language the order was placed in. Taken from the start page and never changed — not even when the mail is resent years later.'];
 $GLOBALS['TL_LANG']['tl_consho_order']['member'] = ['Member', '"Guest" for a guest order — the customer data is still complete here.'];
 
-$GLOBALS['TL_LANG']['tl_consho_order']['salutation'] = ['Salutation', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['firstname'] = ['First name', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['lastname'] = ['Last name', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['email'] = ['Email', ''];

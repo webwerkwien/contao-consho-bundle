@@ -35,7 +35,7 @@ class CustomerExport
 {
     private const ORDER_FIELDS = [
         'orderNumber', 'createdAt', 'language', 'currency', 'netTotal', 'taxTotal', 'grandTotal',
-        'salutation', 'firstname', 'lastname', 'company', 'email', 'phone',
+        'firstname', 'lastname', 'company', 'email', 'phone',
         'billingStreet', 'billingPostal', 'billingCity', 'billingState', 'billingCountry',
         'shippingCompany', 'shippingFirstname', 'shippingLastname', 'shippingStreet', 'shippingPostal', 'shippingCity', 'shippingState', 'shippingCountry', 'shippingPhone',
         'dateOfBirth', 'vatId', 'vatIdStatus', 'vatIdRequestIdentifier', 'vatIdName', 'shippingMethodTitle', 'paymentMethodTitle',
@@ -46,7 +46,7 @@ class CustomerExport
     private const MEMBER_FIELDS = [
         'firstname', 'lastname', 'dateOfBirth', 'gender', 'company', 'street', 'postal', 'city', 'state', 'country',
         'phone', 'mobile', 'fax', 'email', 'website', 'language', 'username', 'dateAdded',
-        'consho_shippingCompany', 'consho_shippingSalutation', 'consho_shippingFirstname', 'consho_shippingLastname',
+        'consho_shippingCompany', 'consho_shippingFirstname', 'consho_shippingLastname',
         'consho_shippingStreet', 'consho_shippingPostal', 'consho_shippingCity', 'consho_shippingState', 'consho_shippingCountry',
         'consho_vatId', 'consho_vatIdStatus', 'consho_vatIdCheckedAt', 'consho_vatIdRequestIdentifier', 'consho_vatIdRequester', 'consho_vatIdChecked',
         'consho_netGroupsAuto', 'consho_netGroupsAutoAt', 'consho_confirmedEmail', 'consho_confirmedEmailAt',

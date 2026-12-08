@@ -755,7 +755,7 @@ final class FakeConfirmationSource implements OrderConfirmationSourceInterface
     /** @var array<string, mixed> */
     public array $order = [
         'id' => 7, 'shop' => 1, 'orderNumber' => 'WEB-00054', 'currency' => 'EUR', 'language' => 'de',
-        'salutation' => '', 'firstname' => 'Erika', 'lastname' => 'Muster', 'company' => '',
+        'firstname' => 'Erika', 'lastname' => 'Muster', 'company' => '',
         'email' => 'kundin@example.org', 'createdAt' => 1_758_700_000,
         'netTotal' => '11.58', 'taxTotal' => '2.32', 'grandTotal' => '13.90',
         'shippingMethodTitle' => 'Paket', 'paymentMethodTitle' => 'Vorkasse',

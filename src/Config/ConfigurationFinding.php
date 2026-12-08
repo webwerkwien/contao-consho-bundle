@@ -255,6 +255,10 @@ enum ConfigurationFinding: string
     // IssueSource).
     case AccountPasswordPageMissing = 'accountPasswordPageMissing';
 
+    // A shop without a default language: every mail that carries no language
+    // of its own — the operator's copies first of all — goes out in English.
+    case ShopLanguageMissing = 'shopLanguageMissing';
+
     // A shop in which buying needs an account, whose start points name no
     // login page — product page and checkout link nothing (LoginLinkIssueSource).
     case LoginLinkMissing = 'loginLinkMissing';
@@ -323,7 +327,7 @@ enum ConfigurationFinding: string
     {
         return match ($this) {
             self::TaxRateMissing => ['consho_shop', 'consho_tax'],
-            self::DuplicateVatId, self::HomeCountryMissing, self::MultipleShopsShareMembers, self::NetPriceGroupMissing,
+            self::DuplicateVatId, self::HomeCountryMissing, self::ShopLanguageMissing, self::MultipleShopsShareMembers, self::NetPriceGroupMissing,
             self::InvoiceSenderIncomplete, self::NumberRangeMissing, self::NumberPrefixShared, self::InvoiceArchiveFolderUnsafe,
             self::ReverseChargeNoteMissing, self::DeliveryTimeMissing, self::OperatorAddressIsSender,
             self::WithdrawalPeriodShort, self::RefundRangeMissing, self::CustomerGroupMissing,
@@ -395,6 +399,13 @@ enum ConfigurationFinding: string
              * no price anywhere and sells nothing. Nothing to judge.
              */
             self::HomeCountryMissing => true,
+
+            /*
+             * The shop sells, but its operator reads mails in a language
+             * nobody chose, and customer mails without a language of their
+             * own follow. Not blocking — a warning, gone once it is set.
+             */
+            self::ShopLanguageMissing => true,
 
             /*
              * The GPSR findings are warnings, not notes. Offering a physical

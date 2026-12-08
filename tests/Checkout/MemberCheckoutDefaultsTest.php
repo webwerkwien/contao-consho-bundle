@@ -67,7 +67,9 @@ class MemberCheckoutDefaultsTest extends TestCase
             'country' => 'AT',
         ]);
 
-        self::assertSame('', $this->defaults()->applyTo(new CheckoutData(), 7)->billing->salutation);
+        // Consho keeps no salutation at all, so gender has nowhere to go.
+        self::assertFalse(property_exists(Address::class, 'salutation'));
+        self::assertSame('Example', $this->defaults()->applyTo(new CheckoutData(), 7)->billing->lastname);
     }
 
     public function testEineHinterlegteLieferadresseWirdAngehaktUndUebernommen(): void

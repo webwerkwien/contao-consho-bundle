@@ -39,7 +39,7 @@ enum SetupStep: string
             self::Shop => [F::CurrencyMissing, F::RootWithoutCurrency, F::RootCurrencyNotSold, F::StartPointWithoutDomain],
             // Everything else in the shop configuration's own mask.
             self::Basics => [
-                F::HomeCountryMissing, F::InvoiceSenderIncomplete, F::TaxRateMissing, F::DeliveryTimeMissing,
+                F::HomeCountryMissing, F::ShopLanguageMissing, F::InvoiceSenderIncomplete, F::TaxRateMissing, F::DeliveryTimeMissing,
                 F::ReverseChargeNoteMissing, F::RetentionPeriodMissing, F::EInvoiceIncomplete,
                 F::WithdrawalPeriodShort, F::AutomaticStatusCancels, F::InvoiceArchiveFolderUnsafe,
                 F::BusinessShopOpen,

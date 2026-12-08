@@ -190,9 +190,8 @@ class SubscriptionBiller
         /*
          * The billing address the account has TODAY (Abo-Nachlese, P74,
          * replacing P29 for it), the last order's where the account lacks what
-         * an invoice needs. The salutation stays the typed one — the account
-         * has none Consho takes over (MemberCheckoutDefaults). Delivery
-         * address, language and VAT ID stay the last order's: the VAT ID goes
+         * an invoice needs. Delivery address, language and VAT ID stay the
+         * last order's: the VAT ID goes
          * with the frozen reverse charge (P26, P74).
          */
         $account = $this->members?->billingOf((int) $subscription['member'], (string) $last['email']);
@@ -211,10 +210,9 @@ class SubscriptionBiller
             $account = null;
         }
 
-        $billing = $account?->with(['salutation' => (string) $last['salutation']])
+        $billing = $account
             ?? new Address(
                 company: (string) $last['company'],
-                salutation: (string) $last['salutation'],
                 firstname: (string) $last['firstname'],
                 lastname: (string) $last['lastname'],
                 street: (string) $last['billingStreet'],

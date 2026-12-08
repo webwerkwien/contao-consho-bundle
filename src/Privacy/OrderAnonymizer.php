@@ -38,7 +38,7 @@ class OrderAnonymizer
 {
     /** Emptied in the order and in the snapshot's `order`. */
     public const ORDER_FIELDS = [
-        'salutation', 'firstname', 'lastname', 'email', 'phone', 'company',
+        'firstname', 'lastname', 'email', 'phone', 'company',
         'billingStreet', 'billingPostal', 'billingCity', 'billingState',
         'shippingCompany', 'shippingFirstname', 'shippingLastname',
         'shippingStreet', 'shippingPostal', 'shippingCity', 'shippingState', 'shippingPhone',

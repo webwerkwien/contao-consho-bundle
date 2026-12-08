@@ -26,7 +26,7 @@ final class OrderAnonymizerTest extends TestCase
         $this->connection = PrivacySchema::create();
 
         $person = [
-            'salutation' => 'Frau', 'firstname' => 'Erika', 'lastname' => 'Muster', 'email' => 'erika@example.org', 'phone' => '+431234', 'company' => 'Muster GmbH',
+            'firstname' => 'Erika', 'lastname' => 'Muster', 'email' => 'erika@example.org', 'phone' => '+431234', 'company' => 'Muster GmbH',
             'billingStreet' => 'Hauptstraße 1', 'billingPostal' => '1100', 'billingCity' => 'Wien', 'billingState' => 'W', 'billingCountry' => 'AT',
             'shippingCompany' => 'Lager', 'shippingFirstname' => 'Max', 'shippingLastname' => 'Muster', 'shippingStreet' => 'Nebenweg 2', 'shippingPostal' => '1010', 'shippingCity' => 'Wien', 'shippingState' => 'W', 'shippingCountry' => 'AT', 'shippingPhone' => '+436641234567',
             'dateOfBirth' => '1980-01-01', 'vatId' => 'ATU12345678', 'vatIdRequestIdentifier' => 'WAPIAAAA',

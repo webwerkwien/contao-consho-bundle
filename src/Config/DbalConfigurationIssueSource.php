@@ -41,7 +41,7 @@ final class DbalConfigurationIssueSource implements ConfigurationIssueSource
     public function issues(): array
     {
         $shops = $this->connection->fetchAllAssociative(
-            'SELECT id, title, vatId, mailTransport, deliveryCountries, country FROM tl_consho_shop',
+            'SELECT id, title, vatId, mailTransport, deliveryCountries, country, fallbackLanguage FROM tl_consho_shop',
         );
 
         if ([] === $shops) {
@@ -77,6 +77,8 @@ final class DbalConfigurationIssueSource implements ConfigurationIssueSource
                  * brings the whole tax diagnosis along, one query per tax class per
                  * shop.
                  */
+                // Also for a fresh configuration: one finding, no noise.
+                ...$this->check->shopLanguage((string) $row['fallbackLanguage'], (string) $row['title'], (int) $row['id']),
             ];
 
             /*

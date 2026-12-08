@@ -116,7 +116,7 @@ final class DeliveryNoteView
 
         return $this->filled([
             (string) ($order['company'] ?? ''),
-            trim(($order['salutation'] ?? '').' '.($order['firstname'] ?? '').' '.($order['lastname'] ?? '')),
+            trim(($order['firstname'] ?? '').' '.($order['lastname'] ?? '')),
             (string) ($order['billingStreet'] ?? ''),
             trim(($order['billingPostal'] ?? '').' '.($order['billingCity'] ?? '')),
             $this->country($order['billingCountry'] ?? '', $locale),

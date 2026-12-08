@@ -76,6 +76,28 @@ class MemberOrders
     }
 
     /**
+     * Whether the shop can hold guest orders for anybody to claim: it takes
+     * them now, or it already has one — an order without an account, or
+     * whose account is gone, as in condition(). Not whether there is one
+     * under THIS account's address: that would tell before the confirmation.
+     */
+    public function shopHasGuestOrders(int $shopId): bool
+    {
+        if (1 === (int) $this->connection->fetchOne('SELECT guestCheckout FROM tl_consho_shop WHERE id = ?', [$shopId])) {
+            return true;
+        }
+
+        return false !== $this->connection->fetchOne(
+            'SELECT o.id
+             FROM tl_consho_order o
+             LEFT JOIN tl_member a ON a.id = o.member AND o.member > 0
+             WHERE o.shop = ? AND a.id IS NULL
+             LIMIT 1',
+            [$shopId],
+        );
+    }
+
+    /**
      * Whether the account's CURRENT address is the confirmed one.
      */
     public function guestOrdersConfirmed(int $memberId): bool

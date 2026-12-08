@@ -8,7 +8,7 @@ use Webwerkwien\ContaoConshoBundle\Confirmation\ConfirmationStatus;
 use Webwerkwien\ContaoConshoBundle\Confirmation\EmailConfirmation;
 
 /**
- * "Bestellungen als Gast anzeigen" (D-4, K3) — the one use of
+ * "Frühere Gastbestellungen anzeigen" (D-4, K3) — the one use of
  * EmailConfirmation so far, and the rules that make it safe.
  *
  * A confirmation counts only if ALL of these hold when it is given:

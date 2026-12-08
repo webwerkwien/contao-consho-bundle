@@ -20,7 +20,7 @@ use Webwerkwien\ContaoConshoBundle\Pricing\PriceSource;
 final class DocumentPayloadBuilder
 {
     private const ORDER_FIELDS = [
-        'orderNumber', 'currency', 'salutation', 'firstname', 'lastname', 'company',
+        'orderNumber', 'currency', 'firstname', 'lastname', 'company',
         'email', 'phone', 'vatId', 'vatIdRequestIdentifier',
         'billingStreet', 'billingPostal', 'billingCity', 'billingState', 'billingCountry',
         'shippingCompany', 'shippingFirstname', 'shippingLastname',
@@ -40,7 +40,7 @@ final class DocumentPayloadBuilder
      * VAT ID — what a parcel needs, nothing an invoice would.
      */
     private const DELIVERY_NOTE_ORDER_FIELDS = [
-        'orderNumber', 'salutation', 'firstname', 'lastname', 'company',
+        'orderNumber', 'firstname', 'lastname', 'company',
         'billingStreet', 'billingPostal', 'billingCity', 'billingState', 'billingCountry',
         'shippingCompany', 'shippingFirstname', 'shippingLastname',
         'shippingStreet', 'shippingPostal', 'shippingCity', 'shippingState', 'shippingCountry',

@@ -868,7 +868,7 @@ final class CheckoutCalculator
 
     /**
      * What every order needs to be deliverable and invoiceable. Company,
-     * salutation, state and phone are not in here: a private customer has no
+     * state and phone are not in here: a private customer has no
      * company, plenty of countries have no states, and a phone number is the
      * carrier's convenience, not a requirement.
      *

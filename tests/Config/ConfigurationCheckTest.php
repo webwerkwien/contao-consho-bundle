@@ -81,6 +81,20 @@ class ConfigurationCheckTest extends TestCase
         self::assertSame([], $this->check->homeCountry('AT', 'Kräuterhaus'));
     }
 
+    public function testAShopWithoutADefaultLanguageIsAWarning(): void
+    {
+        // Mails without a language of their own go out in English, the operator's copies above all.
+        $issues = $this->check->shopLanguage(' ', 'Kräuterhaus', 7);
+
+        self::assertCount(1, $issues);
+        self::assertSame(ConfigurationFinding::ShopLanguageMissing, $issues[0]->finding);
+        self::assertSame(['shop' => 'Kräuterhaus'], $issues[0]->context);
+        self::assertSame(7, $issues[0]->shopId);
+        self::assertTrue($issues[0]->finding->isWarning());
+        self::assertSame(['consho_shop'], $issues[0]->finding->fixedIn());
+        self::assertSame([], $this->check->shopLanguage('de', 'Kräuterhaus', 7));
+    }
+
     /**
      * The message on saving the shop configuration has said "Dänemark" since
      * A-3. This one saying "DK" for the same finding makes an operator wonder

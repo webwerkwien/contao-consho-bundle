@@ -68,8 +68,9 @@
         {% endif %}
 
         {# Not while a confirmation link is open: two buttons about the same
-           thing, and the wrong one further down, invite the wrong click. #}
-        {% if not guestConfirmed and not confirm %}
+           thing, and the wrong one further down, invite the wrong click.
+           Not in a shop without guest orders: the mail would claim nothing. #}
+        {% if guestOrders and not guestConfirmed and not confirm %}
             <form method="post" class="consho-my-orders__guest-request">
                 <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                 <p>{{ (t ~ 'guestHint')|trans([email], 'contao_default') }}</p>

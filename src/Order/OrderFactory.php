@@ -474,7 +474,6 @@ final class OrderFactory implements OrderFactoryInterface
         $shipping = $draft->shipping;
 
         return [
-            'salutation' => $billing->salutation,
             'firstname' => $billing->firstname,
             'lastname' => $billing->lastname,
             'email' => $billing->email,

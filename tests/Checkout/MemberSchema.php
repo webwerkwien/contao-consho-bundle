@@ -47,7 +47,6 @@ trait MemberSchema
                 phone TEXT NOT NULL DEFAULT "",
                 email TEXT NOT NULL DEFAULT "",
                 consho_shippingCompany TEXT NOT NULL DEFAULT "",
-                consho_shippingSalutation TEXT NOT NULL DEFAULT "",
                 consho_shippingFirstname TEXT NOT NULL DEFAULT "",
                 consho_shippingLastname TEXT NOT NULL DEFAULT "",
                 consho_shippingStreet TEXT NOT NULL DEFAULT "",

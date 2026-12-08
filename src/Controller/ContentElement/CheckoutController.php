@@ -111,7 +111,7 @@ class CheckoutController extends AbstractContentElementController
      *
      * No salutation: nothing needs it — invoice, order and mails address the
      * customer by name — and a field nobody needs is one more in the way of
-     * buying. Address and order still carry the field; it simply stays empty.
+     * buying. Consho keeps none, neither on the address nor on the order.
      */
     private const ADDRESS_FIELDS = [
         'company', 'firstname', 'lastname',
@@ -121,8 +121,8 @@ class CheckoutController extends AbstractContentElementController
     /**
      * The delivery address asks only for what the order keeps of it
      * (OrderFactory::frozenAddresses). It used to repeat every billing field,
-     * and the salutation, e-mail and phone typed there went nowhere, so
-     * they went in C-10. The
+     * and the e-mail and phone typed there went nowhere, so they went in
+     * C-10. The
      * contact details of the order are the billing address's. A recipient's
      * phone for the carrier is block E, with the carrier that needs it.
      */

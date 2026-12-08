@@ -197,7 +197,7 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
     ],
 
     'palettes' => [
-        'default' => '{order_legend},orderNumber,orderStatus,createdAt,language,subscription,servicePeriodFrom,servicePeriodUntil;{customer_legend},member,salutation,firstname,lastname,email,phone,company;{billing_legend},billingStreet,billingPostal,billingCity,billingState,billingCountry;{shipping_legend},shippingCompany,shippingFirstname,shippingLastname,shippingStreet,shippingPostal,shippingCity,shippingState,shippingCountry,shippingPhone;{method_legend},shippingMethodTitle,paymentMethodTitle,remainderDeliveryDays;{consent_legend},termsAcceptedAt,digitalConsentAt,businessCustomer,minimumAge,dateOfBirth,customerType,withdrawalDays,withdrawalGraceDays;{tax_legend},vatId,vatIdStatus,vatIdRequestIdentifier,vatIdName;{total_legend},currency,netTotal,taxTotal,grandTotal',
+        'default' => '{order_legend},orderNumber,orderStatus,createdAt,language,subscription,servicePeriodFrom,servicePeriodUntil;{customer_legend},member,firstname,lastname,email,phone,company;{billing_legend},billingStreet,billingPostal,billingCity,billingState,billingCountry;{shipping_legend},shippingCompany,shippingFirstname,shippingLastname,shippingStreet,shippingPostal,shippingCity,shippingState,shippingCountry,shippingPhone;{method_legend},shippingMethodTitle,paymentMethodTitle,remainderDeliveryDays;{consent_legend},termsAcceptedAt,digitalConsentAt,businessCustomer,minimumAge,dateOfBirth,customerType,withdrawalDays,withdrawalGraceDays;{tax_legend},vatId,vatIdStatus,vatIdRequestIdentifier,vatIdName;{total_legend},currency,netTotal,taxTotal,grandTotal',
     ],
 
     'fields' => [
@@ -550,7 +550,6 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
  * (OrderAddressLockListener, Connect-2 E2).
  */
 $conshoOrderStrings = [
-    'salutation' => 128,
     'firstname' => 255,
     'lastname' => 255,
     'email' => 255,

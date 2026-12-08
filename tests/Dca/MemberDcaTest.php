@@ -49,10 +49,8 @@ class MemberDcaTest extends TestCase
 
     public function testDieLieferadresseHatKeineAnrede(): void
     {
-        $field = $GLOBALS['TL_DCA']['tl_member']['fields']['consho_shippingSalutation'];
-
-        // Kept as a column for access and erasure, but nowhere to enter it.
-        self::assertArrayNotHasKey('inputType', $field);
+        // Consho keeps no salutation; the column is dropped (SalutationRemovalMigration).
+        self::assertArrayNotHasKey('consho_shippingSalutation', $GLOBALS['TL_DCA']['tl_member']['fields']);
         self::assertStringNotContainsString('consho_shippingSalutation', $GLOBALS['TL_DCA']['tl_member']['palettes']['default']);
     }
 

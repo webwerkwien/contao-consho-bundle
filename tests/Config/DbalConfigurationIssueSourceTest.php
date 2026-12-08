@@ -156,6 +156,23 @@ class DbalConfigurationIssueSourceTest extends TestCase
         self::assertContains('Deutschland', $issues[0]->context);
     }
 
+    /**
+     * A shop without a default language is reported — also in a fresh
+     * configuration, which skips the tax check — and names the shop.
+     */
+    public function testEinShopOhneStandardspracheWirdGemeldet(): void
+    {
+        $this->shop(1, deliveryCountries: [], country: '', fallbackLanguage: '');
+        $this->shop(2, deliveryCountries: [], country: '');
+
+        $issues = $this->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame(ConfigurationFinding::ShopLanguageMissing, $issues[0]->finding);
+        self::assertSame(['shop' => 'Testshop 1'], $issues[0]->context);
+        self::assertSame(1, $issues[0]->shopId);
+    }
+
     public function testZweiShopsMitDerselbenUidWerdenGemeldet(): void
     {
         $this->shop(1, deliveryCountries: [], country: '', vatId: 'ATU12345678');
@@ -190,7 +207,7 @@ class DbalConfigurationIssueSourceTest extends TestCase
      * tests date from before the switch and mean "every delivery country
      * needs its rate" — since Nachlese stage 2 that only holds this way.
      */
-    private function shop(int $id, array $deliveryCountries, string $country, string $vatId = '', bool $taxAtDestination = true): void
+    private function shop(int $id, array $deliveryCountries, string $country, string $vatId = '', bool $taxAtDestination = true, string $fallbackLanguage = 'de'): void
     {
         $this->connection->insert('tl_consho_shop', [
             'id' => $id,
@@ -199,6 +216,7 @@ class DbalConfigurationIssueSourceTest extends TestCase
             'deliveryCountries' => serialize($deliveryCountries),
             'country' => $country,
             'taxAtDestination' => $taxAtDestination ? 1 : 0,
+            'fallbackLanguage' => $fallbackLanguage,
         ]);
     }
 

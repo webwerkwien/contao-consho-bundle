@@ -231,7 +231,6 @@ final class CheckoutData
     {
         return [
             'company' => $address->company,
-            'salutation' => $address->salutation,
             'firstname' => $address->firstname,
             'lastname' => $address->lastname,
             'street' => $address->street,
@@ -250,18 +249,18 @@ final class CheckoutData
             return new Address();
         }
 
+        // A salutation stored by an older version is left behind here.
         return new Address(
-            self::stringOf($value['company'] ?? null),
-            self::stringOf($value['salutation'] ?? null),
-            self::stringOf($value['firstname'] ?? null),
-            self::stringOf($value['lastname'] ?? null),
-            self::stringOf($value['street'] ?? null),
-            self::stringOf($value['postal'] ?? null),
-            self::stringOf($value['city'] ?? null),
-            self::stringOf($value['state'] ?? null),
-            self::stringOf($value['country'] ?? null),
-            self::stringOf($value['phone'] ?? null),
-            self::stringOf($value['email'] ?? null),
+            company: self::stringOf($value['company'] ?? null),
+            firstname: self::stringOf($value['firstname'] ?? null),
+            lastname: self::stringOf($value['lastname'] ?? null),
+            street: self::stringOf($value['street'] ?? null),
+            postal: self::stringOf($value['postal'] ?? null),
+            city: self::stringOf($value['city'] ?? null),
+            state: self::stringOf($value['state'] ?? null),
+            country: self::stringOf($value['country'] ?? null),
+            phone: self::stringOf($value['phone'] ?? null),
+            email: self::stringOf($value['email'] ?? null),
         );
     }
 

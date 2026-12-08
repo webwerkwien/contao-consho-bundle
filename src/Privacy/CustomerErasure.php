@@ -39,7 +39,7 @@ class CustomerErasure
 {
     /** The Consho fields of an account (contao/dca/tl_member.php). */
     public const MEMBER_FIELDS = [
-        'consho_shippingCompany', 'consho_shippingSalutation', 'consho_shippingFirstname', 'consho_shippingLastname',
+        'consho_shippingCompany', 'consho_shippingFirstname', 'consho_shippingLastname',
         'consho_shippingStreet', 'consho_shippingPostal', 'consho_shippingCity', 'consho_shippingState', 'consho_shippingCountry',
         'consho_vatId', 'consho_vatIdStatus', 'consho_vatIdRequestIdentifier', 'consho_vatIdRequester', 'consho_vatIdChecked', 'consho_confirmedEmail',
     ];

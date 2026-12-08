@@ -208,19 +208,17 @@ class SubscriptionBillerTest extends TestCase
 
     /**
      * Abo-Nachlese, P74: every new invoice takes the billing address currently
-     * on file in the account. Salutation, language, VAT id and
+     * on file in the account. Language, VAT id and
      * delivery country stay those of the last order.
      */
     public function testDieRechnungsadresseKommtAusDemKonto(): void
     {
-        $this->connection->update('tl_consho_order', ['salutation' => 'Frau'], ['id' => 90]);
-
         $this->biller($this->members('Kontogasse 5'))->billDue(1, $this->at('2026-02-28 11:00'));
 
         [$draft] = $this->created[0];
         self::assertSame(
-            ['Muster KG', 'Frau', 'Johanna', 'Kontogasse 5', '8010', 'Graz', 'AT', 'konto@example.org'],
-            [$draft->billing->company, $draft->billing->salutation, $draft->billing->firstname, $draft->billing->street, $draft->billing->postal, $draft->billing->city, $draft->billing->country, $draft->billing->email],
+            ['Muster KG', 'Johanna', 'Kontogasse 5', '8010', 'Graz', 'AT', 'konto@example.org'],
+            [$draft->billing->company, $draft->billing->firstname, $draft->billing->street, $draft->billing->postal, $draft->billing->city, $draft->billing->country, $draft->billing->email],
         );
         self::assertSame(['DE123456789', 'de', 'DE'], [$draft->customerVatId, $draft->language, $draft->shipping->country]);
     }

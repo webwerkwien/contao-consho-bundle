@@ -181,7 +181,6 @@ class CheckoutFingerprint
     {
         return implode('|', [
             $address->company,
-            $address->salutation,
             $address->firstname,
             $address->lastname,
             $address->street,
