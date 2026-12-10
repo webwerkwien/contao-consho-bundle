@@ -101,7 +101,7 @@ final class DbalDocumentSource implements DocumentSourceInterface
      * purchase, a part payment before the invoice "on shipment". `method` as
      * the payment row names it — the method's title, or `refund`.
      *
-     * @return list<array{method: string, amount: string}>
+     * @return list<array{method: string, amount: string, instrument?: string}>
      */
     private function payments(int $orderId): array
     {
@@ -111,14 +111,20 @@ final class DbalDocumentSource implements DocumentSourceInterface
 
         // A correction is shown as part of the payment it corrects.
         $rows = CorrectionRow::fold(array_map(
-            static fn (array $row): array => ['id' => (int) $row['id'], 'amount' => (string) $row['amount'], 'method' => (string) $row['method'], 'refundOf' => (int) $row['refundOf']],
-            $this->connection->fetchAllAssociative('SELECT id, method, amount, refundOf FROM tl_consho_payment WHERE pid = ? ORDER BY receivedAt, id', [$orderId]),
+            static fn (array $row): array => ['id' => (int) $row['id'], 'amount' => (string) $row['amount'], 'method' => (string) $row['method'], 'refundOf' => (int) $row['refundOf'], 'instrument' => (string) $row['instrument']],
+            $this->connection->fetchAllAssociative('SELECT id, method, instrument, amount, refundOf FROM tl_consho_payment WHERE pid = ? ORDER BY receivedAt, id', [$orderId]),
         ));
 
         // Four places whatever the database returns: MySQL hands back
         // "-1.0000", SQLite "-1" — the snapshot
-        // keeps one shape.
-        return array_map(static fn (array $row): array => ['method' => (string) $row['method'], 'amount' => (string) BigDecimal::of((string) $row['amount'])->toScale(4)], $rows);
+        // keeps one shape. The instrument only where one is known: how the
+        // customer paid within the method (PaymentInstrument), translated
+        // when the invoice is shown.
+        return array_map(
+            static fn (array $row): array => ['method' => (string) $row['method'], 'amount' => (string) BigDecimal::of((string) $row['amount'])->toScale(4)]
+                + ('' === $row['instrument'] ? [] : ['instrument' => $row['instrument']]),
+            $rows,
+        );
     }
 
     /**

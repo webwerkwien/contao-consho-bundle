@@ -67,6 +67,20 @@ class NotificationProcessorTest extends TestCase
     }
 
     /**
+     * How the customer paid within the method goes onto the payment row,
+     * as the provider's code; a code that is none is dropped.
+     */
+    public function testDieTatsaechlicheMethodeKommtAufDieZahlung(): void
+    {
+        $request = $this->signed(['attempt' => 3, 'for' => 'TEST-SESSION-3', 'event' => 'paid', 'amount' => '13.90', 'currency' => 'EUR', 'reference' => 'T-1', 'instrument' => 'CreditCard']);
+
+        self::assertSame(200, $this->processor()->process(self::TOKEN, $request, 100));
+
+        self::assertSame('creditcard', $this->attempts->payments[0]['instrument'] ?? null);
+        self::assertSame('', NotificationResult::paid('1', 'EUR', 'x', 'x', '', 'kredit karte')->instrument, 'kein Code: nichts statt eines verstümmelten');
+    }
+
+    /**
      * If the lock and the early exit were both passed after all: the unique
      * key refuses the second row, and the answer stays 200.
      */

@@ -288,6 +288,23 @@ class DbalDocumentSourceTest extends TestCase
     }
 
     /**
+     * How the customer paid within the method is frozen with the payment,
+     * only where it is known — older snapshots keep their shape.
+     */
+    public function testDieTatsaechlicheMethodeGehtInDenBeleg(): void
+    {
+        \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_payment');
+        \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_delivery');
+        $this->connection->insert('tl_consho_payment', ['pid' => 9, 'receivedAt' => 100, 'amount' => '5.0000', 'method' => 'Gutschein']);
+        $this->connection->insert('tl_consho_payment', ['pid' => 9, 'receivedAt' => 200, 'amount' => '7.0000', 'method' => 'Karte oder EPS', 'instrument' => 'eps']);
+
+        self::assertSame(
+            [['method' => 'Gutschein', 'amount' => '5.0000'], ['method' => 'Karte oder EPS', 'amount' => '7.0000', 'instrument' => 'eps']],
+            $this->source()->contextFor(['id' => '9'] + $this->order('de'))['payments'],
+        );
+    }
+
+    /**
      * Geldflüsse E8: a correction is part of the payment it corrects — the
      * customer never reads the wrong booking, and one corrected to zero is gone.
      */

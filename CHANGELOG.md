@@ -7,6 +7,30 @@ die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
 ## [Unreleased]
 
+## [0.9.14] – 2026-12-10
+
+### Added
+
+- `consho:check`, the back end start page and the setup assistant warn about a shop configuration without any order
+  status: its orders are listed without one and no automatic status change can happen. A shop created in the back
+  end or with `consho:shop:create` starts with five; one created before that has none.
+- The actual way a customer paid within a payment method — card, EPS, bank payment — is kept with the payment
+  (new column `tl_consho_payment.instrument`, added by `contao:migrate`) where the payment module reports it. The
+  back end payment list and the money flows show it beside the method's title, the invoice says "Bereits bezahlt
+  (Kreditkarte)" instead of the title, and the operator's "payment received" mail as well as the subscription
+  invoice mails name it after the title. For payment modules: `NotificationResult::paid()` and
+  `ChargeResult::paid()` take the provider's code as a new optional last argument; the words for a code go into
+  the module's language file under `$GLOBALS['TL_LANG']['CONSHO']['paymentInstrument'][<code>]`. Without them
+  everything stays as before.
+
+### Changed
+
+- Invoice and delivery note: the facts beside the address (number, dates, order, payment …) now stand line for
+  line with the address lines, and their values are flush with the right margin.
+- Greyed-out buttons in the order and subscription lists now say on hover why they are grey: no withdrawal for this
+  order, subscription already cancelled or ended, no purchase order. Until now they showed nothing, and the ⋯ menu
+  leaves a disabled button out.
+
 ## [0.9.13] – 2026-12-08
 
 ### Added

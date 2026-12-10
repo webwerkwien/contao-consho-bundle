@@ -316,7 +316,7 @@ class NotificationProcessor
                  * "Zahlung erhalten".
                  */
                 $charged = $attempt->charge && (AttemptState::Open === $locked->state || AttemptState::Pending === $locked->state);
-                $this->attempts->recordPayment($locked, $result->amount, $result->reference, $method->title ?? $locked->methodType, $now);
+                $this->attempts->recordPayment($locked, $result->amount, $result->reference, $method->title ?? $locked->methodType, $now, $result->instrument);
                 // The reference of the attempt stays the one notifications are
                 // checked against; the payment's own is on the payment row.
                 $this->attempts->setState($locked->id, AttemptState::Succeeded, $now, $reference);

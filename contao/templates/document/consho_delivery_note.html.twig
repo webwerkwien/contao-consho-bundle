@@ -35,6 +35,10 @@
     .facts td { padding: 0 0 0.5mm 0; width: auto; }
     .facts-right { width: auto; margin-left: auto; margin-right: 0; }
     .facts-right th { width: auto; }
+    /* Line for line with the address beside them, values flush right — as on the invoice. */
+    .facts-right th, .facts-right td { padding-top: 0; padding-bottom: 0; }
+    .facts-right td { text-align: right; }
+    h2.facts-spacer { visibility: hidden; }
     .partial { font-weight: bold; margin: 0 0 3mm 0; }
     .section { margin-top: 6mm; }
     .lines thead th { text-align: left; border-bottom: 0.3mm solid #111; padding: 1mm 1.5mm; font-size: 8pt; }
@@ -64,6 +68,7 @@
             {% for line in note.address %}{{ line }}<br>{% endfor %}
         </td>
         <td class="facts-cell">
+            <h2 class="facts-spacer" aria-hidden="true">&nbsp;</h2>
             <table class="facts facts-right">
                 <tr><th scope="row">{{ 'CONSHO.deliveryNote.number'|trans({}, 'contao_default') }}</th><td>{{ note.number }}</td></tr>
                 <tr><th scope="row">{{ 'CONSHO.deliveryNote.date'|trans({}, 'contao_default') }}</th><td>{{ note.issuedAt }}</td></tr>

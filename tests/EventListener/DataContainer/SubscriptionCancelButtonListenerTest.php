@@ -23,6 +23,8 @@ final class SubscriptionCancelButtonListenerTest extends TestCase
 
     public function testMitEndeOderBeendetAbgeschaltet(): void
     {
+        $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelNone'] = 'schon gekündigt';
+
         foreach ([['state' => 'cancelled', 'endsAt' => 1_900_000_000], ['state' => 'ended', 'endsAt' => 0]] as $record) {
             $operation = $this->operation(['id' => 4] + $record);
 
@@ -30,7 +32,11 @@ final class SubscriptionCancelButtonListenerTest extends TestCase
 
             self::assertSame('bundles/contaoconsho/icons/cancel--disabled.svg', $operation['icon'], $record['state']);
             self::assertNull($operation->getUrl());
+            self::assertSame('schon gekündigt', $operation['title'], 'das graue Symbol sagt warum');
+            self::assertSame('tooltip', $operation['iconAttributes']['data-contao--tooltips-target'] ?? null);
         }
+
+        unset($GLOBALS['TL_LANG']);
     }
 
     /**

@@ -9,6 +9,7 @@ use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Payment\ChargebackRow;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
+use Webwerkwien\ContaoConshoBundle\Payment\PaymentInstrument;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 
 /**
@@ -49,6 +50,14 @@ class PaymentListListener
 
         if (null !== $marker) {
             $method = (string) ($GLOBALS['TL_LANG']['tl_consho_payment'][$marker] ?? $method);
+        }
+
+        // How the customer paid within the method (PaymentInstrument):
+        // "Karte, EPS oder Pay by Bank – Kreditkarte".
+        $instrument = PaymentInstrument::label((string) ($row['instrument'] ?? ''));
+
+        if ('' !== $instrument) {
+            $method = '' !== $method ? $method.' – '.$instrument : $instrument;
         }
 
         // A correction carries its reason in `reference` (Geldflüsse E8).

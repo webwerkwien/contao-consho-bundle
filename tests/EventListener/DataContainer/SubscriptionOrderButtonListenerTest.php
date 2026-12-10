@@ -24,12 +24,16 @@ final class SubscriptionOrderButtonListenerTest extends TestCase
 
     public function testOhneKaufbestellungAbgeschaltet(): void
     {
+        $GLOBALS['TL_LANG']['tl_consho_subscription']['orderNone'] = 'keine Kaufbestellung';
         $operation = $this->operation(['id' => 40, 'firstOrder' => 0]);
 
         $this->listener()($operation);
 
         self::assertNull($operation->getUrl());
         self::assertSame('parent--disabled.svg', $operation['icon'], 'als abgeschaltetes Symbol');
+        self::assertSame('keine Kaufbestellung', $operation['title'], 'das graue Symbol sagt warum');
+        self::assertSame('tooltip', $operation['iconAttributes']['data-contao--tooltips-target'] ?? null);
+        unset($GLOBALS['TL_LANG']);
     }
 
     private function listener(): SubscriptionOrderButtonListener

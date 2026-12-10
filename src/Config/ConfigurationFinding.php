@@ -103,6 +103,10 @@ enum ConfigurationFinding: string
     case AutomaticStatusCancels = 'automaticStatusCancels';
     case StatusContradictsBalance = 'statusContradictsBalance';
 
+    // A shop without a single order status: its orders carry none, and the
+    // automatic changes have nothing to set (OrderStatusIssueSource).
+    case ShopWithoutOrderStatus = 'shopWithoutOrderStatus';
+
     // D-7: the sender domain is none of the shop's domains (M5).
     case SenderDomainMismatch = 'senderDomainMismatch';
 
@@ -331,7 +335,7 @@ enum ConfigurationFinding: string
             self::InvoiceSenderIncomplete, self::NumberRangeMissing, self::NumberPrefixShared, self::InvoiceArchiveFolderUnsafe,
             self::ReverseChargeNoteMissing, self::DeliveryTimeMissing, self::OperatorAddressIsSender,
             self::WithdrawalPeriodShort, self::RefundRangeMissing, self::CustomerGroupMissing,
-            self::RetentionPeriodMissing, self::AutomaticStatusCancels, self::EInvoiceIncomplete,
+            self::RetentionPeriodMissing, self::AutomaticStatusCancels, self::ShopWithoutOrderStatus, self::EInvoiceIncomplete,
             self::InvoicingOff, self::InvoiceProviderMissing => ['consho_shop'],
             self::MailTransportMissing, self::SenderDomainMismatch => ['consho_shop', 'consho_mail'],
             self::ShippingPriceMissing, self::ShippingMethodMissing, self::AgeGateMissing,
@@ -773,6 +777,15 @@ enum ConfigurationFinding: string
              */
             self::AutomaticStatusCancels => true,
             self::StatusContradictsBalance => false,
+
+            /*
+             * Orders still work without a status, but they are listed without
+             * one and no automatic change can happen — unnoticed until the
+             * operator looks for it. A shop created in the back end or with
+             * consho:shop:create starts with five; one older than that has
+             * none. A warning, not a block: selling does not depend on it.
+             */
+            self::ShopWithoutOrderStatus => true,
 
             // A shop may send from the company's main domain on purpose.
             self::SenderDomainMismatch => false,

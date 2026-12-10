@@ -53,6 +53,28 @@ class DbalOrderConfirmationSourceTest extends TestCase
         self::assertNull($source->document(8, 2));
     }
 
+    /**
+     * The mail names how the payment that just came in was paid: the latest
+     * positive one, even when it has no method of its own — an earlier card
+     * payment does not lend it one. Refunds are not payments.
+     */
+    public function testDieMethodeKommtVonDerJuengstenZahlung(): void
+    {
+        DcaSchema::create($this->connection, 'tl_consho_payment');
+        $source = $this->source();
+        self::assertSame('', $source->paymentInstrument(7));
+
+        $this->connection->insert('tl_consho_payment', ['id' => 1, 'pid' => 7, 'amount' => '50.00', 'receivedAt' => 100, 'instrument' => 'creditcard']);
+        self::assertSame('creditcard', $source->paymentInstrument(7));
+
+        $this->connection->insert('tl_consho_payment', ['id' => 2, 'pid' => 7, 'amount' => '-10.00', 'receivedAt' => 300, 'instrument' => 'eps']);
+        self::assertSame('creditcard', $source->paymentInstrument(7), 'eine Erstattung ist keine Zahlung');
+
+        $this->connection->insert('tl_consho_payment', ['id' => 3, 'pid' => 7, 'amount' => '40.00', 'receivedAt' => 200, 'instrument' => '']);
+        self::assertSame('', $source->paymentInstrument(7), 'der Rest von Hand verbucht, ohne Methode');
+        self::assertSame('', $source->paymentInstrument(8));
+    }
+
     public function testEineStornierteRechnungOhneNeueIstKeine(): void
     {
         $this->connection->insert('tl_consho_document', ['id' => 1, 'pid' => 7, 'type' => 'invoice', 'documentNumber' => 'RE-1']);

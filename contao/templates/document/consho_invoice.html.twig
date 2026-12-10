@@ -42,6 +42,13 @@
     .addresses td.facts-cell { padding-right: 0; }
     .facts-right { width: auto; margin-left: auto; margin-right: 0; }
     .facts-right th { width: auto; }
+    /* Line for line with the address beside them: no padding between the
+       rows, and the hidden heading takes the room of "Billing address", so
+       the first fact stands level with the first address line. Values flush
+       with the right margin, like the issuer above and the totals below. */
+    .facts-right th, .facts-right td { padding-top: 0; padding-bottom: 0; }
+    .facts-right td { text-align: right; }
+    h2.facts-spacer { visibility: hidden; }
     /* Paged (PDF only): payment and footer at the foot of the page. The
        hidden copy in the flow keeps exactly their room free, so they never
        cover a line; if it does not fit, both move to the next page. */
@@ -96,6 +103,7 @@
            wide as their content and flush right, like the issuer above and
            the totals below. #}
         <td class="facts-cell">
+            <h2 class="facts-spacer" aria-hidden="true">&nbsp;</h2>
             <table class="facts facts-right">
                 {# The correction has its own labels: "Rechnungsnummer GS-…" above
                    "Korrigiert Rechnung RE-…" read as a contradiction. Only for the
@@ -202,7 +210,11 @@
     <tr class="grand"><th scope="row">{{ 'CONSHO.invoice.grandTotal'|trans({}, 'contao_default') }}</th><td class="num">{{ invoice.grandTotal }}</td></tr>
     {# What was paid before the invoice and what remains (formatVersion 9, WG12). #}
     {% for payment in invoice.payments|default([]) %}
-    <tr><th scope="row">{{ ('CONSHO.invoice.' ~ payment.kind|default(payment.refund ? 'refunded' : 'paid'))|trans({}, 'contao_default') }}{% if payment.label %} ({{ payment.label }}){% endif %}</th><td class="num">{{ payment.amount }}</td></tr>
+    {# How the customer paid within the method, where the module has words for it: "(Kreditkarte)" rather than the method's title. #}
+    {% set instrumentKey = 'CONSHO.paymentInstrument.' ~ payment.instrument|default('') %}
+    {% set instrumentLabel = payment.instrument|default('') ? instrumentKey|trans({}, 'contao_default') : '' %}
+    {% set paymentLabel = instrumentLabel and instrumentLabel != instrumentKey ? instrumentLabel : payment.label %}
+    <tr><th scope="row">{{ ('CONSHO.invoice.' ~ payment.kind|default(payment.refund ? 'refunded' : 'paid'))|trans({}, 'contao_default') }}{% if paymentLabel %} ({{ paymentLabel }}){% endif %}</th><td class="num">{{ payment.amount }}</td></tr>
     {% endfor %}
     {% if invoice.outstanding|default('') %}
     <tr class="grand"><th scope="row">{{ 'CONSHO.invoice.outstanding'|trans({}, 'contao_default') }}</th><td class="num">{{ invoice.outstanding }}</td></tr>

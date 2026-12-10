@@ -242,6 +242,29 @@ final class OrderEventMailTest extends TestCase
         self::assertStringNotContainsString('Anhang', (string) $this->transport->sent[0]->getHtmlBody(), 'keine neue Rechnung, kein Hinweis');
     }
 
+    /**
+     * The operator's copy names how the customer paid within the method,
+     * where the payment module has words for it — and nothing more where not.
+     */
+    public function testDieBetreiberkopieNenntDieTatsaechlicheMethode(): void
+    {
+        ContaoLikeTranslator::extra('de', 'CONSHO.paymentInstrument.creditcard', 'Kreditkarte');
+        $title = (string) $this->source->order(7)['paymentMethodTitle'];
+
+        try {
+            $this->source->instrument = 'creditcard';
+            $this->mail()->paymentReceived(7, null, 'https://shop.test/x', true);
+            $this->source->instrument = 'unknowncode';
+            $this->mail()->paymentReceived(7, null, 'https://shop.test/x', true);
+        } finally {
+            ContaoLikeTranslator::removeExtra();
+        }
+
+        self::assertStringContainsString($title.' (Kreditkarte)', html_entity_decode((string) $this->transport->sent[1]->getHtmlBody()));
+        self::assertStringNotContainsString('CONSHO.', (string) $this->transport->sent[3]->getHtmlBody());
+        self::assertStringNotContainsString('(unknowncode)', (string) $this->transport->sent[3]->getHtmlBody());
+    }
+
     public function testVersendetNenntWasImPaketIstUndDassNochEtwasKommt(): void
     {
         self::assertTrue($this->mail()->shipped(7, [

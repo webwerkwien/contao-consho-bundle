@@ -119,7 +119,8 @@ class OrderEventMail
         ], $attachments, $transport, $from);
 
         if ($copyOperator) {
-            $this->toOperator('payment', $order, $shop, self::PAYMENT_OPERATOR_TEMPLATE, $payload, ['invoice' => $number], $attachments, $transport, $from);
+            // How the customer paid within the method (PaymentInstrument), for bookkeeping.
+            $this->toOperator('payment', $order, $shop, self::PAYMENT_OPERATOR_TEMPLATE, $payload, ['invoice' => $number, 'instrument' => $this->source->paymentInstrument($orderId)], $attachments, $transport, $from);
         }
 
         return $sent;
@@ -241,6 +242,7 @@ class OrderEventMail
 
         $onAccount = $chargedAt < 1;
         $dueAt = (int) ($order['paymentDueAt'] ?? 0);
+        $instrument = $onAccount ? '' : $this->source->paymentInstrument($orderId);
 
         $for = static fn (string $language): array => [
             'subscription' => $subscriptionNumber,
@@ -249,6 +251,8 @@ class OrderEventMail
             'invoice' => (string) ($invoice['documentNumber'] ?? ''),
             'charged' => $onAccount ? '' : self::day($chargedAt, $language),
             'paymentMethod' => (string) ($order['paymentMethodTitle'] ?? ''),
+            // How the charge was paid within the method (PaymentInstrument).
+            'instrument' => $onAccount ? '' : $instrument,
             'chargeFailed' => $onAccount && $chargeFailed,
         ];
 

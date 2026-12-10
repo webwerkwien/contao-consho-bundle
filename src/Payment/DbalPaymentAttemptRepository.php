@@ -141,7 +141,7 @@ final class DbalPaymentAttemptRepository implements PaymentAttemptRepositoryInte
         );
     }
 
-    public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now): void
+    public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now, string $instrument = ''): void
     {
         $this->connection->insert('tl_consho_payment', [
             'pid' => $attempt->orderId,
@@ -149,6 +149,7 @@ final class DbalPaymentAttemptRepository implements PaymentAttemptRepositoryInte
             'receivedAt' => $now,
             'amount' => $amount,
             'method' => mb_substr($methodTitle, 0, 64),
+            'instrument' => PaymentInstrument::normalize($instrument),
             'reference' => mb_substr($reference, 0, 255),
             'attempt' => $attempt->id,
         ]);

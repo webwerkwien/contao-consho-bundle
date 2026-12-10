@@ -41,7 +41,7 @@ enum SetupStep: string
             self::Basics => [
                 F::HomeCountryMissing, F::ShopLanguageMissing, F::InvoiceSenderIncomplete, F::TaxRateMissing, F::DeliveryTimeMissing,
                 F::ReverseChargeNoteMissing, F::RetentionPeriodMissing, F::EInvoiceIncomplete,
-                F::WithdrawalPeriodShort, F::AutomaticStatusCancels, F::InvoiceArchiveFolderUnsafe,
+                F::WithdrawalPeriodShort, F::AutomaticStatusCancels, F::ShopWithoutOrderStatus, F::InvoiceArchiveFolderUnsafe,
                 F::BusinessShopOpen,
             ],
             self::Mail => [F::MailTransportMissing],

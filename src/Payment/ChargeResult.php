@@ -17,15 +17,18 @@ final class ChargeResult
         public readonly string $reason = '',
         public readonly string $for = '',
         public readonly bool $mandateGone = false,
+        public readonly string $instrument = '',
     ) {
     }
 
     /**
-     * @param string $reference the payment's, as refunds need it
-     * @param string $for       what the provider's later notifications name,
-     *                          kept on the attempt; '': the reference
+     * @param string $reference  the payment's, as refunds need it
+     * @param string $for        what the provider's later notifications name,
+     *                           kept on the attempt; '': the reference
+     * @param string $instrument the provider's code of how the charge was
+     *                           paid (PaymentInstrument); '' if unknown
      */
-    public static function paid(string $amount, string $reference, string $for = ''): self
+    public static function paid(string $amount, string $reference, string $for = '', string $instrument = ''): self
     {
         $scaled = BigDecimal::of($amount)->toScale(4, RoundingMode::HalfUp);
 
@@ -33,7 +36,7 @@ final class ChargeResult
             throw new \InvalidArgumentException(\sprintf('A payment received is positive, got "%s".', $amount));
         }
 
-        return new self(ChargeOutcome::Paid, (string) $scaled, $reference, '', trim($for));
+        return new self(ChargeOutcome::Paid, (string) $scaled, $reference, '', trim($for), instrument: PaymentInstrument::normalize($instrument));
     }
 
     /**

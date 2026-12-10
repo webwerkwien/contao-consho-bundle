@@ -198,7 +198,8 @@ final class TestPaymentHandler implements RecurringPaymentHandlerInterface, Refu
         }
 
         return match ($data['event'] ?? null) {
-            'paid' => NotificationResult::paid($amount, \is_string($data['currency'] ?? null) ? $data['currency'] : '', $for, (string) ($data['reference'] ?? ''), $mandate),
+            // `instrument` as a provider names how the customer paid (PaymentInstrument).
+            'paid' => NotificationResult::paid($amount, \is_string($data['currency'] ?? null) ? $data['currency'] : '', $for, (string) ($data['reference'] ?? ''), $mandate, \is_string($data['instrument'] ?? null) ? $data['instrument'] : ''),
             'failed' => NotificationResult::failed($for),
             default => NotificationResult::ignored(),
         };

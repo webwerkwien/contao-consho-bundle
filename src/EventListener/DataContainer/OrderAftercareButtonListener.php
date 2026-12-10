@@ -37,6 +37,8 @@ class OrderAftercareButtonListener
     {
         if (!$this->has('tl_consho_withdrawal', $operation)) {
             $operation->disable();
+
+            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNone'] ?? null);
         }
     }
 

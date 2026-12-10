@@ -11,7 +11,14 @@ use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssue;
 use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssueSource;
 
 /**
- * Two findings about order statuses (D-7).
+ * Three findings about order statuses (D-7).
+ *
+ * ── A shop without any status ─────────────────────────────────────────────
+ *
+ * A shop created in the back end or with consho:shop:create starts with five
+ * (ShopDefaultStatusListener); a shop from before that has none, and nothing
+ * else says so: its orders carry status 0 and the automatic changes have
+ * nothing to set. A warning; one query over the shops.
  *
  * ── A status its balance no longer bears (M3) ─────────────────────────────
  *
@@ -81,7 +88,24 @@ final class OrderStatusIssueSource implements ConfigurationIssueSource
                 return $this->contradictions();
             });
 
-        return [...$this->cancellingTargets(), ...$contradictions];
+        return [...$this->shopsWithoutStatus(), ...$this->cancellingTargets(), ...$contradictions];
+    }
+
+    /**
+     * @return list<ConfigurationIssue>
+     */
+    private function shopsWithoutStatus(): array
+    {
+        $rows = $this->connection->fetchAllAssociative(
+            'SELECT s.id, s.title FROM tl_consho_shop s
+             WHERE NOT EXISTS (SELECT 1 FROM tl_consho_order_status st WHERE st.pid = s.id)
+             ORDER BY s.id',
+        );
+
+        return array_map(
+            static fn (array $row): ConfigurationIssue => new ConfigurationIssue(ConfigurationFinding::ShopWithoutOrderStatus, ['shop' => (string) $row['title']], (int) $row['id']),
+            $rows,
+        );
     }
 
     /**

@@ -21,7 +21,7 @@ final class InMemoryPaymentAttempts implements PaymentAttemptRepositoryInterface
     /** @var array<int, string> hash per attempt id */
     public array $hashes = [];
 
-    /** @var list<array{attempt: int, amount: string, reference: string, method: string}> */
+    /** @var list<array{attempt: int, amount: string, reference: string, method: string, instrument?: string}> */
     public array $payments = [];
 
     public int $locks = 0;
@@ -145,7 +145,7 @@ final class InMemoryPaymentAttempts implements PaymentAttemptRepositoryInterface
         $this->replace($attemptId, state: $state, returned: $returned);
     }
 
-    public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now): void
+    public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now, string $instrument = ''): void
     {
         foreach ($this->payments as $payment) {
             if ($payment['attempt'] === $attempt->id) {
@@ -153,7 +153,10 @@ final class InMemoryPaymentAttempts implements PaymentAttemptRepositoryInterface
             }
         }
 
-        $this->payments[] = ['attempt' => $attempt->id, 'amount' => $amount, 'reference' => $reference, 'method' => $methodTitle];
+        // The instrument only where one was reported: the tests that do not
+        // look at it keep their shape.
+        $this->payments[] = ['attempt' => $attempt->id, 'amount' => $amount, 'reference' => $reference, 'method' => $methodTitle]
+            + ('' === $instrument ? [] : ['instrument' => $instrument]);
     }
 
     private function replace(int $id, AttemptState|null $state = null, string|null $reference = null, AttemptState|null $returned = null): void

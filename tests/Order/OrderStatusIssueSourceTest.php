@@ -196,6 +196,20 @@ final class OrderStatusIssueSourceTest extends TestCase
     }
 
     /**
+     * A shop from before the five default statuses has none — a warning for
+     * that shop only.
+     */
+    public function testShopOhneBestellstatus(): void
+    {
+        $this->connection->insert('tl_consho_shop', ['id' => 2, 'title' => 'Graz']);
+
+        $issue = $this->only(ConfigurationFinding::ShopWithoutOrderStatus);
+        self::assertSame(['shop' => 'Graz'], $issue->context);
+        self::assertTrue($issue->finding->isWarning());
+        self::assertSame(['consho_shop'], $issue->finding->fixedIn());
+    }
+
+    /**
      * @param list<string> $paid
      */
     private function order(int $id, int $status, array $paid = [], bool $shipped = false, int|null $cancelledAt = null): void

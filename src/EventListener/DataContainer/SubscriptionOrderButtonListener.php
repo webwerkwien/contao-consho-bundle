@@ -25,6 +25,7 @@ class SubscriptionOrderButtonListener
 
         if ($orderId < 1) {
             $operation->disable();
+            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_subscription']['orderNone'] ?? null);
 
             return;
         }

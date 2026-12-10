@@ -532,7 +532,7 @@ class PaymentStarterTest extends TestCase
                 return false;
             }
 
-            public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now): void
+            public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now, string $instrument = ''): void
             {
             }
         };

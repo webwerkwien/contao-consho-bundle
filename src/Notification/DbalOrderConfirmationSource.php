@@ -31,6 +31,18 @@ final class DbalOrderConfirmationSource implements OrderConfirmationSourceInterf
         return (new PrepaidTax($this->connection))->of($orderId);
     }
 
+    public function paymentInstrument(int $orderId): string
+    {
+        $instrument = $this->connection->fetchOne(
+            // The latest payment, with or without a method: a remainder booked
+            // by hand must not borrow the method of an earlier card payment.
+            'SELECT instrument FROM tl_consho_payment WHERE pid = ? AND amount > 0 ORDER BY receivedAt DESC, id DESC LIMIT 1',
+            [$orderId],
+        );
+
+        return \is_string($instrument) ? $instrument : '';
+    }
+
     public function entitlements(int $orderId, int $since = 0): array
     {
         return array_map(

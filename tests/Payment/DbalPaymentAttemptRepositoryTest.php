@@ -184,6 +184,17 @@ class DbalPaymentAttemptRepositoryTest extends TestCase
         $this->repository()->recordPayment($attempt, '13.9000', 'T-1', 'Test-Anbieter', 301);
     }
 
+    public function testDieTatsaechlicheMethodeStehtInDerZeile(): void
+    {
+        $this->repository()->open(4, new PaymentMethod(7, 'test', 'Test', []), '13.9000', 'EUR', str_repeat('a', 64), 100);
+        $attempt = $this->repository()->findByHash(str_repeat('a', 64));
+        self::assertNotNull($attempt);
+
+        $this->repository()->recordPayment($attempt, '13.9000', 'T-1', 'Karte, EPS oder Pay by Bank', 300, 'creditcard');
+
+        self::assertSame(['Karte, EPS oder Pay by Bank', 'creditcard'], array_values((array) $this->connection->fetchAssociative('SELECT method, instrument FROM tl_consho_payment')));
+    }
+
     private function repository(): DbalPaymentAttemptRepository
     {
         return new DbalPaymentAttemptRepository($this->connection);

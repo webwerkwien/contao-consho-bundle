@@ -114,6 +114,11 @@ $GLOBALS['TL_DCA']['tl_consho_payment'] = [
             'eval' => ['maxlength' => 64, 'tl_class' => 'w50'],
             'sql' => ['type' => 'string', 'length' => 64, 'default' => ''],
         ],
+        // How the customer paid within the method, the provider's code
+        // (PaymentInstrument): written with the payment, never in the mask.
+        'instrument' => [
+            'sql' => ['type' => 'string', 'length' => 32, 'default' => ''],
+        ],
         'reference' => [
             'inputType' => 'text',
             'exclude' => true,

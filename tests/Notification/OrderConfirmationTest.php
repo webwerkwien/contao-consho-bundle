@@ -651,6 +651,9 @@ final class ContaoLikeTranslator implements TranslatorInterface, LocaleAwareInte
     /** @var array<string, array<string, mixed>> */
     private static array $languages = [];
 
+    /** @var array<string, array<string, string>> */
+    private static array $extra = [];
+
     private string $locale = 'de';
 
     public function __construct()
@@ -668,8 +671,26 @@ final class ContaoLikeTranslator implements TranslatorInterface, LocaleAwareInte
         }
     }
 
+    /**
+     * A key a module's language file would add, e.g.
+     * CONSHO.paymentInstrument.creditcard; until removeExtra().
+     */
+    public static function extra(string $language, string $id, string $value): void
+    {
+        self::$extra[$language][$id] = $value;
+    }
+
+    public static function removeExtra(): void
+    {
+        self::$extra = [];
+    }
+
     public function trans(string $id, array $parameters = [], string|null $domain = null, string|null $locale = null): string
     {
+        if (isset(self::$extra[$locale ?? $this->locale][$id])) {
+            return self::$extra[$locale ?? $this->locale][$id];
+        }
+
         $value = self::$languages[$locale ?? $this->locale] ?? [];
 
         foreach (explode('.', $id) as $key) {
@@ -863,6 +884,8 @@ final class FakeConfirmationSource implements OrderConfirmationSourceInterface
     /** @var list<array{label: string, country: string, rate: string, net: string, tax: string, gross: string}> */
     public array $prepaidRows = [];
 
+    public string $instrument = '';
+
     public function entitlements(int $orderId, int $since = 0): array
     {
         return $this->entitlementRows;
@@ -871,5 +894,10 @@ final class FakeConfirmationSource implements OrderConfirmationSourceInterface
     public function prepaid(int $orderId): array
     {
         return $this->prepaidRows;
+    }
+
+    public function paymentInstrument(int $orderId): string
+    {
+        return $this->instrument;
     }
 }

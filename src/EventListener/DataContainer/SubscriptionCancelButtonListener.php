@@ -19,6 +19,7 @@ class SubscriptionCancelButtonListener
 
         if ('ended' === (string) ($record['state'] ?? '') || (int) ($record['endsAt'] ?? 0) > 0) {
             $operation->disable();
+            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelNone'] ?? null);
         }
     }
 }

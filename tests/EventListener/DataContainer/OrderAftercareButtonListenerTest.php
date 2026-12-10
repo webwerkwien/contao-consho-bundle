@@ -28,6 +28,7 @@ final class OrderAftercareButtonListenerTest extends TestCase
         $this->connection->insert('tl_consho_complaint', ['pid' => 8]);
 
         $GLOBALS['TL_LANG']['tl_consho_order']['complaintsNone'] = 'keine';
+        $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNone'] = 'kein Widerruf';
     }
 
     protected function tearDown(): void
@@ -48,6 +49,14 @@ final class OrderAftercareButtonListenerTest extends TestCase
         $listener->withdrawals($without);
         self::assertSame('undo--disabled.svg', $without['icon']);
         self::assertFalse(isset($without['href']), 'gesperrt, nicht nur grau');
+
+        // The ⋯ menu leaves a disabled operation out: the grey icon explains
+        // itself, as Contao's tooltip from its alt — without a title, which
+        // would add the browser's tooltip beside it.
+        self::assertSame('kein Widerruf', $without['title']);
+        self::assertSame('tooltip', $without['iconAttributes']['data-contao--tooltips-target'] ?? null);
+        self::assertNull($without['iconAttributes']['title'] ?? null, 'ein Tooltip, nicht zwei');
+        self::assertNull($with['iconAttributes']['data-contao--tooltips-target'] ?? null, 'der Link ist schon ein Ziel');
     }
 
     /**

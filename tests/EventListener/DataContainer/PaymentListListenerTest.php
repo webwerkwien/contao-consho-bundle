@@ -42,6 +42,22 @@ final class PaymentListListenerTest extends TestCase
         self::assertStringContainsString('(Überweisung)', $label);
     }
 
+    public function testDieTatsaechlicheMethodeStehtNebenDemTitel(): void
+    {
+        $GLOBALS['TL_LANG']['CONSHO']['paymentInstrument']['creditcard'] = 'Kreditkarte';
+
+        try {
+            $listener = new PaymentListListener($this->connection);
+            $known = $listener->label(['pid' => 44, 'receivedAt' => 0, 'amount' => '1.2000', 'method' => 'Karte oder EPS', 'instrument' => 'creditcard']);
+            $unknown = $listener->label(['pid' => 44, 'receivedAt' => 0, 'amount' => '1.2000', 'method' => 'Karte oder EPS', 'instrument' => 'voucher']);
+        } finally {
+            unset($GLOBALS['TL_LANG']);
+        }
+
+        self::assertStringContainsString('(Karte oder EPS – Kreditkarte)', $known);
+        self::assertStringContainsString('(Karte oder EPS)', $unknown, 'ohne Worte des Moduls bleibt der Titel allein');
+    }
+
     public function testEineErstattungBleibtNegativ(): void
     {
         $label = (new PaymentListListener($this->connection))->label(['pid' => 44, 'receivedAt' => 0, 'amount' => '-1.2000', 'method' => '']);

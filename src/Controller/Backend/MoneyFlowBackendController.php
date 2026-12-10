@@ -26,6 +26,7 @@ use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Order\MoneyFlows;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentRecorded;
 use Webwerkwien\ContaoConshoBundle\Payment\Aftermath\PaymentClaim;
+use Webwerkwien\ContaoConshoBundle\Payment\PaymentInstrument;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\PaymentActions;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\UnassignedRefunds;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
@@ -418,7 +419,9 @@ final class MoneyFlowBackendController
             $details = [];
 
             if ('payment' === $kind) {
-                $details[] = (string) $m['method'];
+                // With how the customer paid within the method (PaymentInstrument).
+                $instrument = PaymentInstrument::label((string) ($m['instrument'] ?? ''));
+                $details[] = (string) $m['method'].('' !== $instrument ? ' – '.$instrument : '');
             }
 
             // A correction's reason, a payment's or refund's reference. A

@@ -21,7 +21,7 @@ interface DocumentSourceInterface
      *     deliveryDays?: array{min: int, max: int},
      *     shipment?: array{shippedAt: int, complete: bool, remainderDays: int}|null,
      *     subscription?: array{number: string, from: string, to: string}|null,
-     *     payments?: list<array{method: string, amount: string}>,
+     *     payments?: list<array{method: string, amount: string, instrument?: string}>,
      *     prepaid?: list<array{label: string, country: string, rate: string, net: string, tax: string, gross: string}>,
      *     eInvoice?: bool,
      * }

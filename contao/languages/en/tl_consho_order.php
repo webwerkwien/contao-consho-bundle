@@ -61,6 +61,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['legal'] =['Legal texts', 'Legal texts of
 $GLOBALS['TL_LANG']['tl_consho_order']['withdrawals'] = ['Withdrawals', 'Withdrawals of order ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['complaints'] = ['Complaints', 'Complaints of order ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['complaintsNone'] = 'No complaint yet — record one here';
+$GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNone'] = 'Withdrawals: none for this order';
 $GLOBALS['TL_LANG']['tl_consho_order']['payments'] = ['Payments', 'Edit the payments of order ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['deliveries'] = ['Deliveries', 'Edit the deliveries of order ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['edit'] = ['Edit', 'Edit order ID %s'];

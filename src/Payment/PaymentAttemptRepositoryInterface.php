@@ -84,6 +84,9 @@ interface PaymentAttemptRepositoryInterface
      * The money, as a row in tl_consho_payment tied to its attempt. The column
      * is unique: a second row for the same attempt is refused by the database
      * (UniqueConstraintViolationException), whatever the lock did.
+     *
+     * @param string $instrument how the customer paid within the method, the
+     *                           provider's code (PaymentInstrument); '' if unknown
      */
-    public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now): void;
+    public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now, string $instrument = ''): void;
 }

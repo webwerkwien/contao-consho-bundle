@@ -301,6 +301,25 @@ class InvoiceRendererTest extends TestCase
      * total, with the open amount — and next to the giro code stands the
      * amount it asks for, not the whole one.
      */
+    /**
+     * How the customer paid within the method, in the invoice's language
+     * where the module has words for it; else the method's title as before.
+     */
+    public function testBereitsBezahltNenntDieTatsaechlicheMethode(): void
+    {
+        $GLOBALS['TL_LANG']['CONSHO']['paymentInstrument']['creditcard'] = 'Kreditkarte';
+        $payload = ['formatVersion' => 9] + self::versionTwo();
+        $payload['payment']['payments'] = [
+            ['method' => 'Karte oder EPS', 'amount' => '30.0000', 'instrument' => 'creditcard'],
+            ['method' => 'Karte oder EPS', 'amount' => '5.0000', 'instrument' => 'unknowncode'],
+        ];
+
+        $html = $this->renderer()->html($this->document($payload))['html'];
+
+        self::assertStringContainsString('Bereits bezahlt (Kreditkarte)', $html);
+        self::assertStringContainsString('Bereits bezahlt (Karte oder EPS)', $html);
+    }
+
     public function testZahlungenUndOffenerBetragStehenUnterDerSumme(): void
     {
         $payload = ['formatVersion' => 9] + self::versionTwo();
@@ -859,14 +878,19 @@ class InvoiceRendererTest extends TestCase
 
     /**
      * The block with invoice number and dates is right-aligned like issuer
-     * and totals.
+     * and totals, its values flush with the margin. A hidden heading takes
+     * the room of "Rechnungsadresse", and the rows have no padding, so each
+     * fact stands level with an address line.
      */
     public function testDieRechnungsdatenSitzenRechtsbuendig(): void
     {
         $html = $this->renderer()->html($this->document(self::versionThree()))['html'];
 
-        self::assertMatchesRegularExpression('#<td class="facts-cell">\s*<table class="facts facts-right">\s*<tr><th scope="row">Rechnungsnummer#', $html);
+        self::assertMatchesRegularExpression('#<td class="facts-cell">\s*<h2 class="facts-spacer" aria-hidden="true">&nbsp;</h2>\s*<table class="facts facts-right">\s*<tr><th scope="row">Rechnungsnummer#', $html);
         self::assertStringContainsString('.facts-right { width: auto; margin-left: auto;', $html);
+        self::assertStringContainsString('.facts-right th, .facts-right td { padding-top: 0; padding-bottom: 0; }', $html);
+        self::assertStringContainsString('.facts-right td { text-align: right; }', $html);
+        self::assertStringContainsString('h2.facts-spacer { visibility: hidden; }', $html);
     }
 
     /**

@@ -15,8 +15,11 @@ use Doctrine\DBAL\Connection;
  * follows a payment is the operator's decision.
  *
  * Only on "new" (oncreate): a copied shop takes its statuses along as child
- * rows, and a shop created on the console sets its own. A shop left unsaved
- * is removed by Contao together with its child rows.
+ * rows. A write path that runs the record callbacks as DC_Table does gets the
+ * five as well (consho:shop:create); the titles then come in the language of
+ * the console, English. A shop left unsaved is removed by Contao together
+ * with its child rows. A shop without any status — one from before this
+ * listener — is a finding (OrderStatusIssueSource).
  */
 final class ShopDefaultStatusListener
 {

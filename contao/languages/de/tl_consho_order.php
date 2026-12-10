@@ -61,6 +61,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['legal'] =['Rechtstexte', 'Rechtstexte de
 $GLOBALS['TL_LANG']['tl_consho_order']['withdrawals'] = ['Widerrufe', 'Widerrufe der Bestellung ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['complaints'] = ['Reklamationen', 'Reklamationen der Bestellung ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['complaintsNone'] = 'Noch keine Reklamation — hier eine erfassen';
+$GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNone'] = 'Widerrufe: zu dieser Bestellung keiner';
 $GLOBALS['TL_LANG']['tl_consho_order']['payments'] = ['Zahlungen', 'Zahlungen der Bestellung ID %s bearbeiten'];
 $GLOBALS['TL_LANG']['tl_consho_order']['deliveries'] = ['Lieferungen', 'Lieferungen der Bestellung ID %s bearbeiten'];
 $GLOBALS['TL_LANG']['tl_consho_order']['edit'] = ['Bearbeiten', 'Bestellung ID %s bearbeiten'];

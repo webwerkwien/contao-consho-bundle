@@ -26,6 +26,10 @@ use Brick\Math\RoundingMode;
  * `mandate` (Abo-4b, P93): what the provider kept for charging follow-up
  * orders, as the handler builds it. Stored on the order's subscriptions only
  * when the handler can charge (RecurringPaymentHandlerInterface); '' for none.
+ *
+ * `instrument`: how the customer actually paid within the method, as the
+ * provider's code (PaymentInstrument) — kept on the payment row; '' where the
+ * module does not say.
  */
 final class NotificationResult
 {
@@ -39,15 +43,20 @@ final class NotificationResult
         /** @var list<ProviderEvent> */
         public readonly array $events = [],
         public readonly string $because = '',
+        public readonly string $instrument = '',
     ) {
     }
 
     public function withEvents(ProviderEvent ...$events): self
     {
-        return new self($this->outcome, $this->amount, $this->reference, $this->mandate, $this->for, $this->currency, array_values($events), $this->because);
+        return new self($this->outcome, $this->amount, $this->reference, $this->mandate, $this->for, $this->currency, array_values($events), $this->because, $this->instrument);
     }
 
-    public static function paid(string $amount, string $currency, string $for, string $reference, string $mandate = ''): self
+    /**
+     * @param string $instrument the provider's code of how the customer paid
+     *                           (PaymentInstrument); '' if unknown
+     */
+    public static function paid(string $amount, string $currency, string $for, string $reference, string $mandate = '', string $instrument = ''): self
     {
         $scaled = BigDecimal::of($amount)->toScale(4, RoundingMode::HalfUp);
 
@@ -55,7 +64,7 @@ final class NotificationResult
             throw new \InvalidArgumentException(\sprintf('A payment received is positive, got "%s".', $amount));
         }
 
-        return new self(NotificationOutcome::Paid, (string) $scaled, $reference, trim($mandate), self::forOf($for), strtoupper(trim($currency)));
+        return new self(NotificationOutcome::Paid, (string) $scaled, $reference, trim($mandate), self::forOf($for), strtoupper(trim($currency)), instrument: PaymentInstrument::normalize($instrument));
     }
 
     public static function failed(string $for): self

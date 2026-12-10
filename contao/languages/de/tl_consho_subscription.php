@@ -85,6 +85,7 @@ $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseScheduled'] = 'Die Pause ist
 $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseWithdrawn'] = 'Die Pause ist zurückgenommen.';
 $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseUnavailable'] = 'Das ging nicht: Das Abo hat sich inzwischen geändert.';
 $GLOBALS['TL_LANG']['tl_consho_subscription']['cancel'] = ['Kündigen', 'Das Abo als Betreiber ordentlich kündigen'];
+$GLOBALS['TL_LANG']['tl_consho_subscription']['cancelNone'] = 'Kündigen: Das Abo ist schon gekündigt oder beendet';
 // The title of the page (Backend::getBackendModule() reads [1] for a `key`).
 $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelSubscription'] = ['Kündigen', 'Abo ID %s kündigen'];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelLegend'] = 'Kündigung durch den Betreiber';
@@ -116,4 +117,5 @@ $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseFrom'] = ['Pause ab', ''];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseUntil'] = ['Pause bis', ''];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['show'] = ['Details', 'Details des Abos ID %s anzeigen'];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['order'] = ['Kaufbestellung', 'Die Bestellung öffnen, mit der das Abo ID %s gekauft wurde'];
+$GLOBALS['TL_LANG']['tl_consho_subscription']['orderNone'] = 'Kaufbestellung: zu diesem Abo keine';
 $GLOBALS['TL_LANG']['tl_consho_subscription']['kinds'] = ['physical' => 'Ware', 'digital' => 'Digitales', 'service' => 'Dienstleistung', 'voucher' => 'Wertgutschein'];

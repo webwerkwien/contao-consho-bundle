@@ -117,6 +117,7 @@ final class MoneyFlows
                 'at' => (int) $row['receivedAt'],
                 'amount' => (string) $amount->toScale(4),
                 'method' => $method,
+                'instrument' => (string) ($row['instrument'] ?? ''),
                 'reference' => (string) $row['reference'],
                 'payoutState' => (string) $row['payoutState'],
                 'payoutReference' => (string) $row['payoutReference'],

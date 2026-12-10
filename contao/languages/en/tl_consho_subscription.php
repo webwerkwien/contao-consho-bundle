@@ -83,6 +83,7 @@ $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseScheduled'] = 'The pause is 
 $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseWithdrawn'] = 'The pause is withdrawn.';
 $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseUnavailable'] = 'That did not work: the subscription has changed meanwhile.';
 $GLOBALS['TL_LANG']['tl_consho_subscription']['cancel'] = ['Cancel', 'Cancel the subscription ordinarily as the operator'];
+$GLOBALS['TL_LANG']['tl_consho_subscription']['cancelNone'] = 'Cancel: the subscription is already cancelled or has ended';
 // The title of the page (Backend::getBackendModule() reads [1] for a `key`).
 $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelSubscription'] = ['Cancel', 'Cancel subscription ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelLegend'] = 'Cancellation by the operator';
@@ -114,4 +115,5 @@ $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseFrom'] = ['Paused from', '']
 $GLOBALS['TL_LANG']['tl_consho_subscription']['pauseUntil'] = ['Paused until', ''];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['show'] = ['Details', 'Show the details of subscription ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_subscription']['order'] = ['Purchase order', 'Open the order subscription ID %s was bought with'];
+$GLOBALS['TL_LANG']['tl_consho_subscription']['orderNone'] = 'Purchase order: none for this subscription';
 $GLOBALS['TL_LANG']['tl_consho_subscription']['kinds'] = ['physical' => 'Goods', 'digital' => 'Digital content', 'service' => 'Service', 'voucher' => 'Gift voucher'];

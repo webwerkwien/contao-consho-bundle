@@ -69,4 +69,11 @@ interface OrderConfirmationSourceInterface
      * @return list<array{label: string, country: string, rate: string, net: string, tax: string, gross: string}>
      */
     public function prepaid(int $orderId): array;
+
+    /**
+     * How the customer paid within the method on the order's latest payment
+     * that says so — the provider's code (PaymentInstrument), '' if none does.
+     * For the mails about money received.
+     */
+    public function paymentInstrument(int $orderId): string;
 }
