@@ -36,13 +36,21 @@ final class RegistrationActivation
     public function __construct(
         private readonly Connection $connection,
         private readonly RequestStack $requests,
+        // The operator notice the module may ask for. Optional for the tests
+        // and for the callers that only use activate().
+        private readonly RegistrationMail|null $mails = null,
     ) {
     }
 
     /**
      * @param array<string, mixed> $data
      */
-    #[AsHook('createNewUser')]
+    /*
+     * Below RegistrationUsername (default priority): the confirmation to the
+     * customer names the username, which that hook sets. Above
+     * RegistrationLogin (-32), which needs the account opened.
+     */
+    #[AsHook('createNewUser', priority: -16)]
     public function __invoke(int|string $id, array $data, Module $module): void
     {
         // From the row: the field is Consho's own and not declared on Contao's Module.
@@ -50,7 +58,24 @@ final class RegistrationActivation
             return;
         }
 
-        $this->activate((int) $id, $data, $this->currentRootId());
+        $rootId = $this->currentRootId();
+        $this->activate((int) $id, $data, $rootId);
+
+        /*
+         * Contao's notice to the administrator follows this hook. It would
+         * list the form data as submitted — "disabled", without the customer
+         * group just added — and pass a stranger's data on unasked. Muted
+         * for this request: the page reloads right after the registration.
+         * The registration is still logged.
+         */
+        unset($GLOBALS['TL_ADMIN_EMAIL']);
+
+        // The customer always hears of the account (RegistrationMail).
+        $this->mails?->toCustomer((int) $id, $rootId);
+
+        if (!empty($module->getModel()->row()['consho_notifyOperator'])) {
+            $this->mails?->toOperator((int) $id, $rootId);
+        }
     }
 
     /**

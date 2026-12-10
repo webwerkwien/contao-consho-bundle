@@ -37,6 +37,10 @@ class DbalDocumentSourceTest extends TestCase
         );
         \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_payment_method');
         \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_translation');
+        // The order's lines and the subscriptions it started: the day of
+        // supply and the first billing periods come from them.
+        \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_order_item');
+        \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_subscription');
 
         $this->connection->insert('tl_consho_shop', [
             'id' => 3, 'fallbackLanguage' => 'de', 'vatId' => 'ATU12345678',
@@ -255,6 +259,36 @@ class DbalDocumentSourceTest extends TestCase
         }
 
         self::assertSame(['number' => 'WEB-00084-1', 'from' => '2026-10-29', 'to' => '2026-11-29'], $context['subscription'] ?? null);
+    }
+
+    /**
+     * A purchase that started subscriptions: each line's first billing
+     * period, from its start to the start of the next — the convention of
+     * the follow-up orders. And what the day of supply needs: no goods, one
+     * product line, the withdrawal period the content waits for.
+     */
+    public function testDerKaufNenntDenErstenZeitraumJeAboZeile(): void
+    {
+        $zone = date_default_timezone_get();
+        date_default_timezone_set('Europe/Vienna');
+
+        try {
+            $start = (new \DateTimeImmutable('2026-12-10 00:30'))->getTimestamp();
+            \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_delivery');
+            \Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema::create($this->connection, 'tl_consho_payment');
+            $this->connection->insert('tl_consho_order_item', ['id' => 7, 'pid' => 9, 'lineType' => 'product', 'kind' => 'digital']);
+            $this->connection->insert('tl_consho_order_item', ['id' => 8, 'pid' => 9, 'lineType' => 'shipping', 'kind' => '']);
+            $this->connection->insert('tl_consho_subscription', ['id' => 5, 'subscriptionNumber' => 'WEB-9-1', 'firstOrder' => 9, 'orderItem' => 7, 'startedAt' => $start, 'billingInterval' => 1, 'termLength' => 12, 'termUnit' => 'months']);
+            $this->connection->insert('tl_consho_subscription', ['id' => 6, 'subscriptionNumber' => 'WEB-10-1', 'firstOrder' => 10, 'orderItem' => 70, 'startedAt' => $start, 'billingInterval' => 1]);
+
+            $context = $this->source()->contextFor(['id' => '9', 'createdAt' => (string) $start, 'withdrawalDays' => '14', 'withdrawalGraceDays' => '0'] + $this->order('de'));
+        } finally {
+            date_default_timezone_set($zone);
+        }
+
+        self::assertSame([7 => ['from' => '2026-12-10', 'to' => '2027-01-10']], $context['linePeriods'] ?? null);
+        self::assertSame(['physical' => false, 'products' => 1], array_slice($context['performance'] ?? [], 0, 2));
+        self::assertNotNull($context['performance']['waitsUntil'] ?? null, 'ohne Zustimmung wartet der Inhalt die Frist ab');
     }
 
     public function testEinKaufNenntKeinAbo(): void

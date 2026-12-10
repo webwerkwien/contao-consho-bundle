@@ -25,7 +25,7 @@ final class ComplaintItemListenerTest extends TestCase
     {
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
 
-        foreach (['tl_consho_order_item', 'tl_consho_complaint', 'tl_consho_complaint_item'] as $table) {
+        foreach (['tl_consho_order_item', 'tl_consho_complaint', 'tl_consho_complaint_item', 'tl_consho_price_reduction'] as $table) {
             DcaSchema::create($this->connection, $table);
         }
 

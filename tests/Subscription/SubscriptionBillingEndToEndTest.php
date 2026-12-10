@@ -154,7 +154,7 @@ final class SubscriptionBillingEndToEndTest extends TestCase
         foreach ([
             'tl_consho_shop', 'tl_consho_number_range', 'tl_consho_order_status', 'tl_consho_payment_method', 'tl_consho_translation',
             'tl_consho_order', 'tl_consho_order_item', 'tl_consho_payment', 'tl_consho_delivery', 'tl_consho_delivery_item',
-            'tl_consho_document', 'tl_consho_subscription', 'tl_consho_entitlement', 'tl_consho_withdrawal', 'tl_consho_withdrawal_item', 'tl_consho_complaint', 'tl_consho_complaint_item',
+            'tl_consho_document', 'tl_consho_subscription', 'tl_consho_entitlement', 'tl_consho_withdrawal', 'tl_consho_withdrawal_item', 'tl_consho_complaint', 'tl_consho_complaint_item', 'tl_consho_price_reduction',
             'tl_consho_payment_attempt', 'tl_consho_cancellation',
         ] as $table) {
             DcaSchema::create($this->connection, $table);
@@ -205,7 +205,7 @@ final class SubscriptionBillingEndToEndTest extends TestCase
         self::assertGreaterThan($now + 13 * 86_400, (int) $order['paymentDueAt']);
 
         $payload = json_decode((string) $invoice['payload'], true, 512, JSON_THROW_ON_ERROR);
-        self::assertSame(13, $payload['formatVersion']);
+        self::assertSame(14, $payload['formatVersion']);
         // Block R: the test shop issues no e-invoices.
         self::assertFalse($payload['eInvoice']);
         // Nothing paid beforehand: neither payments nor an open amount (WG12).

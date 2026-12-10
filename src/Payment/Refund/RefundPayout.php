@@ -396,11 +396,14 @@ class RefundPayout
      * @param list<int>                                                  $foreign  open refunds at the provider this refund consists of, see book()
      * @param array{foreign: string, provider: string, hand: string}|null $expected the split the operator confirmed (ways()); null allows
      *                                                                             nothing by hand
+     * @param (\Closure(list<int>): void)|null                           $alongside what belongs to the refund (a price reduction's
+     *                                                                             document): called with the rows booked, under the lock and
+     *                                                                             in the transaction; RefundStateChangedException books nothing
      *
      * @return list<int> the rows booked; none where the payment or a chosen
      *                   foreign refund changed meanwhile
      */
-    public function refund(int $orderId, string $amount, string $reference, int $now, int|null $against = null, array $foreign = [], string $by = '', bool $payOut = true, array|null $expected = null): array
+    public function refund(int $orderId, string $amount, string $reference, int $now, int|null $against = null, array $foreign = [], string $by = '', bool $payOut = true, array|null $expected = null, \Closure|null $alongside = null): array
     {
         $this->connection->beginTransaction();
 
@@ -425,6 +428,11 @@ class RefundPayout
             }
 
             $booked = $this->book($orderId, $amount, $reference, $now, $payOut, $against, $foreign, $by);
+
+            if (null !== $alongside) {
+                $alongside($booked);
+            }
+
             $this->connection->commit();
         } catch (RefundStateChangedException) {
             $this->connection->rollBack();
@@ -834,16 +842,20 @@ class RefundPayout
     /**
      * "In Consho erfassen" (N3): a refund made at the provider becomes a
      * refund row — done, against the payment it paid back, with the
-     * provider's ID. Money only: no credit note, no tax correction, the same
-     * as "Erstatten"; those come with a withdrawal or a cancellation.
+     * provider's ID. The money; a price reduction's invoice correction comes
+     * with it through `$alongside` (PriceReduction), as at "Erstatten".
      *
      * @return string|null null when recorded, otherwise why not:
      *                     `stateChanged` (resolved meanwhile), `withdrawalOpen`
      *                     (a withdrawal waits for its refund), `complaintOpen`
      *                     (a complaint's rescission or reduction does) or `exceeds`
      *                     (more than is left of the payment)
+     *
+     * @param (\Closure(int, string, int): void)|null $alongside what belongs to the refund (a price reduction's document): called
+     *                                                         with the order, the amount and the row, in the transaction;
+     *                                                         RefundStateChangedException records nothing
      */
-    public function recordForeign(int $eventId, int $now, string $by = ''): string|null
+    public function recordForeign(int $eventId, int $now, string $by = '', \Closure|null $alongside = null): string|null
     {
         $this->connection->beginTransaction();
 
@@ -913,7 +925,16 @@ class RefundPayout
             $rowId = $this->insert((int) $event['pid'], BigDecimal::of((string) $event['amount']), (string) $event['reference'], $now, (int) $event['payment'], 'done');
             $this->connection->update('tl_consho_payment', ['payoutReference' => (string) $event['reference'], 'payoutCheckedAt' => $now], ['id' => $rowId]);
             $this->resolve($eventId, 'recorded', $rowId, $now, $by);
+
+            if (null !== $alongside) {
+                $alongside((int) $event['pid'], (string) $event['amount'], $rowId);
+            }
+
             $this->connection->commit();
+        } catch (RefundStateChangedException) {
+            $this->connection->rollBack();
+
+            return 'stateChanged';
         } catch (\Throwable $e) {
             if ($this->connection->isTransactionActive()) {
                 $this->connection->rollBack();

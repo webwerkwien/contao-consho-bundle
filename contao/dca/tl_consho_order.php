@@ -15,7 +15,7 @@
 $GLOBALS['TL_DCA']['tl_consho_order'] = [
     'config' => [
         'dataContainer' => Contao\DC_Table::class,
-        'ctable' => ['tl_consho_order_item', 'tl_consho_payment', 'tl_consho_delivery', 'tl_consho_document', 'tl_consho_order_legal', 'tl_consho_withdrawal', 'tl_consho_complaint', 'tl_consho_entitlement'],
+        'ctable' => ['tl_consho_order_item', 'tl_consho_payment', 'tl_consho_delivery', 'tl_consho_document', 'tl_consho_order_legal', 'tl_consho_withdrawal', 'tl_consho_complaint', 'tl_consho_entitlement', 'tl_consho_price_reduction'],
         'enableVersioning' => true,
 
         /*
@@ -197,7 +197,7 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
     ],
 
     'palettes' => [
-        'default' => '{order_legend},orderNumber,orderStatus,createdAt,language,subscription,servicePeriodFrom,servicePeriodUntil;{customer_legend},member,firstname,lastname,email,phone,company;{billing_legend},billingStreet,billingPostal,billingCity,billingState,billingCountry;{shipping_legend},shippingCompany,shippingFirstname,shippingLastname,shippingStreet,shippingPostal,shippingCity,shippingState,shippingCountry,shippingPhone;{method_legend},shippingMethodTitle,paymentMethodTitle,remainderDeliveryDays;{consent_legend},termsAcceptedAt,digitalConsentAt,businessCustomer,minimumAge,dateOfBirth,customerType,withdrawalDays,withdrawalGraceDays;{tax_legend},vatId,vatIdStatus,vatIdRequestIdentifier,vatIdName;{total_legend},currency,netTotal,taxTotal,grandTotal',
+        'default' => '{order_legend},orderNumber,orderStatus,createdAt,language,subscription,servicePeriodFrom,servicePeriodUntil;{customer_legend},member,firstname,lastname,email,phone,company;{billing_legend},billingStreet,billingPostal,billingCity,billingState,billingCountry;{shipping_legend},shippingCompany,shippingFirstname,shippingLastname,shippingStreet,shippingPostal,shippingCity,shippingState,shippingCountry,shippingPhone;{method_legend},shippingMethodTitle,paymentMethodTitle,remainderDeliveryDays;{consent_legend},termsAcceptedAt,digitalConsentAt,businessCustomer,pricesNet,minimumAge,dateOfBirth,customerType,withdrawalDays,withdrawalGraceDays;{tax_legend},vatId,vatIdStatus,vatIdRequestIdentifier,vatIdName;{total_legend},currency,netTotal,taxTotal,grandTotal',
     ],
 
     'fields' => [
@@ -426,6 +426,16 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
          * depends on it and group memberships change.
          */
         'businessCustomer' => [
+            'inputType' => 'checkbox',
+            'eval' => ['disabled' => true, 'tl_class' => 'w50 m12 consho-toggle'],
+            'sql' => ['type' => 'boolean', 'default' => false],
+        ],
+        /*
+         * The buyer was shown net prices (net price group, shop for
+         * businesses). Frozen at the purchase: the confirmation, the order
+         * page and the invoice show the lines net then. Not editable.
+         */
+        'pricesNet' => [
             'inputType' => 'checkbox',
             'eval' => ['disabled' => true, 'tl_class' => 'w50 m12 consho-toggle'],
             'sql' => ['type' => 'boolean', 'default' => false],

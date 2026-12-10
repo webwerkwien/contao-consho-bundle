@@ -40,6 +40,17 @@
         <td style="{{ cell }} {{ num }}">{{ line.total }}</td>
     </tr>
     {% endfor %}
+    {#- Lines shown net: net and tax before the gross total, or the lines do not add up to it. -#}
+    {% if order.pricesNet|default(false) %}
+    <tr>
+        <th scope="row" colspan="2" style="padding: 4px 8px; text-align: right; font-weight: normal;">{{ 'CONSHO.invoice.netTotal'|trans({}, 'contao_default') }}</th>
+        <td style="padding: 4px 8px; {{ num }}">{{ order.netTotal }}</td>
+    </tr>
+    <tr>
+        <th scope="row" colspan="2" style="padding: 4px 8px; text-align: right; font-weight: normal;">{{ 'CONSHO.invoice.taxTotal'|trans({}, 'contao_default') }}</th>
+        <td style="padding: 4px 8px; {{ num }}">{{ order.taxTotal }}</td>
+    </tr>
+    {% endif %}
     <tr>
         <th scope="row" colspan="2" style="padding: 8px; text-align: right; border-top: 2px solid #222222;">{{ 'CONSHO.invoice.grandTotal'|trans({}, 'contao_default') }}</th>
         <td style="padding: 8px; border-top: 2px solid #222222; font-weight: bold; {{ num }}">{{ order.grandTotal }}</td>

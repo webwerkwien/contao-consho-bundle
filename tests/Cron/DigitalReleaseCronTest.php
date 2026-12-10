@@ -17,7 +17,7 @@ class DigitalReleaseCronTest extends TestCase
     public function testFragtNurOffeneDigitaleBestellungen(): void
     {
         $c = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
-        foreach (['tl_consho_order', 'tl_consho_order_item', 'tl_consho_delivery', 'tl_consho_withdrawal', 'tl_consho_withdrawal_item', 'tl_consho_complaint', 'tl_consho_complaint_item', 'tl_consho_delivery_item'] as $table) {
+        foreach (['tl_consho_order', 'tl_consho_order_item', 'tl_consho_delivery', 'tl_consho_withdrawal', 'tl_consho_withdrawal_item', 'tl_consho_complaint', 'tl_consho_complaint_item', 'tl_consho_price_reduction', 'tl_consho_delivery_item'] as $table) {
             DcaSchema::create($c, $table);
         }
 

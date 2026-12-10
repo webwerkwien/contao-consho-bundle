@@ -229,7 +229,9 @@ final class OrderFactory implements OrderFactoryInterface
                 // Block GARAN (GA6): the guarantee and label shown before the button.
                 'durabilityYears' => $item['durabilityYears'] ?? '0',
                 'durabilityLabel' => $item['durabilityLabel'] ?? null,
-                ...$this->subscriptionPart($line, $item, (string) ($reverseCharge ? $lineNet : $lineNet->plus($lineTax)), $reverseCharge, $draft, $taxCountry, $timestamp),
+                // The terms name the amount the way the checkout showed it:
+                // net under reverse charge and for a buyer shown net prices.
+                ...$this->subscriptionPart($line, $item, (string) ($reverseCharge || $draft->pricesNet ? $lineNet : $lineNet->plus($lineTax)), $reverseCharge, $draft, $taxCountry, $timestamp),
             ];
         }
 
@@ -284,6 +286,7 @@ final class OrderFactory implements OrderFactoryInterface
             'termsAcceptedAt' => $draft->termsAcceptedAt,
             'digitalConsentAt' => $draft->digitalConsentAt,
             'businessCustomer' => $draft->businessCustomer ? 1 : 0,
+            'pricesNet' => $draft->pricesNet ? 1 : 0,
             'subscription' => $draft->subscriptionId,
             'servicePeriodFrom' => $draft->servicePeriodFrom,
             'servicePeriodUntil' => $draft->servicePeriodUntil,

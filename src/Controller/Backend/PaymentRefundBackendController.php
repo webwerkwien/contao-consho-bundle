@@ -22,7 +22,11 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Intl\Currencies;
 use Twig\Environment;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
+use Webwerkwien\ContaoConshoBundle\Document\Invoicing\LateDocumentMail;
+use Webwerkwien\ContaoConshoBundle\Order\NumberRangeNotConfigured;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentRecorded;
+use Webwerkwien\ContaoConshoBundle\Order\Refund\PriceReduction;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
@@ -33,10 +37,13 @@ use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
  * The refund operations at a payment row (block Zahlung Mollie, 4.4):
  *
  * - "Erstatten" at any received payment with something left (Geldflüsse
- *   T4): amount, reference and the ways — the provider where its method can
- *   pay back, refunds already made there to tick, the rest by hand — then a
- *   confirmation naming every way (R5), then RefundPayout against that
- *   payment only, with the split confirmed. No mail, no document; the
+ *   T4): the occasion, amount, reference and the ways — the provider where
+ *   its method can pay back, refunds already made there to tick, the rest by
+ *   hand — then a confirmation naming every way (R5), then RefundPayout
+ *   against that payment only, with the split confirmed. The occasion, none
+ *   preselected: an overpayment has no document, the invoice is right; a
+ *   price reduction gets an invoice correction, mailed (PriceReduction); the
+ *   whole order going back is a cancellation or a withdrawal, not this. The
  *   balance has the consequences of any row (PaymentRecorded).
  * - "Erneut auszahlen" at a refund the provider refused.
  * - "Von Hand erledigt" at a refund that failed, hangs or is pending: the
@@ -66,6 +73,11 @@ final class PaymentRefundBackendController
         private readonly PaymentMethodLookupInterface $methods,
         private readonly PaymentRecorded $recorded,
         private readonly MoneyFormatter $money = new MoneyFormatter(),
+        // The occasion "Preisnachlass". Optional for the tests built by
+        // hand: without, it is not offered.
+        private readonly PriceReduction|null $reductions = null,
+        private readonly DocumentArchiverInterface|null $archiver = null,
+        private readonly LateDocumentMail|null $documentMail = null,
     ) {
     }
 
@@ -107,6 +119,10 @@ final class PaymentRefundBackendController
             'payOut' => $canProvider && [] === $offered,
             'foreignOffered' => array_map(fn (array $event): array => ['id' => $event['id'], 'reference' => $event['reference'], 'amountLabel' => $this->money->format($event['amount'], $event['currency'], (string) ($GLOBALS['TL_LANGUAGE'] ?? 'de'))], $offered),
             'foreignChosen' => [],
+            'occasion' => '',
+            // Only with an invoice to correct.
+            'reductionOffered' => null !== $this->reductions && $this->reductions->hasInvoice($orderId),
+            'reductionMostLabel' => null === $this->reductions ? '' : $this->money((string) $this->reductions->most($orderId), $order),
         ];
 
         if (null === $request || !$request->isMethod('POST')) {
@@ -116,6 +132,26 @@ final class PaymentRefundBackendController
         $post = $request->request;
         $reference = trim($post->getString('consho_reference'));
         $amount = $this->amount($post->getString('consho_amount'), $remainder, $digits);
+        $occasion = $post->getString('consho_occasion');
+        $vars['occasion'] = \in_array($occasion, PriceReduction::OCCASIONS, true) ? $occasion : '';
+        $refusal = match (true) {
+            '' === $vars['occasion'] => 'refundOccasionMissing',
+            PriceReduction::OCCASION_WHOLE === $occasion => 'refundOccasionWhole',
+            PriceReduction::OCCASION_REDUCTION === $occasion && !$vars['reductionOffered'] => 'refundReductionNoInvoice',
+            PriceReduction::OCCASION_REDUCTION === $occasion && null !== $amount && null !== $this->reductions
+                && null === $this->reductions->split($orderId, $amount, (string) $order['currency']) => 'refundReductionExceeds',
+            default => null,
+        };
+
+        if (null !== $refusal) {
+            $vars['reference'] = $reference;
+            $vars['amount'] = $post->getString('consho_amount');
+            $this->framework->getAdapter(Message::class)->addError(\sprintf((string) ($lang[$refusal] ?? '%s'), $vars['reductionMostLabel']));
+
+            return $this->render(['messages' => (string) $this->framework->getAdapter(Message::class)->generate()] + $vars);
+        }
+
+        $reduction = PriceReduction::OCCASION_REDUCTION === $occasion ? $this->reductions : null;
         $offeredIds = array_column($offered, 'id');
         $posted = $post->all()['consho_foreign'] ?? [];
         // Only those offered: the list is read again for every request.
@@ -136,7 +172,15 @@ final class PaymentRefundBackendController
         // First POST: the confirmation (R5), naming every way. Second POST:
         // the refund, with the split the operator saw.
         if (!$post->has('consho_confirmed')) {
-            return $this->render(['step' => 'confirm', 'amount' => $amount, 'ways' => $ways, 'confirmLines' => $this->confirmLines($ways, $vars['method'], $offered, $foreign, $order)] + $vars);
+            $lines = $this->confirmLines($ways, $vars['method'], $offered, $foreign, $order);
+
+            // What comes with it, before the last line ("cannot be undone"):
+            // a correction for a price reduction, nothing for an overpayment.
+            array_splice($lines, -1, 0, [null !== $reduction
+                ? \sprintf((string) ($lang['refundReductionConfirm'] ?? '%s'), $this->money($amount, $order))
+                : (string) ($lang['refundOverpaidConfirm'] ?? '')]);
+
+            return $this->render(['step' => 'confirm', 'amount' => $amount, 'ways' => $ways, 'confirmLines' => $lines] + $vars);
         }
 
         $expected = [
@@ -145,11 +189,22 @@ final class PaymentRefundBackendController
             'hand' => $post->getString('consho_way_hand'),
         ];
 
+        $documentId = 0;
+        // The correction in the refund's transaction: neither without the other.
+        $alongside = null === $reduction ? null : function (array $rows) use ($reduction, $orderId, $amount, $reference, &$documentId): void {
+            $documentId = $reduction->book($orderId, $amount, $reference, time(), $rows[0] ?? 0);
+        };
+
         try {
-            $booked = $this->payout->refund($orderId, $amount, $reference, time(), $paymentId, $foreign, $this->userName(), $payOut, $expected);
+            $booked = $this->payout->refund($orderId, $amount, $reference, time(), $paymentId, $foreign, $this->userName(), $payOut, $expected, $alongside);
         } catch (MathException) {
             // A tampered split: no number, nothing booked.
             $booked = [];
+        } catch (NumberRangeNotConfigured $e) {
+            // Nothing booked: the refund waits for the range.
+            $this->framework->getAdapter(Message::class)->addError(\sprintf((string) ($lang['refundReductionNumberRange'] ?? '%s'), $e->type));
+
+            throw new RedirectResponseException($vars['back']);
         }
 
         if ([] === $booked) {
@@ -162,8 +217,30 @@ final class PaymentRefundBackendController
 
         $this->recorded->handle($orderId, false, time());
         $this->report($booked);
+        $this->correctionIssued($documentId);
 
         throw new RedirectResponseException($vars['back']);
+    }
+
+    /**
+     * After the commit: the invoice correction of a price reduction archived
+     * and mailed to the customer, like every document.
+     */
+    private function correctionIssued(int $documentId): void
+    {
+        if ($documentId < 1) {
+            return;
+        }
+
+        $lang = $this->lang();
+        $message = $this->framework->getAdapter(Message::class);
+        $this->archiver?->archive($documentId);
+
+        if (true === $this->documentMail?->send($documentId)) {
+            $message->addConfirmation((string) ($lang['refundReductionDone'] ?? 'The invoice correction is issued and sent.'));
+        } else {
+            $message->addInfo((string) ($lang['refundReductionUnmailed'] ?? 'The invoice correction is issued; the mail did not go out.'));
+        }
     }
 
     /**

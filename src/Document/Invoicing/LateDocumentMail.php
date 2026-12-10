@@ -10,9 +10,11 @@ use Webwerkwien\ContaoConshoBundle\Notification\OrderEventMail;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 
 /**
- * Sends a document the module issued only on `consho:document:verify --retry`
- * (block R, R18). Its order's mail went out while the module failed or was
- * missing, without the document; nothing else would ever send it.
+ * Sends a single document to the customer: one the module issued only on
+ * `consho:document:verify --retry` (block R, R18) — its order's mail went out
+ * while the module failed or was missing, without the document — or the
+ * invoice correction of a price reduction (PriceReduction), which has no mail
+ * of its own.
  *
  * Only where Consho sends the module's documents: OrderEventMail sends
  * nothing without the attachment, and a module that sends itself does so

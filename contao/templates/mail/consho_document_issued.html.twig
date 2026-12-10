@@ -11,6 +11,7 @@
     order         the order in InvoiceView's shape
     customer      {name, email}
     document      {type: invoice, cancellation or creditNote, number}
+    reduction     the amount of a price reduction the correction grants, formatted; '' otherwise
     viewUrl       the order page, with a token
 #}
 {% block subject %}{{ ('CONSHO.mail.documentIssued.subject.' ~ document.type)|trans([document.number, order.orderNumber], 'contao_default') }}{% endblock %}
@@ -25,6 +26,7 @@
 
 <p style="margin: 0 0 12px 0;">{{ 'CONSHO.mail.salutation'|trans([customer.name], 'contao_default') }}</p>
 <p style="margin: 0 0 8px 0;">{{ ('CONSHO.mail.documentIssued.intro.' ~ document.type)|trans([document.number, order.orderNumber], 'contao_default') }}</p>
+{% if reduction|default('') %}<p style="margin: 0 0 8px 0;">{{ 'CONSHO.mail.documentIssued.reduction'|trans([reduction], 'contao_default') }}</p>{% endif %}
 
 <p style="margin: 24px 0 0 0;">
     <a href="{{ viewUrl }}" style="display: inline-block; padding: 10px 18px; background: #222222; color: #ffffff; text-decoration: none; border-radius: 3px;">{{ 'CONSHO.mail.viewOrder'|trans({}, 'contao_default') }}</a>

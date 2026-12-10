@@ -85,6 +85,11 @@ final class InvoiceView
         // it is — the country goes in front, on the lines and in the summary.
         $countries = \count(DocumentPayloadBuilder::taxCountries($items)) > 1;
 
+        // Version 14: the buyer was shown net prices, so the lines read net
+        // here too — unit price and line amount. The sums below stay as they
+        // are: net total, tax per rate, gross total.
+        $net = '1' === ($order['pricesNet'] ?? '');
+
         foreach ($items as $index => $item) {
             $rate = (string) ($item['taxRate'] ?? '0');
             $country = $countries && is_numeric($rate) && (float) $rate > 0 ? strtoupper((string) ($item['taxCountry'] ?? '')) : '';
@@ -94,16 +99,19 @@ final class InvoiceView
                 'name' => (string) ($item['productName'] ?? ''),
                 'sku' => (string) ($item['sku'] ?? ''),
                 'quantity' => $this->money->quantity((string) ($item['quantity'] ?? '0'), $language),
-                'unitPrice' => $this->money->format($this->unitGross($item, $rate, $currency), $currency, $language),
+                'unitPrice' => $this->money->format($net ? $this->unitNet($item, $currency) : $this->unitGross($item, $rate, $currency), $currency, $language),
                 // WG3: a voucher sold not taxable has no rate, not "0 %".
                 'taxRate' => PriceSource::NotTaxable->value === ($item['priceSource'] ?? '') ? '–' : ('' !== $country ? $country.' ' : '').$this->percent($rate, $locale),
-                'total' => $this->money->format((string) ($item['lineTotal'] ?? '0'), $currency, $language),
+                'total' => $this->money->format($net ? $this->lineNet($item) : (string) ($item['lineTotal'] ?? '0'), $currency, $language),
                 'reverseCharge' => 'reverseCharge' === ($item['priceSource'] ?? ''),
                 // Abo-2 (P13): a subscription's conditions as frozen at the
                 // purchase; '' on every other line and before version 6.
                 'terms' => (string) ($item['subscriptionTerms'] ?? ''),
                 // EZ-3: noted beside the line; absent before version 12.
                 'singlePurpose' => (bool) ($item['voucherSinglePurpose'] ?? false),
+                // Version 14: the first billing period of a subscription the
+                // line started; '' elsewhere.
+                'period' => $this->period(['from' => $item['servicePeriodFrom'] ?? '', 'to' => $item['servicePeriodTo'] ?? ''], $locale),
             ];
         }
 
@@ -151,6 +159,7 @@ final class InvoiceView
 
         return [
             'formatVersion' => $version,
+            'pricesNet' => $net,
             'language' => '' !== $language ? $language : 'en',
             'type' => (string) ($document['type'] ?? 'invoice'),
             'number' => (string) ($document['documentNumber'] ?? ''),
@@ -171,6 +180,9 @@ final class InvoiceView
             ] : null,
             'withdrawal' => \is_string($payload['withdrawal'] ?? null) ? $payload['withdrawal'] : '',
             'complaint' => \is_string($payload['complaint'] ?? null) ? $payload['complaint'] : '',
+            // Why a correction without such a number was issued: 'reduction'
+            // for a price reduction granted with a refund; '' otherwise.
+            'reason' => 'reduction' === ($payload['reason'] ?? null) ? 'reduction' : '',
             // A follow-up order's subscription and service period
             // (formatVersion 7, Abo-4); '' on every other document.
             'subscription' => (string) ($payload['subscription']['number'] ?? ''),
@@ -178,10 +190,12 @@ final class InvoiceView
             'deliveryPeriod' => $this->period(\is_array($payload['delivery'] ?? null) ? $payload['delivery'] : null, $locale),
             // Which label goes with it (formatVersion 5, E-6b); older
             // snapshots only ever held the expected period.
-            'deliveryKind' => \in_array($payload['delivery']['kind'] ?? null, ['delivered', 'partial'], true) ? $payload['delivery']['kind'] : 'expected',
+            'deliveryKind' => \in_array($payload['delivery']['kind'] ?? null, ['delivered', 'partial', 'performed'], true) ? $payload['delivery']['kind'] : 'expected',
             // An invoice paid in advance before shipping says so (L-1). Only
             // from formatVersion 11: an older invoice prints as it was issued.
-            'advance' => $version >= 11 && 'expected' === ($payload['delivery']['kind'] ?? null) && true === ($payload['delivery']['advance'] ?? null),
+            // Version 14 adds the advance invoice of an order that ships
+            // nothing: no period, the note alone.
+            'advance' => $version >= 11 && \in_array($payload['delivery']['kind'] ?? null, ['expected', 'advance'], true) && true === ($payload['delivery']['advance'] ?? null),
             'deliveryFirst' => $this->period(\is_array($payload['delivery'] ?? null) ? ['from' => $payload['delivery']['from'] ?? '', 'to' => $payload['delivery']['from'] ?? ''] : null, $locale),
             'deliveryRest' => $this->period(\is_array($payload['delivery'] ?? null) ? ['from' => $payload['delivery']['to'] ?? '', 'to' => $payload['delivery']['to'] ?? ''] : null, $locale),
             // "Zahlbar bis" of a purchase on account (formatVersion 4, E-2);
@@ -313,6 +327,29 @@ final class InvoiceView
             ->dividedBy(100, 8, RoundingMode::HalfUp)
             ->toScale($digits, RoundingMode::HalfUp)
         ;
+    }
+
+    /**
+     * The NET unit price as the snapshot keeps it, rounded to the currency —
+     * for display, not for any sum.
+     *
+     * @param array<string, string> $item
+     */
+    private function unitNet(array $item, string $currency): string
+    {
+        $digits = '' !== $currency && Currencies::exists($currency) ? Currencies::getFractionDigits($currency) : 2;
+
+        return (string) BigDecimal::of($item['unitPrice'] ?? '0')->toScale($digits, RoundingMode::HalfUp);
+    }
+
+    /**
+     * The line's net amount: its gross less its tax, both as frozen.
+     *
+     * @param array<string, string> $item
+     */
+    private function lineNet(array $item): string
+    {
+        return (string) BigDecimal::of($item['lineTotal'] ?? '0')->minus(BigDecimal::of($item['taxAmount'] ?? '0'));
     }
 
     private function percent(string $rate, string $locale): string

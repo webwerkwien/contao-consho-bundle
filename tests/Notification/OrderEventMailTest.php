@@ -117,6 +117,25 @@ final class OrderEventMailTest extends TestCase
         self::assertSame(['RE-00016.pdf'], array_map(static fn ($p): string => (string) $p->getFilename(), $mail->getAttachments()));
     }
 
+    /**
+     * A correction for a price reduction says what it is about and over how
+     * much; any other document keeps the plain line.
+     */
+    public function testEinePreisnachlassKorrekturNenntDenNachlass(): void
+    {
+        $this->source->documents[16]['payload'] = ['reason' => 'reduction', 'order' => ['grandTotal' => '-2.0000', 'currency' => 'EUR']];
+
+        self::assertTrue($this->mail()->documentIssued(7, 16, DocumentType::CreditNote, 'https://shop.test/x'));
+
+        $html = (string) $this->transport->sent[0]->getHtmlBody();
+        self::assertStringContainsString('anbei erhalten Sie die Rechnungskorrektur RE-00016', $html);
+        self::assertMatchesRegularExpression('/Wir gewähren Ihnen einen Preisnachlass über 2,00\h€; die Rechnungskorrektur dazu liegt bei\./u', $html);
+
+        $this->source->documents[16]['payload'] = [];
+        self::assertTrue($this->mail()->documentIssued(7, 16, DocumentType::CreditNote, 'https://shop.test/x'));
+        self::assertStringNotContainsString('Preisnachlass', (string) $this->transport->sent[1]->getHtmlBody());
+    }
+
     public function testEinBelegDenDasModulSelbstSchicktGehtNichtNach(): void
     {
         $this->elsewhere = [16];
@@ -135,6 +154,23 @@ final class OrderEventMailTest extends TestCase
         self::assertStringContainsString('Lieferadresse', $html);
         self::assertStringContainsString('<li>1 × Wanderstock</li>', $html);
         self::assertStringNotContainsString('× Paket', $html, 'die Versandzeile ist kein Artikel');
+    }
+
+    /**
+     * An order that ships nothing has no delivery address: the billing address
+     * stands there under its own name.
+     */
+    public function testOhneVersandHeisstDieAdresseRechnungsadresse(): void
+    {
+        $this->source->order['shippingMethodTitle'] = '';
+
+        $this->mail()->paymentReceived(7, null, 'https://shop.test/x', false);
+
+        $html = (string) $this->transport->sent[0]->getHtmlBody();
+
+        self::assertStringContainsString('Rechnungsadresse', $html);
+        self::assertStringNotContainsString('Lieferadresse', $html);
+        self::assertStringContainsString('Musterstraße 1', $html);
     }
 
     /**

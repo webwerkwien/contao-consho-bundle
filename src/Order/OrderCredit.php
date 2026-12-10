@@ -7,8 +7,9 @@ use Doctrine\DBAL\Connection;
 
 /**
  * What lowers an order's claim, and how much of each order item went back
- * (D-3, F7). Today these are accepted withdrawals; a complaint's rescission
- * and price reduction count here too, so nothing else works it out again.
+ * (D-3, F7): accepted withdrawals, a complaint's rescission and price
+ * reduction, and a price reduction granted with a refund — so nothing else
+ * works it out again.
  *
  * ONE place for it, asked by everything that works out what an order still
  * owes: the balance (OrderBalanceReader), the start of an online payment
@@ -151,6 +152,10 @@ class OrderCredit
         foreach ($refundedComplaints as $amount) {
             $credited = $credited->plus($amount);
         }
+
+        // A price reduction granted with a refund (PriceReduction): its
+        // amount, no quantity — the goods stay with the customer.
+        $credited = $credited->plus((string) ($this->connection->fetchOne('SELECT SUM(amount) FROM tl_consho_price_reduction WHERE pid = ?', [$orderId]) ?? '0'));
 
         return [(string) $credited, $withdrawn];
     }

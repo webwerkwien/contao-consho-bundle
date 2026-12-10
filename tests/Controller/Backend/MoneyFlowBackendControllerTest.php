@@ -101,7 +101,14 @@ final class MoneyFlowBackendControllerTest extends TestCase
         self::assertStringContainsString('re_x', $html);
         self::assertStringContainsString('In Consho erfassen', $html);
         self::assertStringContainsString('<option value="8">', $html);
-        self::assertStringContainsString('Gutschrift oder Steuerkorrektur entsteht dabei nicht', $html);
+        // The occasion as radio buttons with the texts of "Erstatten", none preselected.
+        self::assertStringContainsString('type="radio" name="consho_occasion" id="ctrl_consho_occasion_2_overpaid" class="tl_radio" value="overpaid" required>', $html);
+        self::assertStringContainsString('Preisnachlass oder Kulanz — Rechnungskorrektur über den Betrag, an den Kunden gemailt', $html);
+        self::assertStringNotContainsString('<select name="consho_occasion"', $html);
+        self::assertStringNotContainsString(' checked', $html);
+        // What each occasion brings along, no blanket "no document".
+        self::assertStringContainsString('Bei einem Preisnachlass stellt Consho dazu eine Rechnungskorrektur aus', $html);
+        self::assertStringNotContainsString('entsteht dabei nicht', $html);
         self::assertStringContainsString('name="REQUEST_TOKEN" value="tok"', $html);
     }
 
@@ -248,12 +255,31 @@ final class MoneyFlowBackendControllerTest extends TestCase
 
     public function testRecordingBooksTheRefund(): void
     {
-        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_event' => '2']))($this->dc()));
+        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_occasion' => 'overpaid', 'consho_event' => '2']))($this->dc()));
 
         self::assertSame('recorded', $this->connection->fetchOne('SELECT state FROM tl_consho_provider_event WHERE id = 2'));
         self::assertSame('re_x', $this->connection->fetchOne("SELECT payoutReference FROM tl_consho_payment WHERE method = 'refund'"));
         self::assertSame([1], $this->recorded, 'the balance changed');
         self::assertSame(['addConfirmation', 'Die Erstattung ist in Consho erfasst.'], $this->messages[0]);
+    }
+
+    /**
+     * The occasion as at "Erstatten": none, or the whole order, records
+     * nothing; a cancelled order needs none — its refund is the cancellation's.
+     */
+    public function testRecordingAsksTheOccasion(): void
+    {
+        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_event' => '2']))($this->dc()));
+        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_occasion' => 'whole', 'consho_event' => '2']))($this->dc()));
+
+        self::assertSame('open', $this->connection->fetchOne('SELECT state FROM tl_consho_provider_event WHERE id = 2'));
+        self::assertSame(['addError', 'Bitte den Anlass der Erstattung wählen.'], $this->messages[0]);
+        self::assertStringStartsWith('Geht die ganze Bestellung zurück', $this->messages[1][1]);
+
+        $this->connection->update('tl_consho_order', ['cancelledAt' => 100], ['id' => 1]);
+        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_event' => '2']))($this->dc()));
+
+        self::assertSame('recorded', $this->connection->fetchOne('SELECT state FROM tl_consho_provider_event WHERE id = 2'));
     }
 
     public function testAssigningTiesTheRow(): void
@@ -311,7 +337,7 @@ final class MoneyFlowBackendControllerTest extends TestCase
         self::assertStringNotContainsString('In Consho erfassen', $html);
         self::assertStringContainsString('<option value="8">', $html, 'Zuordnen bleibt');
 
-        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_event' => '2']))($this->dc()));
+        $this->redirected(fn () => $this->controller($this->post(['consho_action' => 'record', 'consho_occasion' => 'overpaid', 'consho_event' => '2']))($this->dc()));
 
         self::assertSame('open', $this->connection->fetchOne('SELECT state FROM tl_consho_provider_event WHERE id = 2'));
         self::assertSame('addError', $this->messages[0][0]);
@@ -355,14 +381,14 @@ final class MoneyFlowBackendControllerTest extends TestCase
 
         $this->expectException(NotFoundHttpException::class);
 
-        $this->controller($this->post(['consho_action' => 'record', 'consho_event' => '3']))($this->dc());
+        $this->controller($this->post(['consho_action' => 'record', 'consho_occasion' => 'overpaid', 'consho_event' => '3']))($this->dc());
     }
 
     public function testRecordingNeedsThePermissionToCreatePayments(): void
     {
         $this->expectException(AccessDeniedHttpException::class);
 
-        $this->controller($this->post(['consho_action' => 'record', 'consho_event' => '2']), payments: false)($this->dc());
+        $this->controller($this->post(['consho_action' => 'record', 'consho_occasion' => 'overpaid', 'consho_event' => '2']), payments: false)($this->dc());
     }
 
     public function testAssigningAPaymentNeedsThePermissionToEditPayments(): void

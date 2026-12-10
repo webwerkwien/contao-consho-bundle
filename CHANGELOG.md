@@ -5,7 +5,57 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.9.15] – 2026-12-10
+
+### Added
+
+- `consho:check`, the back end start page and the setup assistant name a basket, checkout or order page chosen at
+  the start point that nobody can open — the page or a page above it unpublished or outside its start/stop window —
+  and the checkout of that shop stays closed until it is reachable again. Until now such a shop still counted as
+  selling. A shipping costs page in that state is named as a note and blocks nothing.
+- A registration activated at once now always sends the customer a confirmation: the account exists, the username, a
+  link to the login page, the shop's address to write to if they did not register, and a link to close the account.
+  With a "Passwort vergessen" page at the start point, it also leads whoever owns the address but did not register to
+  a new password first, so they can sign in and close the account.
+- New start point field "Seite „Konto schließen“" for the page with Contao's "Konto schließen" (module or content
+  element). A note on the start page names start points without it while a registration module activates accounts at
+  once. Run `contao:migrate` for the new `tl_page` column.
+- Closing an account with Contao's "Konto schließen" runs Consho's erasure request first, the same as "Löschen" in
+  the customer list: orders past their retention period anonymised, the others marked, baskets, confirmations and the
+  Consho fields of the account removed. While a subscription of the account runs, the account is not closed; the
+  customer is sent to "Meine Abos" with a notice.
+- "Erstatten" at a payment and "In Consho erfassen" at a refund made at the provider ask for the occasion, none
+  preselected: an overpayment or double payment books the refund without a document; a price reduction or goodwill
+  issues an invoice correction over the amount, spread over the goods lines by what each is still worth, and mails it
+  to the customer; the whole order going back points to the cancellation or a withdrawal and books nothing. A price
+  reduction needs an invoice and is booked together with its refund, or not at all; it lowers what the order still
+  owes, and the money flows name it with its invoice correction. The correction names the price reduction as its
+  reason, and its mail the amount. Later withdrawals and complaints credit only what the lines are still worth after
+  it. A cancelled order is not asked. Run `contao:migrate` for the
+  new table `tl_consho_price_reduction`.
+
+### Changed
+
+- Registration modules with "Konten sofort freischalten" no longer send Contao's notice to the administrator. It
+  listed the form data as submitted (disabled, without the customer group added right after) and passed the data on
+  unasked. The new module option "Betreiber benachrichtigen" (off by default) sends a short notice to the shop's
+  operator address instead: name, company, e-mail, groups, status and a link to the account in the back end. Run
+  `contao:migrate` for the new `tl_module` column.
+- Invoices of orders that ship nothing (downloads, services) no longer name a delivery period from the shop's parcel
+  days. They name the day of supply ("Leistungsdatum"): the day of issue once paid, or the day after the withdrawal
+  period where the content waits for it. An invoice issued before a payment made in advance carries only the advance
+  payment note. The e-invoice takes the day as the actual delivery date.
+- The invoice of a purchase that starts a subscription names the first billing period at each subscription line
+  ("Leistungszeitraum"), with the same end as the follow-up invoices.
+- A buyer shown net prices (shop for businesses, net price group) now reads the lines net after the purchase too:
+  the order confirmation, the operator mail, the order page element and the invoice show "Einzelpreis netto" and
+  "Gesamt netto" per line, and the subscription terms under a line name the net amount. The sums stay as they were
+  (net total, tax per rate, gross total); the operator mail adds net total and tax above the gross total. The order
+  records this in the new column `pricesNet` (run `contao:migrate`); a subscription's follow-up orders take it from
+  the order before. Orders placed before keep their gross lines. Invoice snapshots are at format version 14.
+- The mails after the purchase (payment received, shipped, withdrawal and the others with the order block) call the
+  address "Rechnungsadresse" for an order that ships nothing. Until now they said "Lieferadresse" for a download or
+  a service as well.
 
 ## [0.9.14] – 2026-12-10
 

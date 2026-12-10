@@ -479,11 +479,43 @@ class DocumentIssuerTest extends TestCase
     }
 
     /**
-     * @param array{shippedAt: int, complete: bool, remainderDays: int} $shipment
-     *
-     * @return array<string, string>
+     * An order that ships nothing gets no delivery period from the shop's
+     * parcel days but the day of supply: today once paid, the end of the
+     * withdrawal period where the content waits for it, and nothing but the
+     * advance note before a payment that comes first.
      */
-    private function deliveryAfter(array $shipment): array
+    public function testOhneVersandDasLeistungsdatum(): void
+    {
+        $today = date('Y-m-d');
+        $digital = ['physical' => false, 'products' => 1, 'waitsUntil' => null];
+        $paid = [['method' => 'Vorkasse', 'amount' => '13.9000']];
+
+        self::assertSame(['from' => $today, 'to' => $today, 'kind' => 'performed'],
+            $this->deliveryAfter(null, ['performance' => $digital, 'payments' => $paid, 'payment' => ['instructions' => '', 'details' => [], 'advance' => true]]));
+
+        $waits = (new \DateTimeImmutable('+10 days'))->setTime(23, 59, 59)->getTimestamp();
+        $day = date('Y-m-d', $waits + 1);
+        self::assertSame(['from' => $day, 'to' => $day, 'kind' => 'performed'],
+            $this->deliveryAfter(null, ['performance' => ['waitsUntil' => $waits] + $digital, 'payments' => $paid]), 'nach der Widerrufsfrist');
+
+        self::assertSame(['from' => '', 'to' => '', 'kind' => 'advance', 'advance' => true],
+            $this->deliveryAfter(null, ['performance' => $digital, 'payment' => ['instructions' => '', 'details' => [], 'advance' => true]]), 'vor der Zahlung');
+
+        self::assertSame([], $this->deliveryAfter(null, ['performance' => $digital, 'payments' => $paid, 'subscription' => ['number' => 'A-1', 'from' => '2026-12-01', 'to' => '2027-01-01']]), 'Folgebestellung: der Zeitraum');
+        self::assertSame([], $this->deliveryAfter(null, ['performance' => $digital, 'payments' => $paid, 'linePeriods' => [7 => ['from' => '2026-12-01', 'to' => '2027-01-01']]]), 'jede Zeile hat ihren Zeitraum');
+
+        $goods = $this->deliveryAfter(null, ['performance' => ['physical' => true] + $digital, 'payments' => $paid]);
+        self::assertSame('expected', $goods['kind'] ?? null, 'Ware: wie bisher');
+        self::assertSame(DeliveryPeriod::of(time(), 2, 5)['to'] ?? null, $goods['to'] ?? null, 'Ware: Lieferzeitraum aus den Tagen des Shops');
+    }
+
+    /**
+     * @param array{shippedAt: int, complete: bool, remainderDays: int}|null $shipment
+     * @param array<string, mixed>                                            $more
+     *
+     * @return array<string, mixed>
+     */
+    private function deliveryAfter(array|null $shipment, array $more = []): array
     {
         $repository = $this->createMock(DocumentRepositoryInterface::class);
         $repository->method('findOrderRow')->willReturn(['orderNumber' => 'WEB-1', 'currency' => 'EUR', 'grandTotal' => '13.9000']);
@@ -497,7 +529,7 @@ class DocumentIssuerTest extends TestCase
         });
 
         $source = $this->createStub(DocumentSourceInterface::class);
-        $source->method('contextFor')->willReturn([
+        $source->method('contextFor')->willReturn($more + [
             'issuer' => [], 'logo' => null, 'payment' => ['instructions' => '', 'details' => []],
             'notes' => ['footer' => '', 'reverseCharge' => ''], 'deliveryDays' => ['min' => 2, 'max' => 5],
             'shipment' => $shipment,

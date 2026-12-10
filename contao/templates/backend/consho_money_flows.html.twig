@@ -76,6 +76,10 @@
                                     <br><a href="{{ m.complaint.url }}">{{ (lang.complaintLink|default('Reklamation %s'))|format(m.complaint.number) }}</a>
                                     {% if m.complaint.document %} · <a href="{{ m.complaint.document }}">{{ lang.documentLink|default('Beleg') }}</a>{% endif %}
                                 {% endif %}
+                                {% if m.reduction|default(null) %}
+                                    <br>{{ lang.reductionLink|default('Preisnachlass') }}
+                                    {% if m.reduction.document %} · <a href="{{ m.reduction.document }}">{{ lang.documentLink|default('Beleg') }}</a>{% endif %}
+                                {% endif %}
                             </td>
                             <td style="width:1%; text-align:right; white-space:nowrap; vertical-align:top">{{ m.amount }}</td>
                             <td style="width:1%; white-space:nowrap; vertical-align:top">{{ m.state }}</td>
@@ -143,11 +147,24 @@
                                     {% endif %}
 
                                     {% if event.canRecord %}
-                                        <form action="{{ action }}" method="post" class="tl_form" style="display:inline-block; margin-right:1em">
+                                        <form action="{{ action }}" method="post" class="tl_form" style="margin-bottom:1em">
                                             <input type="hidden" name="FORM_SUBMIT" value="consho_provider_event">
                                             <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
                                             <input type="hidden" name="consho_action" value="record">
                                             <input type="hidden" name="consho_event" value="{{ event.id }}">
+                                            {# The occasion as at "Erstatten": the same radio buttons and texts,
+                                               none preselected — not for a cancelled order: its refund
+                                               belongs to the cancellation. IDs carry the event, as a page
+                                               can list several. #}
+                                            {% if not event.cancelled %}
+                                                {% set ctrl = 'ctrl_consho_occasion_' ~ event.id %}
+                                                <fieldset class="tl_radio_container" style="margin-bottom:.5em">
+                                                    <legend>{{ lang.occasion|default('Anlass') }}</legend>
+                                                    <span><input type="radio" name="consho_occasion" id="{{ ctrl }}_overpaid" class="tl_radio" value="overpaid" required> <label for="{{ ctrl }}_overpaid">{{ lang.occasions.overpaid|default('overpaid') }}</label></span><br>
+                                                    <span><input type="radio" name="consho_occasion" id="{{ ctrl }}_reduction" class="tl_radio" value="reduction"{% if not reductionOffered %} disabled{% endif %}> <label for="{{ ctrl }}_reduction">{{ lang.occasions.reduction|default('reduction') }}</label></span><br>
+                                                    <span><input type="radio" name="consho_occasion" id="{{ ctrl }}_whole" class="tl_radio" value="whole"> <label for="{{ ctrl }}_whole">{{ lang.occasions.whole|default('whole') }}</label></span>
+                                                </fieldset>
+                                            {% endif %}
                                             <button type="submit" class="tl_submit">{{ lang.record|default('In Consho erfassen') }}</button>
                                         </form>
                                     {% endif %}
@@ -167,11 +184,12 @@
                                         </form>
                                     {% endif %}
 
+                                    {# Plain .tl_help, no .tl_tip: Contao cuts a tip to one line, and these must be read whole. #}
                                     {% if event.canRecord %}
-                                        <p class="tl_help tl_tip">{{ event.cancelled ? lang.recordCancelled|default('') : lang.noDocuments|default('') }}</p>
+                                        <p class="tl_help">{{ event.cancelled ? lang.recordCancelled|default('') : lang.noDocuments|default('') }}</p>
                                     {% endif %}
                                     {% if event.rows is empty %}
-                                        <p class="tl_help tl_tip">{{ lang.noRows|default('') }}</p>
+                                        <p class="tl_help">{{ lang.noRows|default('') }}</p>
                                     {% endif %}
                                 </td>
                             </tr>

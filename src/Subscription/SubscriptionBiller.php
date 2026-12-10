@@ -266,6 +266,8 @@ class SubscriptionBiller
                 // Block R (R3): as the shop says it today — over the
                 // threshold, every later supply is taxed at destination.
                 taxAtDestination: (bool) $shop['taxAtDestination'],
+                // As the subscription was bought: its invoices read alike.
+                pricesNet: (bool) ($last['pricesNet'] ?? false),
             ),
             [OrderLineDraft::frozen(
                 (int) $subscription['product'],

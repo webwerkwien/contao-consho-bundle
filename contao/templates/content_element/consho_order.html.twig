@@ -281,8 +281,8 @@
     #}
     {% set head_item = 'CONSHO.invoice.item'|trans({}, 'contao_default') %}
     {% set head_quantity = 'CONSHO.invoice.quantity'|trans({}, 'contao_default') %}
-    {% set head_unit = 'CONSHO.invoice.unitPrice'|trans({}, 'contao_default') %}
-    {% set head_total = 'CONSHO.invoice.total'|trans({}, 'contao_default') %}
+    {% set head_unit = ('CONSHO.invoice.unitPrice' ~ (order.pricesNet|default(false) ? 'Net' : ''))|trans({}, 'contao_default') %}
+    {% set head_total = ('CONSHO.invoice.total' ~ (order.pricesNet|default(false) ? 'Net' : ''))|trans({}, 'contao_default') %}
     <table class="consho-order__lines">
         <caption>{{ 'CONSHO.invoice.lines'|trans({}, 'contao_default') }}</caption>
         <thead>

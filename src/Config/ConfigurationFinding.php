@@ -126,6 +126,11 @@ enum ConfigurationFinding: string
     case ShippingCostsPageMissing = 'shippingCostsPageMissing';
     case ShippingCostsElementMissing = 'shippingCostsElementMissing';
 
+    // A shop page chosen at the start point that nobody can open: it or a page
+    // above it is unpublished or outside its start/stop window.
+    case ShopPageUnreachable = 'shopPageUnreachable';
+    case ShippingCostsPageUnreachable = 'shippingCostsPageUnreachable';
+
     // F-5: an article delivered as a file without a file to hand out.
     case DigitalFileMissing = 'digitalFileMissing';
 
@@ -267,6 +272,11 @@ enum ConfigurationFinding: string
     // login page — product page and checkout link nothing (LoginLinkIssueSource).
     case LoginLinkMissing = 'loginLinkMissing';
 
+    // Accounts activated at once, and start points of a shop that name no
+    // page to close the account — the confirmation to the customer links
+    // nothing (CloseAccountPageIssueSource).
+    case CloseAccountPageMissing = 'closeAccountPageMissing';
+
     // Block R (R15, R18): invoicing switched off, its module gone, documents
     // that did not reach the module (InvoicingIssueSource).
     case InvoicingOff = 'invoicingOff';
@@ -372,7 +382,8 @@ enum ConfigurationFinding: string
             self::WarrantyNoticeFileMissing, self::WithdrawalFunctionMissing, self::WithdrawalFunctionAdvised,
             self::ShippingCostsPageMissing, self::StartPointWithoutDomain, self::StartPointForwardsToProductPage, self::CancellationPageMissing,
             self::CustomerPageLocksOut, self::OrderPageProtected, self::LoginPageMissing, self::AccountPasswordPageMissing,
-            self::LoginLinkMissing, self::SubscriptionsPageMissing, self::BusinessWithdrawalPageSet => ['page'],
+            self::LoginLinkMissing, self::CloseAccountPageMissing, self::SubscriptionsPageMissing, self::BusinessWithdrawalPageSet,
+            self::ShopPageUnreachable, self::ShippingCostsPageUnreachable => ['page'],
             // The registration is a front end module of a theme.
             self::RegistrationPathMissing, self::RegistrationPathMissingNoGuests => ['themes'],
             self::PinnedProductMissing, self::MiniCartMissing, self::CheckoutElementMissing, self::CartElementMissing,
@@ -616,6 +627,8 @@ enum ConfigurationFinding: string
             // C-10 (E5): an order page without its element sends the buyer
             // from the purchase and from the confirmation mail to nothing.
             self::OrderElementMissing,
+            // A shop page nobody can open sends the buyer to a 404.
+            self::ShopPageUnreachable,
             self::LegalTextMissing,
             self::LegalTextUnreachable,
             self::PrivacyPageMissing,
@@ -838,6 +851,8 @@ enum ConfigurationFinding: string
             // is a warning: the operator meant a page that shows nothing.
             self::ShippingCostsPageMissing => false,
             self::ShippingCostsElementMissing => true,
+            // Chosen but unreachable: meant, and showing nothing — as above.
+            self::ShippingCostsPageUnreachable => true,
 
             // Orders of these articles are not released (F-5): a warning.
             self::DigitalFileMissing => true,
@@ -963,6 +978,10 @@ enum ConfigurationFinding: string
             // The notice still says an account is needed, and the login may
             // be in the navigation — only the link is missing. A note.
             self::LoginLinkMissing => false,
+
+            // The confirmation still goes out and names the contact address —
+            // only the link to close the account is missing. A note.
+            self::CloseAccountPageMissing => false,
 
             // Block R: "off" is the operator's choice, said so the invoices
             // are not forgotten — a note. A module that is gone leaves every

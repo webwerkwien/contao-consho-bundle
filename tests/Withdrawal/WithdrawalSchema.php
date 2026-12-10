@@ -32,5 +32,6 @@ final class WithdrawalSchema
         // an accepted withdrawal does — the balance reads them too.
         DcaSchema::create($connection, 'tl_consho_complaint');
         DcaSchema::create($connection, 'tl_consho_complaint_item');
+        DcaSchema::create($connection, 'tl_consho_price_reduction');
     }
 }

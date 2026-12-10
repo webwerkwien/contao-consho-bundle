@@ -110,6 +110,13 @@ final class OrderDraft
          * the shop says it today, like the rate looked up anew.
          */
         public readonly bool $taxAtDestination = false,
+        /*
+         * Whether the buyer was shown net prices — a shop for businesses or a
+         * net price group. Frozen, so the confirmation, the order page and
+         * the invoice read the lines the way the checkout did; groups and the
+         * shop's setting change later.
+         */
+        public readonly bool $pricesNet = false,
     ) {
     }
 }

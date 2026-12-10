@@ -49,6 +49,22 @@ final class OrderCreditTest extends TestCase
         self::assertTrue(BigDecimal::of('1')->isEqualTo($withdrawn[1]));
     }
 
+    /**
+     * A price reduction granted with a refund (PriceReduction) lowers the
+     * claim like a complaint's: the invoice correction says so, and the
+     * balance must not ask the amount again.
+     */
+    public function testEinPreisnachlassBeimErstattenSenktDieForderung(): void
+    {
+        $this->connection->insert('tl_consho_price_reduction', ['pid' => self::ORDER, 'orderItem' => 1, 'amount' => '2.0000', 'decidedAt' => 100, 'payment' => 9, 'document' => 5]);
+        $this->connection->insert('tl_consho_price_reduction', ['pid' => self::ORDER + 1, 'orderItem' => 3, 'amount' => '9.0000', 'decidedAt' => 100, 'payment' => 10, 'document' => 6]);
+
+        [$credited, $withdrawn] = $this->credit();
+
+        self::assertTrue(BigDecimal::of('2')->isEqualTo($credited), 'nur der eigene, '.$credited);
+        self::assertSame([], $withdrawn, 'die Ware bleibt beim Kunden');
+    }
+
     public function testFestgelegteMinderungZaehltNurMitBetrag(): void
     {
         $this->complaint('reduction', 100, ['reduction' => '7.5000']);

@@ -92,7 +92,8 @@
         } only %}
     {% else %}
         {% if notice %}
-            <p class="consho-subscriptions__notice" role="status">{{ ('CONSHO.mySubscriptions.notice.' ~ notice)|trans({}, 'contao_default') }}</p>
+            {#- The id is the target of the redirect after a refused account closing (AccountClosing). #}
+            <p id="consho-subscriptions-notice" class="consho-subscriptions__notice consho-subscriptions__notice--{{ notice }}" role="{{ notice == 'closeRefused' ? 'alert' : 'status' }}">{{ ('CONSHO.mySubscriptions.notice.' ~ notice)|trans({}, 'contao_default') }}</p>
         {% endif %}
 
         {% if subscriptions is empty %}

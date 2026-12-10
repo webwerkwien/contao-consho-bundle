@@ -221,8 +221,9 @@ final class RegistrationLoginTest extends TestCase
     }
 
     /**
-     * After the account is opened and has its username — both hooks of this
-     * bundle at Contao's default priority, this one below them.
+     * After the account is opened and has its username: the username first,
+     * at Contao's default priority, then the activation with its confirmation
+     * mail, which names the username, then this one.
      */
     public function testLaeuftNachFreischaltungUndBenutzername(): void
     {
@@ -230,6 +231,7 @@ final class RegistrationLoginTest extends TestCase
 
         self::assertLessThan($priority(RegistrationActivation::class), $priority(RegistrationLogin::class));
         self::assertLessThan($priority(RegistrationUsername::class), $priority(RegistrationLogin::class));
+        self::assertLessThan($priority(RegistrationUsername::class), $priority(RegistrationActivation::class), 'the confirmation names the username');
     }
 
     /**

@@ -19,6 +19,7 @@ use Contao\CoreBundle\DataContainer\PaletteManipulator;
  */
 PaletteManipulator::create()
     ->addField('consho_activateAtOnce', 'email_legend', PaletteManipulator::POSITION_APPEND)
+    ->addField('consho_notifyOperator', 'email_legend', PaletteManipulator::POSITION_APPEND)
     ->applyToPalette('registration', 'tl_module')
 ;
 
@@ -26,5 +27,19 @@ $GLOBALS['TL_DCA']['tl_module']['fields']['consho_activateAtOnce'] = [
     'inputType' => 'checkbox',
     'exclude' => true,
     'eval' => ['tl_class' => 'w50 clr'],
+    'sql' => ['type' => 'boolean', 'default' => false],
+];
+
+/*
+ * Only with "activate at once": Contao's own notice to the administrator is
+ * muted there (RegistrationActivation), and this sends Consho's instead — to
+ * the shop's operator address, with only what identifies the account. Off by
+ * default: a registration is no order, and the operator learns a stranger's
+ * data only where the shop wants it.
+ */
+$GLOBALS['TL_DCA']['tl_module']['fields']['consho_notifyOperator'] = [
+    'inputType' => 'checkbox',
+    'exclude' => true,
+    'eval' => ['tl_class' => 'w50'],
     'sql' => ['type' => 'boolean', 'default' => false],
 ];

@@ -23,8 +23,12 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
+use Webwerkwien\ContaoConshoBundle\Document\Invoicing\LateDocumentMail;
 use Webwerkwien\ContaoConshoBundle\Order\MoneyFlows;
+use Webwerkwien\ContaoConshoBundle\Order\NumberRangeNotConfigured;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentRecorded;
+use Webwerkwien\ContaoConshoBundle\Order\Refund\PriceReduction;
 use Webwerkwien\ContaoConshoBundle\Payment\Aftermath\PaymentClaim;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentInstrument;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\PaymentActions;
@@ -93,6 +97,11 @@ final class MoneyFlowBackendController
         private readonly MoneyFlows|null $flows = null,
         // The token Contao asks of a create link (DC_Table checks `rt` on GET).
         private readonly ContaoCsrfTokenManager|null $tokens = null,
+        // The occasion "Preisnachlass" at "In Consho erfassen". Optional for
+        // the tests built by hand: without, it is not offered.
+        private readonly PriceReduction|null $reductions = null,
+        private readonly DocumentArchiverInterface|null $archiver = null,
+        private readonly LateDocumentMail|null $documentMail = null,
     ) {
     }
 
@@ -121,7 +130,7 @@ final class MoneyFlowBackendController
             } elseif ('assignPayment' === $request->request->getString('consho_action')) {
                 $this->assignPayment($id, $request->request->getInt('consho_row'), $request->request->getInt('consho_payment'));
             } else {
-                $this->act($id, $request->request->getString('consho_action'), $request->request->getInt('consho_event'), $request->request->getInt('consho_row'));
+                $this->act($id, $request->request->getString('consho_action'), $request->request->getInt('consho_event'), $request->request->getInt('consho_row'), $request->request->getString('consho_occasion'));
             }
 
             throw new RedirectResponseException($request->getUri());
@@ -160,12 +169,14 @@ final class MoneyFlowBackendController
             'balance' => $balance,
             'movements' => null === $flows ? [] : $this->movements($flows['movements'], $events, $rows, (string) $order['currency']),
             'action' => null === $request ? '' : $request->getUri(),
+            // "In Consho erfassen" asks the occasion; a reduction needs an invoice.
+            'reductionOffered' => null !== $this->reductions && $this->reductions->hasInvoice($id),
             'back' => $this->framework->getAdapter(System::class)->getReferer(),
             'lang' => $lang,
         ]);
     }
 
-    private function act(int $orderId, string $action, int $eventId, int $rowId): void
+    private function act(int $orderId, string $action, int $eventId, int $rowId, string $occasion = ''): void
     {
         $event = $this->connection->fetchAssociative('SELECT * FROM tl_consho_provider_event WHERE id = ? AND pid = ?', [$eventId, $orderId]);
 
@@ -178,7 +189,7 @@ final class MoneyFlowBackendController
         $now = time();
 
         $refused = match ($action) {
-            'record' => $this->record($orderId, $eventId, $now),
+            'record' => $this->record($orderId, $eventId, $now, $occasion),
             'assign' => $this->assign($eventId, $rowId, $now),
             default => throw new NotFoundHttpException(),
         };
@@ -240,22 +251,80 @@ final class MoneyFlowBackendController
         $message->addConfirmation((string) ($lang['done']['assignPayment'] ?? 'OK'));
     }
 
-    private function record(int $orderId, int $eventId, int $now): string|null
+    /**
+     * "In Consho erfassen", with the occasion as at "Erstatten" — except for
+     * a cancelled order, whose refund belongs to the cancellation and its
+     * document.
+     */
+    private function record(int $orderId, int $eventId, int $now, string $occasion = ''): string|null
     {
         if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new CreateAction('tl_consho_payment', ['pid' => $orderId]))) {
             throw new AccessDeniedHttpException();
         }
 
+        $order = $this->connection->fetchAssociative('SELECT cancelledAt, currency FROM tl_consho_order WHERE id = ?', [$orderId]);
+        $cancelled = false !== $order && null !== $order['cancelledAt'];
+        $reduction = null;
+
+        if (!$cancelled) {
+            $amount = (string) $this->connection->fetchOne('SELECT amount FROM tl_consho_provider_event WHERE id = ?', [$eventId]);
+            $refused = match (true) {
+                !\in_array($occasion, PriceReduction::OCCASIONS, true) => 'occasionMissing',
+                PriceReduction::OCCASION_WHOLE === $occasion => 'occasionWhole',
+                PriceReduction::OCCASION_REDUCTION === $occasion && (null === $this->reductions || !$this->reductions->hasInvoice($orderId)) => 'reductionNoInvoice',
+                PriceReduction::OCCASION_REDUCTION === $occasion && null === $this->reductions->split($orderId, $amount, false === $order ? '' : (string) $order['currency']) => 'reductionExceeds',
+                default => null,
+            };
+
+            if (null !== $refused) {
+                return $refused;
+            }
+
+            $reduction = PriceReduction::OCCASION_REDUCTION === $occasion ? $this->reductions : null;
+        }
+
+        $documentId = 0;
+        // The correction in the record's transaction: neither without the other.
+        $alongside = null === $reduction ? null : function (int $order, string $amount, int $row) use ($reduction, $now, &$documentId): void {
+            $reference = (string) $this->connection->fetchOne('SELECT reference FROM tl_consho_payment WHERE id = ?', [$row]);
+            $documentId = $reduction->book($order, $amount, $reference, $now, $row);
+        };
+
         // Geldflüsse H2 (a withdrawal waiting for its refund) is checked
         // there, under the order's lock.
-        $refused = $this->payout->recordForeign($eventId, $now, $this->userName());
+        try {
+            $refused = $this->payout->recordForeign($eventId, $now, $this->userName(), $alongside);
+        } catch (NumberRangeNotConfigured) {
+            return 'reductionNumberRange';
+        }
 
         if (null === $refused) {
             // The balance changed, as after "Erstatten".
             $this->recorded->handle($orderId, false, $now);
+            $this->correctionIssued($documentId);
         }
 
         return $refused;
+    }
+
+    /**
+     * After the commit: the invoice correction of a price reduction archived
+     * and mailed to the customer, like every document.
+     */
+    private function correctionIssued(int $documentId): void
+    {
+        if ($documentId < 1) {
+            return;
+        }
+
+        $lang = $this->lang();
+        $this->archiver?->archive($documentId);
+
+        if (true !== $this->documentMail?->send($documentId)) {
+            $this->framework->getAdapter(Message::class)->addInfo((string) ($lang['reductionUnmailed'] ?? 'The invoice correction is issued; the mail did not go out.'));
+        } else {
+            $this->framework->getAdapter(Message::class)->addConfirmation((string) ($lang['reductionDone'] ?? 'The invoice correction is issued and sent.'));
+        }
     }
 
     private function assign(int $eventId, int $rowId, int $now): string|null
@@ -475,6 +544,10 @@ final class MoneyFlowBackendController
                     'number' => $m['complaint']['number'],
                     'url' => $this->url(['do' => 'consho_complaint', 'key' => 'processComplaint', 'id' => $m['complaint']['id']]),
                     'document' => $m['complaint']['document'] > 0 ? $this->url(['do' => 'consho_order', 'table' => 'tl_consho_document', 'key' => 'invoicePdf', 'id' => $m['complaint']['document']]) : '',
+                ],
+                // A refund that granted a price reduction (PriceReduction).
+                'reduction' => null === ($m['reduction'] ?? null) ? null : [
+                    'document' => $m['reduction']['document'] > 0 ? $this->url(['do' => 'consho_order', 'table' => 'tl_consho_document', 'key' => 'invoicePdf', 'id' => $m['reduction']['document']]) : '',
                 ],
                 'actions' => 'payment' === $m['source'] && isset($rows[$m['id']]) ? $this->rowActions($rows[$m['id']], $actions, $payment) : [],
                 // J3: a refund without its payment, and the payments that can take it.

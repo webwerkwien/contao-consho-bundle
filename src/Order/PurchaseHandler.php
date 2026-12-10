@@ -52,6 +52,7 @@ final class PurchaseHandler implements PurchaseHandlerInterface
         int $now,
         string $shopVatId = '',
         bool $businessCustomer = false,
+        bool $pricesNet = false,
     ): PlacedOrder {
         if (null === $state->payment) {
             throw PaymentMethodGoneAtPurchase::withId($state->data->paymentMethod);
@@ -116,6 +117,7 @@ final class PurchaseHandler implements PurchaseHandlerInterface
             vouchers: array_map(static fn ($voucher): array => ['id' => $voucher->id, 'code' => $voucher->code, 'amount' => $voucher->applied], $state->payingVouchers()),
             // Block R (O1): as the review page was priced.
             taxAtDestination: $state->taxAtDestination,
+            pricesNet: $pricesNet,
         );
 
         return $this->placer->place($cartId, $rootId, $draft, $this->linesOf($state), $method, $now);

@@ -365,6 +365,24 @@ class OrderConfirmationTest extends TestCase
      * shows it as typed. That output is the protection, the guard the second
      * line (InsertTagGuard).
      */
+    /**
+     * A buyer shown net prices (pricesNet): the lines net under net headings,
+     * from the same view as the invoice — not just the headings.
+     */
+    public function testNettoAngezeigtHeisstNettoZeilenInDerBestaetigung(): void
+    {
+        $this->source->order['pricesNet'] = '1';
+
+        self::assertTrue($this->confirmation()->send(7, 1, 'https://shop.test/bestellung?consho_order=abc', 1_758_800_000));
+        $html = (string) $this->transport->sent[0]->getHtmlBody();
+
+        self::assertStringContainsString('Einzelpreis netto', $html);
+        self::assertStringContainsString('Gesamt netto', $html);
+        self::assertStringContainsString('7,42', $html);
+        self::assertStringNotContainsString('8,90', $html, 'kein Bruttowert unter netto');
+        self::assertStringContainsString('13,90', $html, 'die Summe bleibt');
+    }
+
     public function testEinInsertTagImNamenErscheintWoertlich(): void
     {
         $this->source->order['lastname'] = 'Muster {{date}}';

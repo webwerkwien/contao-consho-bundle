@@ -18,6 +18,7 @@ final class ComplaintSchemaTest extends TestCase
         $connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         DcaSchema::create($connection, 'tl_consho_complaint');
         DcaSchema::create($connection, 'tl_consho_complaint_item');
+        DcaSchema::create($connection, 'tl_consho_price_reduction');
 
         $connection->insert('tl_consho_complaint', ['pid' => 7, 'number' => 'WEB-00077-R1', 'receivedAt' => 1]);
         $row = $connection->fetchAssociative('SELECT * FROM tl_consho_complaint');

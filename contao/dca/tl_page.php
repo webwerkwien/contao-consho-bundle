@@ -29,6 +29,7 @@ PaletteManipulator::create()
     ->addField('consho_subscriptionsPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_passwordPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_loginPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
+    ->addField('consho_closeAccountPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_termsElement', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_withdrawalElement', 'consho_legend', PaletteManipulator::POSITION_APPEND)
     ->addField('consho_privacyPage', 'consho_legend', PaletteManipulator::POSITION_APPEND)
@@ -211,6 +212,22 @@ $GLOBALS['TL_DCA']['tl_page']['fields']['consho_passwordPage'] = [
  * refused request and has no address of its own to link.
  */
 $GLOBALS['TL_DCA']['tl_page']['fields']['consho_loginPage'] = [
+    'inputType' => 'pageTree',
+    'exclude' => true,
+    'foreignKey' => 'tl_page.title',
+    'eval' => ['fieldType' => 'radio', 'tl_class' => 'clr'],
+    'relation' => ['type' => 'hasOne', 'load' => 'lazy'],
+    'sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0],
+];
+
+/*
+ * The page with Contao's "Konto schließen" (module or content element) —
+ * optional. The confirmation of a registration activated at once links it,
+ * so whoever did not register, or no longer wants the account, can close it
+ * (AccountClosing runs Consho's erasure first). Usually protected: it is for
+ * the signed-in customer, and the link leads through the login.
+ */
+$GLOBALS['TL_DCA']['tl_page']['fields']['consho_closeAccountPage'] = [
     'inputType' => 'pageTree',
     'exclude' => true,
     'foreignKey' => 'tl_page.title',

@@ -2,6 +2,7 @@
 
 namespace Webwerkwien\ContaoConshoBundle\Checkout;
 
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\AutoconfigureTag;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
@@ -61,9 +62,158 @@ final class DbalCheckoutReadinessIssueSource implements SetupIssueSource
         return [
             ...$this->pageIssues(),
             ...$this->shopPageIssues(),
+            ...$this->unreachableIssues(),
             ...$this->methodIssues(),
             ...$this->shopIssues(),
         ];
+    }
+
+    /**
+     * Shop pages chosen at the start point that nobody can open: the page or a
+     * page between it and the start point is unpublished or outside its
+     * start/stop window. "Page missing" only asks whether one is chosen, and
+     * the element findings only look at published pages — a paused shop page
+     * slipped through both and the shop still counted as selling.
+     *
+     * The start point itself is left to liveRoot(): for the setup page an
+     * unpublished start point is a shop in preparation, not a broken page.
+     * Protection is not judged here; a protected order page has its own
+     * finding, and a checkout for members only is a choice.
+     *
+     * One query per level of the tree, for all start points at once.
+     *
+     * @return list<ConfigurationIssue>
+     */
+    private function unreachableIssues(): array
+    {
+        $fields = [
+            'consho_cartPage' => ConfigurationFinding::ShopPageUnreachable,
+            'consho_checkoutPage' => ConfigurationFinding::ShopPageUnreachable,
+            'consho_orderPage' => ConfigurationFinding::ShopPageUnreachable,
+            // E-6 (V5): a note, as the page itself is one.
+            'consho_shippingCostsPage' => ConfigurationFinding::ShippingCostsPageUnreachable,
+        ];
+
+        $roots = $this->connection->fetchAllAssociative(
+            \sprintf('SELECT p.id, p.consho_shop AS shop, %s FROM tl_page p WHERE %s ORDER BY p.id', implode(', ', array_map(static fn (string $field): string => 'p.'.$field, array_keys($fields))), $this->liveRoot('p')),
+            ['now' => $this->minute()],
+        );
+
+        /** @var list<array{root: int, shop: int, page: int, finding: ConfigurationFinding}> $targets */
+        $targets = [];
+
+        foreach ($roots as $root) {
+            foreach ($fields as $field => $finding) {
+                if ((int) ($root[$field] ?? 0) > 0) {
+                    $targets[] = ['root' => (int) $root['id'], 'shop' => (int) $root['shop'], 'page' => (int) $root[$field], 'finding' => $finding];
+                }
+            }
+        }
+
+        if ([] === $targets) {
+            return [];
+        }
+
+        $pages = $this->pagesUpTo(array_column($targets, 'page'));
+        $now = (int) $this->minute();
+
+        /** @var array<string, array{finding: ConfigurationFinding, shop: int, titles: list<string>}> $found */
+        $found = [];
+
+        foreach ($targets as $target) {
+            if (!isset($pages[$target['page']]) || self::reachable($pages, $target['page'], $target['root'], $now)) {
+                continue;
+            }
+
+            $key = $target['finding']->value.'/'.$target['shop'];
+            $found[$key] ??= ['finding' => $target['finding'], 'shop' => $target['shop'], 'titles' => []];
+            $title = (string) $pages[$target['page']]['title'];
+
+            if (!\in_array($title, $found[$key]['titles'], true)) {
+                $found[$key]['titles'][] = $title;
+            }
+        }
+
+        $issues = [];
+
+        foreach ($found as $entry) {
+            $issues[] = new ConfigurationIssue(
+                $entry['finding'],
+                ['count' => (string) \count($entry['titles']), 'pages' => implode(', ', $entry['titles'])],
+                $entry['shop'],
+            );
+        }
+
+        return $issues;
+    }
+
+    /**
+     * The pages and all their ancestors, up to the top of the tree.
+     *
+     * @param list<int> $ids
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function pagesUpTo(array $ids): array
+    {
+        $pages = [];
+        $next = array_values(array_unique($ids));
+
+        // A tree deeper than this is not a shop; it also ends a cycle.
+        for ($level = 0; [] !== $next && $level < 32; ++$level) {
+            $rows = $this->connection->fetchAllAssociative(
+                'SELECT id, pid, title, published, start, stop FROM tl_page WHERE id IN (?)',
+                [$next],
+                [ArrayParameterType::INTEGER],
+            );
+            $next = [];
+
+            foreach ($rows as $row) {
+                $pages[(int) $row['id']] = $row;
+                $parent = (int) $row['pid'];
+
+                if ($parent > 0 && !isset($pages[$parent])) {
+                    $next[] = $parent;
+                }
+            }
+
+            $next = array_values(array_unique($next));
+        }
+
+        return $pages;
+    }
+
+    /**
+     * Whether every page from $id to the top of the tree is published and in
+     * its window. The start point that names the page is left out (see
+     * unreachableIssues()); a page in another site's tree is judged on its
+     * own path, that site's start point included.
+     *
+     * @param array<int, array<string, mixed>> $pages
+     */
+    private static function reachable(array $pages, int $id, int $root, int $now): bool
+    {
+        for ($steps = 0; $steps < 32; ++$steps) {
+            if ($id < 1) {
+                return true;
+            }
+
+            $page = $pages[$id] ?? null;
+
+            if (null === $page) {
+                return false;
+            }
+
+            if ($id !== $root && (empty($page['published'])
+                || ('' !== (string) $page['start'] && (int) $page['start'] > $now)
+                || ('' !== (string) $page['stop'] && (int) $page['stop'] <= $now))) {
+                return false;
+            }
+
+            $id = (int) $page['pid'];
+        }
+
+        return false;
     }
 
     /**

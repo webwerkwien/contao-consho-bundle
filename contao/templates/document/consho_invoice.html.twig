@@ -117,6 +117,7 @@
                 {% if invoice.corrects|default(null) %}<tr><th scope="row">{{ 'CONSHO.invoice.corrects'|trans({}, 'contao_default') }}</th><td>{{ invoice.corrects.number }}{% if invoice.corrects.date %} {{ 'CONSHO.invoice.cancelsDate'|trans([invoice.corrects.date], 'contao_default') }}{% endif %}</td></tr>{% endif %}
                 {% if invoice.withdrawal|default('') %}<tr><th scope="row">{{ 'CONSHO.invoice.withdrawal'|trans({}, 'contao_default') }}</th><td>{{ invoice.withdrawal }}</td></tr>{% endif %}
                 {% if invoice.complaint|default('') %}<tr><th scope="row">{{ 'CONSHO.invoice.complaint'|trans({}, 'contao_default') }}</th><td>{{ invoice.complaint }}</td></tr>{% endif %}
+                {% if invoice.reason|default('') %}<tr><th scope="row">{{ 'CONSHO.invoice.reason'|trans({}, 'contao_default') }}</th><td>{{ ('CONSHO.invoice.reasons.' ~ invoice.reason)|trans({}, 'contao_default') }}</td></tr>{% endif %}
                 <tr><th scope="row">{{ 'CONSHO.invoice.orderNumber'|trans({}, 'contao_default') }}</th><td>{{ invoice.orderNumber }}</td></tr>
                 {% if invoice.orderDate %}<tr><th scope="row">{{ 'CONSHO.invoice.orderDate'|trans({}, 'contao_default') }}</th><td>{{ invoice.orderDate }}</td></tr>{% endif %}
                 {# A follow-up order names its subscription and the period it bills (Abo-4). #}
@@ -127,6 +128,9 @@
                     {% set kind = invoice.deliveryKind|default('expected') %}
                     {% if kind == 'delivered' %}
                         <tr><th scope="row">{{ 'CONSHO.invoice.deliveryDate'|trans({}, 'contao_default') }}</th><td>{{ invoice.deliveryFirst }}</td></tr>
+                    {% elseif kind == 'performed' %}
+                        {#- Nothing ships: the day the content or the service is supplied. -#}
+                        <tr><th scope="row">{{ 'CONSHO.invoice.serviceDate'|trans({}, 'contao_default') }}</th><td>{{ invoice.deliveryFirst }}</td></tr>
                     {% elseif kind == 'partial' %}
                         <tr><th scope="row">{{ 'CONSHO.invoice.deliveryDate'|trans({}, 'contao_default') }}</th><td>{{ 'CONSHO.invoice.deliveryPartial'|trans([invoice.deliveryFirst], 'contao_default') }}</td></tr>
                         {% if invoice.deliveryRest != invoice.deliveryFirst %}<tr><th scope="row">{{ 'CONSHO.invoice.deliveryRest'|trans({}, 'contao_default') }}</th><td>{{ invoice.deliveryRest }}</td></tr>{% endif %}
@@ -153,16 +157,16 @@
             <th scope="col">{{ 'CONSHO.invoice.item'|trans({}, 'contao_default') }}</th>
             <th scope="col">{{ 'CONSHO.invoice.sku'|trans({}, 'contao_default') }}</th>
             <th scope="col" class="num">{{ 'CONSHO.invoice.quantity'|trans({}, 'contao_default') }}</th>
-            <th scope="col" class="num">{{ 'CONSHO.invoice.unitPrice'|trans({}, 'contao_default') }}</th>
+            <th scope="col" class="num">{{ ('CONSHO.invoice.unitPrice' ~ (invoice.pricesNet|default(false) ? 'Net' : ''))|trans({}, 'contao_default') }}</th>
             <th scope="col" class="num">{{ 'CONSHO.invoice.taxRate'|trans({}, 'contao_default') }}</th>
-            <th scope="col" class="num">{{ 'CONSHO.invoice.total'|trans({}, 'contao_default') }}</th>
+            <th scope="col" class="num">{{ ('CONSHO.invoice.total' ~ (invoice.pricesNet|default(false) ? 'Net' : ''))|trans({}, 'contao_default') }}</th>
         </tr>
     </thead>
     <tbody>
     {% for line in invoice.lines %}
         <tr>
             <td>{{ line.position }}</td>
-            <th scope="row">{{ line.name }}{% if line.terms|default('') %}<br><small class="consho-invoice__terms">{{ line.terms }}</small>{% endif %}{% if line.singlePurpose|default(false) %}<br><small class="consho-invoice__terms">{{ 'CONSHO.invoice.singlePurposeVoucher'|trans({}, 'contao_default') }}</small>{% endif %}</th>
+            <th scope="row">{{ line.name }}{% if line.terms|default('') %}<br><small class="consho-invoice__terms">{{ line.terms }}</small>{% endif %}{% if line.singlePurpose|default(false) %}<br><small class="consho-invoice__terms">{{ 'CONSHO.invoice.singlePurposeVoucher'|trans({}, 'contao_default') }}</small>{% endif %}{% if line.period|default('') %}<br><small class="consho-invoice__terms">{{ 'CONSHO.invoice.servicePeriod'|trans({}, 'contao_default') }}: {{ line.period }}</small>{% endif %}</th>
             <td>{{ line.sku }}</td>
             <td class="num">{{ line.quantity }}</td>
             <td class="num">{{ line.unitPrice }}</td>

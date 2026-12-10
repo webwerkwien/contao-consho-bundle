@@ -27,6 +27,7 @@ final class ComplaintLockVoterTest extends TestCase
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
         DcaSchema::create($this->connection, 'tl_consho_complaint');
         DcaSchema::create($this->connection, 'tl_consho_complaint_item');
+        DcaSchema::create($this->connection, 'tl_consho_price_reduction');
 
         $this->connection->insert('tl_consho_complaint', ['id' => 1, 'pid' => 7, 'number' => 'R1', 'remedy' => 'rescission', 'decidedAt' => 100, 'state' => 'inProgress']);
         $this->connection->insert('tl_consho_complaint', ['id' => 2, 'pid' => 7, 'number' => 'R2']);

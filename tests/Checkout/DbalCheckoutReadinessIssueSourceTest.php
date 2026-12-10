@@ -427,6 +427,79 @@ class DbalCheckoutReadinessIssueSourceTest extends TestCase
         self::assertSame([$finding], array_map(static fn (ConfigurationIssue $issue): ConfigurationFinding => $issue->finding, $this->issues()));
     }
 
+    /**
+     * A chosen shop page nobody can open: neither "page missing" (it is
+     * chosen) nor the element findings (they only read published pages) saw
+     * it, and the paused shop still counted as selling.
+     *
+     * @return iterable<string, array{int, array<string, int|string>, ConfigurationFinding}>
+     */
+    public static function unreachablePages(): iterable
+    {
+        yield 'Warenkorb unveröffentlicht' => [3, ['published' => 0], ConfigurationFinding::ShopPageUnreachable];
+        yield 'Kasse abgelaufen' => [2, ['stop' => (string) (time() - 3600)], ConfigurationFinding::ShopPageUnreachable];
+        yield 'Bestellseite noch nicht gestartet' => [4, ['start' => (string) (time() + 86400)], ConfigurationFinding::ShopPageUnreachable];
+        yield 'Versandkostenseite unveröffentlicht' => [20, ['published' => 0], ConfigurationFinding::ShippingCostsPageUnreachable];
+    }
+
+    /**
+     * @param array<string, int|string> $change
+     *
+     * @dataProvider unreachablePages
+     */
+    public function testEineUnerreichbareShopSeiteWirdGemeldet(int $page, array $change, ConfigurationFinding $finding): void
+    {
+        $this->vollstaendig();
+        $this->connection->update('tl_page', $change, ['id' => $page]);
+
+        self::assertSame([$finding], $this->findings());
+        self::assertSame('1', $this->issues()[0]->context['count']);
+    }
+
+    /** The case found live: the pages are published, the page above them is not. */
+    public function testEineUnveroeffentlichteSeiteDarueberMachtAlleUnerreichbar(): void
+    {
+        $this->vollstaendig();
+        $this->connection->insert('tl_page', ['id' => 30, 'pid' => 1, 'title' => 'Shop', 'type' => 'regular', 'published' => 0]);
+        $this->connection->update('tl_page', ['pid' => 30], ['id' => 2]);
+        $this->connection->update('tl_page', ['pid' => 30], ['id' => 3]);
+        $this->connection->update('tl_page', ['pid' => 1], ['id' => 4]);
+
+        $issues = $this->issues();
+
+        self::assertCount(1, $issues);
+        self::assertSame(ConfigurationFinding::ShopPageUnreachable, $issues[0]->finding);
+        self::assertSame(['count' => '2', 'pages' => 'Warenkorb, Kasse'], $issues[0]->context);
+        self::assertSame(1, $issues[0]->shopId);
+    }
+
+    public function testDieUnerreichbareKasseSperrtDieVersandkostenseiteNicht(): void
+    {
+        self::assertContains(ConfigurationFinding::ShopPageUnreachable, CheckoutReadiness::BLOCKING);
+        self::assertNotContains(ConfigurationFinding::ShippingCostsPageUnreachable, CheckoutReadiness::BLOCKING);
+    }
+
+    /** Protection is a choice (members-only checkout) with findings of its own. */
+    public function testEineGeschuetzteSeiteGiltAlsErreichbar(): void
+    {
+        $this->vollstaendig();
+        $this->connection->update('tl_page', ['protected' => 1], ['id' => 2]);
+
+        self::assertSame([], $this->issues());
+    }
+
+    /** The setup page asks for start points in preparation: their own flag is not the page's fault. */
+    public function testFuerDieEinrichtungZaehltDerUnveroeffentlichteStartpunktNichtAlsSperre(): void
+    {
+        $this->vollstaendig();
+        $this->connection->update('tl_page', ['published' => 0], ['id' => 1]);
+        $this->connection->update('tl_page', ['pid' => 1], ['id' => 2]);
+
+        $setup = (new DbalCheckoutReadinessIssueSource($this->connection, new ConfigurationCheck()))->issuesForSetup();
+
+        self::assertSame([], $setup);
+    }
+
     /** Control case: a time window that applies now hides nothing. */
     public function testEinLaufenderZeitraumZaehlt(): void
     {

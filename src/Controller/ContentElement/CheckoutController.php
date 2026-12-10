@@ -1187,6 +1187,8 @@ class CheckoutController extends AbstractContentElementController
                 $now,
                 (string) ($shop->vatId ?? ''),
                 $this->isBusiness($shop, $state),
+                // As the review page read the lines (review_net).
+                $this->audiences->forShop((int) $shop->id)->showsNet,
             );
         } catch (ProductGoneFromCatalogue|PriceNotFound) {
             // The catalogue changed between the review step and the click.

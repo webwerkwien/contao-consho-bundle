@@ -1,0 +1,52 @@
+{#
+  The confirmation of a registration activated at once, to the customer, in
+  the language of the page they registered on.
+
+  An account opened without an activation mail would otherwise come into
+  being unannounced — for whoever owns the address, too, if someone else
+  typed it. So the mail says the account exists, under which name, and how to
+  close it, or whom to write to if it was not them.
+
+  Loaded as @Contao/mail/consho_registration_confirmation.html.twig.
+
+  Variables:
+    customer  {name, username}
+    links     {account: string|null, close: string|null, password: string|null}
+    contact   the shop's address to write to
+    frame     the shop's logo and footer (MailFrame), or null
+#}
+{% block subject %}{{ 'CONSHO.mail.registration.subject'|trans({}, 'contao_default') }}{% endblock %}
+
+{% block body %}
+{% set font = 'font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5; color: #222222;' %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #f4f4f4;">
+<tr><td align="center" style="padding: 24px 12px;">
+{% include '@Contao/mail/_frame_head.html.twig' %}
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; background: #ffffff; {{ font }}">
+<tr><td style="padding: 24px 28px;">
+
+<p style="margin: 0 0 12px 0;">{{ 'CONSHO.mail.salutation'|trans([customer.name], 'contao_default') }}</p>
+<p style="margin: 0 0 12px 0;">{{ 'CONSHO.mail.registration.intro'|trans({}, 'contao_default') }}</p>
+<p style="margin: 0 0 12px 0;">{{ 'CONSHO.mail.registration.username'|trans({}, 'contao_default') }} <strong>{{ customer.username }}</strong></p>
+
+{% if links.account %}
+<p style="margin: 0 0 12px 0;"><a href="{{ links.account }}">{{ 'CONSHO.mail.registration.account'|trans({}, 'contao_default') }}</a></p>
+{% endif %}
+
+<p style="margin: 16px 0 8px 0;">
+    {{ 'CONSHO.mail.registration.notYou'|trans({}, 'contao_default') }}
+    {% if contact %}<a href="mailto:{{ contact }}">{{ contact }}</a>{% endif %}
+</p>
+{% if links.close %}
+<p style="margin: 0 0 8px 0;">{{ 'CONSHO.mail.registration.close'|trans({}, 'contao_default') }} <a href="{{ links.close }}">{{ links.close }}</a></p>
+{% if links.password|default(null) %}
+<p style="margin: 0 0 8px 0;">{{ 'CONSHO.mail.registration.password'|trans({}, 'contao_default') }} <a href="{{ links.password }}">{{ links.password }}</a></p>
+{% endif %}
+{% endif %}
+
+</td></tr>
+</table>
+{% include '@Contao/mail/_frame_foot.html.twig' %}
+</td></tr>
+</table>
+{% endblock %}

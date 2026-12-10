@@ -142,6 +142,21 @@ class InvoiceRendererTest extends TestCase
         ])['html'];
         self::assertStringContainsString('<th scope="row">Reklamation</th><td>WEB-00042-R1</td>', $html);
         self::assertStringNotContainsString('Widerruf', $html);
+        self::assertStringNotContainsString('Grund', $html, 'die Reklamation nennt ihn schon');
+
+        // A price reduction granted with a refund has no number to name:
+        // it names its reason, in the language of the document.
+        foreach (['de' => '<th scope="row">Grund</th><td>Preisnachlass</td>', 'en' => '<th scope="row">Reason</th><td>Price reduction</td>'] as $language => $row) {
+            $GLOBALS['TL_LANG'] = [];
+            require __DIR__.'/../../contao/languages/'.$language.'/default.php';
+            $reduction = (new DocumentPayloadBuilder())->correctionOf(self::versionTwo(), 'RE-00007', 1790000000, [$line], 'Erstattung WEB-00042', [], 'reduction');
+            $html = $this->renderer()->html([
+                'id' => 5, 'type' => 'creditNote', 'documentNumber' => 'GS-00003', 'issuedAt' => 1790100000, 'orderLanguage' => $language,
+                'payload' => json_encode($reduction, JSON_THROW_ON_ERROR),
+            ])['html'];
+            self::assertStringContainsString($row, $html);
+            self::assertStringNotContainsString('Erstattung WEB-00042', $html);
+        }
 
         $GLOBALS['TL_LANG'] = [];
         require __DIR__.'/../../contao/languages/de/default.php';
@@ -388,6 +403,66 @@ class InvoiceRendererTest extends TestCase
      * Abo-2 (P13): The terms of a subscription stand at its line — as they
      * were frozen at purchase.
      */
+    /**
+     * Version 14: a buyer shown net prices reads the lines net on the
+     * invoice too — unit price and line amount, under headings that say so.
+     * The sums stay: net total, tax per rate, gross total.
+     */
+    public function testNettoAngezeigtHeisstNettoZeilenAufDerRechnung(): void
+    {
+        $payload = self::versionTwo();
+        $payload['formatVersion'] = 14;
+        $payload['order']['pricesNet'] = '1';
+
+        $html = $this->renderer()->html($this->document($payload))['html'];
+
+        self::assertStringContainsString('Einzelpreis netto', $html);
+        self::assertStringContainsString('Gesamt netto', $html);
+        $row = self::row($html, 'Schwedenbitter');
+        self::assertStringContainsString('50,00', $row, 'Einzelpreis netto');
+        self::assertStringNotContainsString('60,00', $row, 'kein Bruttobetrag an der Zeile');
+        self::assertStringContainsString('20,00', self::row($html, 'Kräutertee'), 'Zeile netto: 2 × 10,00');
+        self::assertStringContainsString('82,00', $html, 'die Bruttosumme bleibt');
+
+        $gross = $this->renderer()->html($this->document(self::versionTwo()))['html'];
+        self::assertStringNotContainsString('Einzelpreis netto', $gross);
+        self::assertStringContainsString('60,00', self::row($gross, 'Schwedenbitter'), 'ohne Flag wie bisher brutto');
+    }
+
+    /** The table row of the article named. */
+    private static function row(string $html, string $name): string
+    {
+        self::assertSame(1, preg_match('#<tr>(?:(?!</tr>).)*'.preg_quote($name, '#').'.*?</tr>#su', $html, $match), $name);
+
+        return $match[0];
+    }
+
+    /**
+     * Version 14: a line that started a subscription names its first
+     * billing period; an order that ships nothing names its day of supply,
+     * or before the payment only the advance note.
+     */
+    public function testZeitraumAnDerZeileUndLeistungsdatum(): void
+    {
+        $payload = self::versionTwo();
+        $payload['formatVersion'] = 14;
+        $payload['items'][0] += ['servicePeriodFrom' => '2026-12-10', 'servicePeriodTo' => '2027-01-10'];
+        $payload['delivery'] = ['from' => '2026-12-10', 'to' => '2026-12-10', 'kind' => 'performed'];
+
+        $html = $this->renderer()->html($this->document($payload))['html'];
+
+        self::assertStringContainsString('Leistungszeitraum: 10.12.2026 – 10.01.2027', self::row($html, 'Schwedenbitter'));
+        self::assertStringNotContainsString('Leistungszeitraum', self::row($html, 'Kräutertee'));
+        self::assertMatchesRegularExpression('#Leistungsdatum</th><td>10\.12\.2026</td>#u', $html);
+        self::assertStringNotContainsString('Lieferzeitraum', $html);
+
+        $payload['delivery'] = ['from' => '', 'to' => '', 'kind' => 'advance', 'advance' => true];
+        $advance = $this->renderer()->html($this->document($payload))['html'];
+
+        self::assertStringNotContainsString('Leistungsdatum', $advance);
+        self::assertStringContainsString((string) $GLOBALS['TL_LANG']['CONSHO']['invoice']['advance'], $advance);
+    }
+
     public function testDieAbobedingungenStehenAnDerZeile(): void
     {
         $payload = self::versionTwo();

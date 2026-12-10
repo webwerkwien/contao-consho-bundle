@@ -29,7 +29,7 @@ class StockReturnTest extends TestCase
     {
         $this->connection = SqliteWithoutRowLocks::connection();
 
-        foreach (['tl_consho_product', 'tl_consho_product_type', 'tl_consho_stock', 'tl_consho_stock_movement', 'tl_consho_order', 'tl_consho_order_item', 'tl_consho_withdrawal_item', 'tl_consho_complaint_item', 'tl_consho_delivery_item'] as $table) {
+        foreach (['tl_consho_product', 'tl_consho_product_type', 'tl_consho_stock', 'tl_consho_stock_movement', 'tl_consho_order', 'tl_consho_order_item', 'tl_consho_withdrawal_item', 'tl_consho_complaint_item', 'tl_consho_price_reduction', 'tl_consho_delivery_item'] as $table) {
             DcaSchema::create($this->connection, $table);
         }
 

@@ -65,7 +65,7 @@ class MySubscriptionsFlow
 
     public const PRICE_OFFER_PARAM = 'consho_price_offer';
 
-    public const NOTICES = ['notFound', 'noOrderPage', 'renewalUnavailable', 'paused', 'pauseWithdrawn', 'pauseUnavailable', 'priceAccepted', 'priceAcceptedUnmailed', 'priceOfferUnavailable'];
+    public const NOTICES = ['notFound', 'noOrderPage', 'renewalUnavailable', 'paused', 'pauseWithdrawn', 'pauseUnavailable', 'priceAccepted', 'priceAcceptedUnmailed', 'priceOfferUnavailable', AccountClosing::REFUSED_NOTICE];
 
     public function __construct(
         private readonly Connection $connection,

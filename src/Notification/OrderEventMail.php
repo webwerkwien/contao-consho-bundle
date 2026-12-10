@@ -2,6 +2,7 @@
 
 namespace Webwerkwien\ContaoConshoBundle\Notification;
 
+use Brick\Math\BigDecimal;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
@@ -439,8 +440,16 @@ class OrderEventMail
             return false;
         }
 
+        // A correction for a price reduction says over how much (the
+        // document's own total, a negative figure).
+        $frozen = \is_array($document['payload'] ?? null) ? $document['payload'] : [];
+        $reduction = DocumentType::CreditNote === $type && 'reduction' === ($frozen['reason'] ?? null)
+            ? $this->money->format((string) BigDecimal::of((string) ($frozen['order']['grandTotal'] ?? '0'))->abs(), (string) ($frozen['order']['currency'] ?? ''), (string) ($order['language'] ?? ''))
+            : '';
+
         return $this->toCustomer('documentIssued', $order, self::DOCUMENT_ISSUED_TEMPLATE, $payload, [
             'document' => ['type' => $type->value, 'number' => (string) $document['documentNumber']],
+            'reduction' => $reduction,
             'viewUrl' => $viewUrl,
         ], $attachments, $transport, $from);
     }

@@ -207,27 +207,13 @@ class DigitalRelease
 
     /**
      * The last second of the withdrawal period this release waits for — null
-     * where it does not wait: consent, a business customer, a shop without a
-     * period.
-     *
-     * The period for digital content runs from the conclusion of the
-     * contract (§ 11 Abs. 2 Z 3 FAGG: „mit dem Tag des Vertragsabschlusses";
-     * § 355 Abs. 2 BGB: „beginnt mit Vertragsschluss" — both read at the
-     * primary text on 2026-09-29), not from a delivery: there is none before.
-     * Counted the way block D counts its window (WithdrawalWindow): to the
-     * END of the day, in the installation's time zone, plus the shop's
-     * grace days. A day too late costs nothing; a day too early releases
-     * while the right still stands.
+     * where it does not wait (DigitalWithdrawalWait).
      *
      * @param array<string, mixed> $order
      */
     public function periodEndsAt(array $order): int|null
     {
-        if ((bool) ($order['businessCustomer'] ?? false) || self::given($order['digitalConsentAt'] ?? null)) {
-            return null;
-        }
-
-        return $this->periodOf($order);
+        return (new DigitalWithdrawalWait($this->connection))->endsAt($order);
     }
 
     /**
@@ -237,23 +223,7 @@ class DigitalRelease
      */
     private function periodOf(array $order): int|null
     {
-        // Period and grace as frozen on the order row (tl_consho_order, every
-        // caller passes the full row), the shop's for orders written before
-        // they were.
-        $shop = self::given($order['withdrawalDays'] ?? null)
-            ?['withdrawalDays' => $order['withdrawalDays'], 'withdrawalGraceDays' => $order['withdrawalGraceDays'] ?? 0]
-            : $this->connection->fetchAssociative('SELECT withdrawalDays, withdrawalGraceDays FROM tl_consho_shop WHERE id = ?', [(int) $order['shop']]);
-        $days = false === $shop ? 0 : (int) $shop['withdrawalDays'];
-
-        if ($days <= 0) {
-            return null;
-        }
-
-        return (new \DateTimeImmutable('@'.(int) $order['createdAt']))
-            ->setTimezone(new \DateTimeZone(date_default_timezone_get()))
-            ->modify(\sprintf('+%d days', $days + max(0, (int) $shop['withdrawalGraceDays'])))
-            ->setTime(23, 59, 59)
-            ->getTimestamp();
+        return (new DigitalWithdrawalWait($this->connection))->periodOf($order);
     }
 
     /**

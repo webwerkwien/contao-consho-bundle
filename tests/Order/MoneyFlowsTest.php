@@ -76,6 +76,24 @@ final class MoneyFlowsTest extends TestCase
         self::assertSame('0.0000', $flows['balance']['outstanding']);
     }
 
+    /**
+     * A refund that granted a price reduction names it and its invoice
+     * correction, and the claim is lower by it: the balance stays even.
+     */
+    public function testEinPreisnachlassNenntSeinenBelegUndSenktDieForderung(): void
+    {
+        $this->connection->insert('tl_consho_order_item', ['id' => 10, 'pid' => 1, 'productName' => 'Pole', 'quantity' => '1.0000', 'lineTotal' => '50.0000']);
+        $this->connection->insert('tl_consho_payment', ['id' => 3, 'pid' => 1, 'amount' => '-2.0000', 'method' => 'refund', 'refundOf' => 1, 'payoutState' => 'manual', 'receivedAt' => 200]);
+        $this->connection->insert('tl_consho_price_reduction', ['pid' => 1, 'orderItem' => 10, 'amount' => '2.0000', 'decidedAt' => 200, 'payment' => 3, 'document' => 9]);
+
+        $flows = $this->flows()->of(1);
+
+        self::assertNotNull($flows);
+        self::assertSame(['document' => 9], $flows['movements'][2]['reduction']);
+        self::assertNull($flows['movements'][0]['reduction']);
+        self::assertSame('0.0000', $flows['balance']['outstanding'], '48 gefordert, 48 behalten');
+    }
+
     public function testEineUnbekannteBestellungHatKeine(): void
     {
         self::assertNull($this->flows()->of(99));

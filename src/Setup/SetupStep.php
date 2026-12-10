@@ -51,6 +51,7 @@ enum SetupStep: string
             self::ShopPages => [
                 F::CartPageMissing, F::CartElementMissing, F::CheckoutPageMissing, F::CheckoutElementMissing,
                 F::OrderPageMissing, F::OrderElementMissing, F::ShippingCostsElementMissing,
+                F::ShopPageUnreachable, F::ShippingCostsPageUnreachable,
                 F::WithdrawalFunctionMissing, F::CancellationPageMissing,
                 // Nachlese KA7: accounts — pages and a module, not the shop mask.
                 F::RegistrationPathMissing, F::CustomerPageLocksOut, F::OrderPageProtected, F::LoginPageMissing,

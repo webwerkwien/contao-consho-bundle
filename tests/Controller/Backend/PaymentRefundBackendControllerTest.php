@@ -21,7 +21,14 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\PaymentRefundBackendController;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentPayloadBuilder;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentRepositoryInterface;
+use Webwerkwien\ContaoConshoBundle\Document\DocumentType;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
+use Webwerkwien\ContaoConshoBundle\Order\Refund\CreditLines;
+use Webwerkwien\ContaoConshoBundle\Order\Refund\PriceReduction;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentRecorded;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlerInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlers;
@@ -95,15 +102,16 @@ final class PaymentRefundBackendControllerTest extends TestCase
     {
         $this->card->refund = RefundResult::done('re_1');
 
-        $html = $this->controller($this->post('refundPayment', ['consho_amount' => '12,50', 'consho_reference' => 'Kulanz', 'consho_payout' => '1']))->refund($this->dc(5));
+        $html = $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '12,50', 'consho_reference' => 'Kulanz', 'consho_payout' => '1']))->refund($this->dc(5));
 
         self::assertStringContainsString('12,50', $html);
         self::assertStringContainsString('über „Visa&quot; an den Kunden', $html);
         self::assertStringContainsString('name="consho_confirmed" value="1"', $html);
         self::assertStringContainsString('name="consho_way_provider" value="12.5000"', $html);
+        self::assertStringContainsString('es entsteht kein Beleg', $html, 'eine Überzahlung braucht keinen');
         self::assertSame([], $this->card->refunds, 'noch nichts ausgelöst');
 
-        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_amount' => '12.5000', 'consho_reference' => 'Kulanz', 'consho_payout' => '1'] + self::split('0', '12.5', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '12.5000', 'consho_reference' => 'Kulanz', 'consho_payout' => '1'] + self::split('0', '12.5', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
 
         self::assertCount(1, $this->card->refunds);
         self::assertSame('12.5000', $this->card->refunds[0]->amount);
@@ -116,7 +124,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
     public function testZuVielOderNichtsWirdAbgelehnt(): void
     {
         foreach (['30,01', '0', '-5', 'abc', '1,005'] as $typed) {
-            $html = $this->controller($this->post('refundPayment', ['consho_amount' => $typed, 'consho_reference' => '']))->refund($this->dc(5));
+            $html = $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => $typed, 'consho_reference' => '']))->refund($this->dc(5));
             self::assertStringNotContainsString('consho_confirmed', $html, $typed);
         }
 
@@ -134,10 +142,10 @@ final class PaymentRefundBackendControllerTest extends TestCase
         self::assertStringContainsString('zurückzahlen müssen Sie von Hand', $html);
         self::assertStringNotContainsString('consho_payout', $html);
 
-        $html = $this->controller($this->post('refundPayment', ['consho_amount' => '5', 'consho_reference' => 'Kulanz', 'consho_payout' => '1']))->refund($this->dc(6));
+        $html = $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '5', 'consho_reference' => 'Kulanz', 'consho_payout' => '1']))->refund($this->dc(6));
         self::assertStringContainsString("5,00\u{a0}€ zahlen Sie von Hand zurück.", $html);
 
-        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_amount' => '5', 'consho_reference' => 'Kulanz'] + self::split('0', '0', '5') + ['consho_confirmed' => '1']))->refund($this->dc(6)));
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '5', 'consho_reference' => 'Kulanz'] + self::split('0', '0', '5') + ['consho_confirmed' => '1']))->refund($this->dc(6)));
 
         self::assertSame(['manual', 6], array_map(static fn ($v) => is_numeric($v) ? (int) $v : $v, array_values($this->connection->fetchAssociative('SELECT payoutState, refundOf FROM tl_consho_payment WHERE amount < 0') ?: [])));
         self::assertSame([], $this->card->refunds);
@@ -168,11 +176,11 @@ final class PaymentRefundBackendControllerTest extends TestCase
         self::assertStringContainsString('name="consho_foreign[]" id="ctrl_consho_foreign_40" class="tl_checkbox" value="40">', $html);
         self::assertStringContainsString('name="consho_payout" id="ctrl_consho_payout" class="tl_checkbox" value="1">', $html, 'not preselected');
 
-        $html = $this->controller($this->post('refundPayment', ['consho_amount' => '30', 'consho_reference' => 'Widerruf', 'consho_payout' => '1', 'consho_foreign' => ['40']]))->refund($this->dc(5));
+        $html = $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '30', 'consho_reference' => 'Widerruf', 'consho_payout' => '1', 'consho_foreign' => ['40']]))->refund($this->dc(5));
         self::assertStringContainsString("20,00\u{a0}€ sind beim Zahlungsanbieter schon zurückgezahlt (re_x)", $html);
         self::assertStringContainsString("10,00\u{a0}€ werden über „Visa&quot;", $html);
 
-        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_amount' => '30', 'consho_reference' => 'Widerruf', 'consho_payout' => '1', 'consho_foreign' => ['40']] + self::split('20', '10', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '30', 'consho_reference' => 'Widerruf', 'consho_payout' => '1', 'consho_foreign' => ['40']] + self::split('20', '10', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
 
         self::assertSame('assigned', $this->connection->fetchOne('SELECT state FROM tl_consho_provider_event WHERE id = 40'));
         self::assertCount(1, $this->card->refunds);
@@ -185,7 +193,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
      */
     public function testEinAndererSplitAlsBestaetigtBuchtNichts(): void
     {
-        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_amount' => '10', 'consho_reference' => 'x', 'consho_payout' => '1'] + self::split('0', '0', '10') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '10', 'consho_reference' => 'x', 'consho_payout' => '1'] + self::split('0', '0', '10') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
 
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment WHERE amount < 0'));
         self::assertSame('addError', $this->messages[0][0]);
@@ -197,6 +205,84 @@ final class PaymentRefundBackendControllerTest extends TestCase
     private static function split(string $foreign, string $provider, string $hand): array
     {
         return ['consho_way_foreign' => $foreign, 'consho_way_provider' => $provider, 'consho_way_hand' => $hand];
+    }
+
+    /**
+     * The occasion decides the document; none is preselected, and the whole
+     * order going back is no refund here.
+     */
+    public function testOhneAnlassOderGanzeBestellungWirdNichtsGebucht(): void
+    {
+        $html = $this->controller($this->get('refundPayment'))->refund($this->dc(6));
+        self::assertStringContainsString('name="consho_occasion"', $html);
+        self::assertStringNotContainsString('checked> <label for="ctrl_consho_occasion', $html, 'nichts vorgewählt');
+
+        $html = $this->controller($this->post('refundPayment', ['consho_amount' => '5', 'consho_reference' => 'x']))->refund($this->dc(6));
+        self::assertStringNotContainsString('consho_confirmed', $html);
+        self::assertSame(['addError', 'Bitte den Anlass wählen.'], $this->messages[0]);
+
+        $html = $this->controller($this->post('refundPayment', ['consho_occasion' => 'whole', 'consho_amount' => '5', 'consho_reference' => 'x']))->refund($this->dc(6));
+        self::assertStringNotContainsString('consho_confirmed', $html);
+        self::assertStringStartsWith('Geht die ganze Bestellung zurück', $this->messages[1][1]);
+        self::assertFalse($this->connection->fetchOne('SELECT id FROM tl_consho_payment WHERE refundOf = 6'));
+    }
+
+    public function testOhneRechnungKeinPreisnachlass(): void
+    {
+        $this->reductionTables();
+
+        $html = $this->controller($this->get('refundPayment'), reduction: $this->reduction(false))->refund($this->dc(6));
+        self::assertStringContainsString('value="reduction" disabled', $html);
+
+        $this->controller($this->post('refundPayment', ['consho_occasion' => 'reduction', 'consho_amount' => '5', 'consho_reference' => 'x']), reduction: $this->reduction(false))->refund($this->dc(6));
+        self::assertSame(['addError', 'Zu dieser Bestellung gibt es noch keine Rechnung; ein Preisnachlass kann nichts korrigieren.'], $this->messages[0]);
+    }
+
+    /**
+     * A price reduction: the confirmation names the invoice correction, the
+     * refund and the correction are booked together, the document archived.
+     */
+    public function testPreisnachlassStelltDieRechnungskorrekturAus(): void
+    {
+        $this->reductionTables();
+        $archived = [];
+        $archiver = $this->createStub(DocumentArchiverInterface::class);
+        $archiver->method('archive')->willReturnCallback(static function (int $id) use (&$archived): void {
+            $archived[] = $id;
+        });
+
+        $html = $this->controller($this->post('refundPayment', ['consho_occasion' => 'reduction', 'consho_amount' => '10', 'consho_reference' => 'Kulanz']), reduction: $this->reduction(true))->refund($this->dc(6));
+        self::assertStringContainsString("Rechnungskorrektur über 10,00\u{a0}€", $html);
+        self::assertStringNotContainsString('kein Beleg', $html, 'kein Widerspruch zur Rechnungskorrektur');
+        self::assertStringNotContainsString('keine Mail', $html);
+        self::assertStringContainsString('name="consho_occasion" value="reduction"', $html);
+
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'reduction', 'consho_amount' => '10.0000', 'consho_reference' => 'Kulanz'] + self::split('0', '0', '10') + ['consho_confirmed' => '1']), reduction: $this->reduction(true), archiver: $archiver)->refund($this->dc(6)));
+
+        $row = (int) $this->connection->fetchOne('SELECT id FROM tl_consho_payment WHERE refundOf = 6');
+        self::assertGreaterThan(0, $row);
+        self::assertSame([[10, '10.00', $row, 77]], array_map(static fn (array $r): array => [(int) $r['orderItem'], number_format((float) $r['amount'], 2, '.', ''), (int) $r['payment'], (int) $r['document']], $this->connection->fetchAllAssociative('SELECT * FROM tl_consho_price_reduction')));
+        self::assertSame([77], $archived);
+        self::assertContains(['addInfo', 'Die Rechnungskorrektur ist ausgestellt; die Mail an den Kunden ging nicht hinaus. Sie liegt an der Bestellung unter den Belegen.'], $this->messages);
+    }
+
+    private function reductionTables(): void
+    {
+        foreach (['tl_consho_order_item', 'tl_consho_withdrawal', 'tl_consho_withdrawal_item', 'tl_consho_complaint', 'tl_consho_complaint_item', 'tl_consho_price_reduction'] as $table) {
+            DcaSchema::create($this->connection, $table);
+        }
+
+        $this->connection->insert('tl_consho_order_item', ['id' => 10, 'pid' => 1, 'productName' => 'Hiking pole', 'quantity' => '1.0000', 'unitPrice' => '25.0000', 'taxRate' => '20.0000', 'taxAmount' => '5.0000', 'lineTotal' => '30.0000']);
+    }
+
+    private function reduction(bool $invoiced): PriceReduction
+    {
+        $rows = $this->createStub(DocumentRepositoryInterface::class);
+        $rows->method('findIdByOrderAndType')->willReturnCallback(static fn (int $orderId, DocumentType $type): int|null => $invoiced && DocumentType::Invoice === $type ? 50 : null);
+        $documents = $this->createStub(DocumentIssuerInterface::class);
+        $documents->method('correct')->willReturn(77);
+
+        return new PriceReduction($this->connection, new CreditLines($this->connection, new DocumentPayloadBuilder()), $rows, $documents);
     }
 
     public function testErstattenBrauchtDasRechtZahlungenAnzulegen(): void
@@ -263,7 +349,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
         $this->connection->insert('tl_consho_payment', ['id' => 8, 'pid' => 1, 'amount' => '40.0000', 'receivedAt' => 300, 'attempt' => 11, 'reference' => 'tr_2', 'method' => 'Karte']);
         $this->card->refund = RefundResult::done('re_1');
 
-        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_amount' => '10', 'consho_reference' => 'Kulanz', 'consho_payout' => '1'] + self::split('0', '10', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '10', 'consho_reference' => 'Kulanz', 'consho_payout' => '1'] + self::split('0', '10', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
 
         self::assertSame('tr_1', $this->card->refunds[0]->paymentReference);
         self::assertSame(5, (int) $this->connection->fetchOne('SELECT refundOf FROM tl_consho_payment WHERE amount < 0'));
@@ -279,7 +365,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
             $this->connection->insert('tl_consho_payment', ['pid' => 1, 'amount' => '-30.0000', 'method' => 'refund', 'refundOf' => 5, 'payoutState' => 'done']);
         };
 
-        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_amount' => '30', 'consho_reference' => 'Kulanz', 'consho_payout' => '1'] + self::split('0', '30', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
+        $this->redirected(fn () => $this->controller($this->post('refundPayment', ['consho_occasion' => 'overpaid', 'consho_amount' => '30', 'consho_reference' => 'Kulanz', 'consho_payout' => '1'] + self::split('0', '30', '0') + ['consho_confirmed' => '1']))->refund($this->dc(5)));
 
         self::assertSame([], $this->card->refunds);
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment WHERE amount < 0'));
@@ -415,7 +501,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
         }
     }
 
-    private function controller(Request $request, bool $granted = true): PaymentRefundBackendController
+    private function controller(Request $request, bool $granted = true, PriceReduction|null $reduction = null, DocumentArchiverInterface|null $archiver = null): PaymentRefundBackendController
     {
         $requests = new RequestStack();
         $requests->push($request);
@@ -475,7 +561,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
             'card' => fn (): PaymentHandlerInterface => $this->card,
         ])));
 
-        return new PaymentRefundBackendController($this->connection, $security, $framework, $requests, $twig, $payout, $methods, $recorded);
+        return new PaymentRefundBackendController($this->connection, $security, $framework, $requests, $twig, $payout, $methods, $recorded, reductions: $reduction, archiver: $archiver);
     }
 
     private function dc(int $id): DataContainer

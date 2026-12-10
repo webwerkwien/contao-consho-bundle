@@ -308,7 +308,7 @@ class ZugferdInvoice
 
         if (null !== $subscription && '' !== ($subscription['from'] ?? '') && '' !== ($subscription['to'] ?? '')) {
             $builder->setDocumentBillingPeriod(self::day((string) $subscription['from']), self::day((string) $subscription['to']), null);
-        } elseif (null !== $delivery && \in_array($delivery['kind'] ?? '', ['delivered', 'partial'], true) && '' !== ($delivery['from'] ?? '')) {
+        } elseif (null !== $delivery && \in_array($delivery['kind'] ?? '', ['delivered', 'partial', 'performed'], true) && '' !== ($delivery['from'] ?? '')) {
             $builder->setDocumentSupplyChainEvent(self::day((string) $delivery['from']));
         } elseif (null !== $delivery && '' !== ($delivery['from'] ?? '') && '' !== ($delivery['to'] ?? '')) {
             $builder->setDocumentBillingPeriod(self::day((string) $delivery['from']), self::day((string) $delivery['to']), null);

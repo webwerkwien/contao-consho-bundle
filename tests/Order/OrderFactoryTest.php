@@ -131,6 +131,23 @@ class OrderFactoryTest extends TestCase
         self::assertSame('Bedingungen 5 zu 2.0000', $this->writtenItems[0]['subscriptionTerms'], 'der Nettobetrag der Zeile');
     }
 
+    /**
+     * A buyer shown net prices: the order keeps it, and the terms name the
+     * net amount, as the checkout did. Gross otherwise, as before.
+     */
+    public function testNettoAngezeigtStehtAnDerBestellungUndInDenBedingungen(): void
+    {
+        $this->factory()->create($this->draft('AT', pricesNet: true), [OrderLineDraft::product(2, '2', 5)], 1_757_000_000);
+
+        self::assertSame(1, $this->writtenOrders[0]['pricesNet']);
+        self::assertSame('Bedingungen 5 zu 2.0000', $this->writtenItems[0]['subscriptionTerms'], 'der Nettobetrag');
+
+        $this->factory()->create($this->draft('AT'), [OrderLineDraft::product(2, '2', 5)], 1_757_000_000);
+
+        self::assertSame(0, $this->writtenOrders[1]['pricesNet']);
+        self::assertSame('Bedingungen 5 zu 2.4000', $this->writtenItems[1]['subscriptionTerms'], 'brutto wie bisher');
+    }
+
     public function testDieModellangabeBleibtAnDerZeichnung(): void
     {
         self::assertSame(5, OrderLineDraft::product(2, '1', 5)->subscriptionRule);
@@ -978,7 +995,7 @@ class OrderFactoryTest extends TestCase
     /**
      * @param list<int> $groups
      */
-    private function draft(string $deliveryCountry, VatIdCheckResult|null $vatCheck = null, string $shopCountry = 'AT', array $groups = [], string $erwartet = '', string $shopVatId = 'ATU12345678', bool $taxAtDestination = false, string $customerVatId = 'DE123456789', string $billingCountry = ''): OrderDraft
+    private function draft(string $deliveryCountry, VatIdCheckResult|null $vatCheck = null, string $shopCountry = 'AT', array $groups = [], string $erwartet = '', string $shopVatId = 'ATU12345678', bool $taxAtDestination = false, string $customerVatId = 'DE123456789', string $billingCountry = '', bool $pricesNet = false): OrderDraft
     {
         $billingCountry = '' !== $billingCountry ? $billingCountry : (null !== $vatCheck ? 'DE' : 'AT');
 
@@ -1004,6 +1021,7 @@ class OrderFactoryTest extends TestCase
             expectedGrandTotal: $erwartet,
             shopVatId: $shopVatId,
             taxAtDestination: $taxAtDestination,
+            pricesNet: $pricesNet,
         );
     }
 

@@ -49,6 +49,8 @@ final class MoneyFlows
         $events = $this->connection->fetchAllAssociative('SELECT * FROM tl_consho_provider_event WHERE pid = ? ORDER BY occurredAt, id', [$orderId]);
         $withdrawals = $this->connection->fetchAllAssociative('SELECT id, number, refundDocument FROM tl_consho_withdrawal WHERE pid = ?', [$orderId]);
         $complaints = $this->connection->fetchAllAssociative('SELECT id, number, refundDocument FROM tl_consho_complaint WHERE pid = ?', [$orderId]);
+        // A refund that granted a price reduction (PriceReduction): its correction.
+        $reductionDocuments = array_map(intval(...), $this->connection->fetchAllKeyValue('SELECT payment, MAX(document) FROM tl_consho_price_reduction WHERE pid = ? GROUP BY payment', [$orderId]));
 
         $byReference = [];
 
@@ -129,6 +131,8 @@ final class MoneyFlows
                 'withdrawal' => null === $withdrawal ? null : ['id' => (int) $withdrawal['id'], 'number' => (string) $withdrawal['number'], 'document' => (int) $withdrawal['refundDocument']],
                 // And one booked by a complaint, its number (RK-4).
                 'complaint' => null === $complaint ? null : ['id' => (int) $complaint['id'], 'number' => (string) $complaint['number'], 'document' => (int) $complaint['refundDocument']],
+                // And one that granted a price reduction, its invoice correction.
+                'reduction' => isset($reductionDocuments[(int) $row['id']]) ? ['document' => $reductionDocuments[(int) $row['id']]] : null,
                 'event' => $event,
             ];
         }
@@ -153,6 +157,7 @@ final class MoneyFlows
                 'refundOf' => \in_array((int) $event['payment'], $ids, true) ? (int) $event['payment'] : 0,
                 'withdrawal' => null,
                 'complaint' => null,
+                'reduction' => null,
                 'event' => $event,
             ];
         }

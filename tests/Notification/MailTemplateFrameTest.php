@@ -47,8 +47,9 @@ class MailTemplateFrameTest extends TestCase
         // 27 since spec 9: the payment claim after a chargeback; 28 since
         // RK-5: the replacement delivery; 29 since RK-6: the rejected
         // complaint; 30 since Abo-9: the operator's cancellation; 31 since
-        // Abo-10: the price offer.
-        self::assertSame(31, $customer);
+        // Abo-10: the price offer; 32: the confirmation of a registration
+        // activated at once.
+        self::assertSame(32, $customer);
         self::assertGreaterThan(0, $operator);
     }
 }

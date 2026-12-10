@@ -76,8 +76,18 @@ final class DocumentIssuer implements DocumentIssuerInterface
              * lit. d UStG 1994, § 14 Abs. 4 Satz 1 Nr. 6 UStG) — after a
              * partial shipment with the day the rest is expected.
              */
+            $performance = $context['performance'] ?? null;
+
             if (\is_array($shipment)) {
                 $context['delivery'] = DeliveryPeriod::shipped($shipment['shippedAt'], $shipment['complete'], $shipment['remainderDays']);
+            } elseif (\is_array($performance) && !$performance['physical'] && $performance['products'] > 0) {
+                /*
+                 * Nothing ships (content, a service): no delivery period
+                 * from the shop's days, which are about parcels. The day of
+                 * supply instead (§ 11 Abs. 1 Z 3 lit. d UStG 1994, § 14
+                 * Abs. 4 Satz 1 Nr. 6 UStG) — see performed().
+                 */
+                $context['delivery'] = self::performed($order, $context, $performance, $issuedAt);
             } else {
                 $days = $context['deliveryDays'] ?? ['min' => 0, 'max' => 0];
                 $period = DeliveryPeriod::of($issuedAt, $days['min'], $days['max']);
@@ -265,7 +275,8 @@ final class DocumentIssuer implements DocumentIssuerInterface
      * @param list<array<string, string>> $lines
      * @param string $reference the number of what the correction answers: the withdrawal's or the complaint's
      * @param list<array{label: string, country: string, rate: string, net: string, tax: string, gross: string}> $prepaid what goes back onto single-purpose vouchers, negative (EZ-4)
-     * @param string $about     what the reference numbers: 'withdrawal' or 'complaint' (RefundOccasion)
+     * @param string $about     what the reference numbers: 'withdrawal' or 'complaint' (RefundOccasion);
+     *                          'reduction' for a price reduction granted with a refund (PriceReduction), not printed
      */
     public function correct(int $invoiceId, array $lines, string $reference, array $prepaid = [], string $about = 'withdrawal'): int
     {
@@ -349,5 +360,50 @@ final class DocumentIssuer implements DocumentIssuerInterface
     public function hasDocument(int $orderId, DocumentType $type): bool
     {
         return null !== $this->repository->findIdByOrderAndType($orderId, $type);
+    }
+
+    /**
+     * The day an order that ships nothing is supplied, for its invoice.
+     *
+     * - A follow-up order of a subscription states its period, and lines
+     *   that started a subscription state their first one: nothing here
+     *   when every product line has a period.
+     * - Not yet paid by a method paid in advance: the invoice covers an
+     *   advance payment and says so; the day is not known yet (UStR 2000
+     *   Rz 1524).
+     * - Otherwise the content is released now or at the end of the
+     *   withdrawal period it waits for (DigitalWithdrawalWait): that day.
+     *
+     * @param array<string, string>                                     $order
+     * @param array<string, mixed>                                      $context
+     * @param array{physical: bool, products: int, waitsUntil: int|null} $performance
+     *
+     * @return array{from: string, to: string, kind: string, advance?: bool}|null
+     */
+    private static function performed(array $order, array $context, array $performance, int $issuedAt): array|null
+    {
+        $periods = \is_array($context['linePeriods'] ?? null) ? $context['linePeriods'] : [];
+
+        if (null !== ($context['subscription'] ?? null) || \count($periods) >= $performance['products']) {
+            return null;
+        }
+
+        $paid = BigDecimal::zero();
+
+        foreach (\is_array($context['payments'] ?? null) ? $context['payments'] : [] as $payment) {
+            $paid = $paid->plus((string) $payment['amount']);
+        }
+
+        $total = BigDecimal::of('' !== ($order['grandTotal'] ?? '') ? $order['grandTotal'] : '0');
+
+        if (true === ($context['payment']['advance'] ?? false) && $paid->isLessThan($total)) {
+            return ['from' => '', 'to' => '', 'kind' => 'advance', 'advance' => true];
+        }
+
+        $day = (new \DateTimeImmutable('@'.max($issuedAt, null === $performance['waitsUntil'] ? 0 : $performance['waitsUntil'] + 1)))
+            ->setTimezone(new \DateTimeZone(date_default_timezone_get()))
+            ->format('Y-m-d');
+
+        return ['from' => $day, 'to' => $day, 'kind' => 'performed'];
     }
 }

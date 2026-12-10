@@ -34,5 +34,7 @@ interface PurchaseHandlerInterface
         string $shopVatId = '',
         // A net price group or a verified VAT ID (F-3): no consent asked, no period to wait for.
         bool $businessCustomer = false,
+        // The buyer was shown net prices; the order keeps it for its documents.
+        bool $pricesNet = false,
     ): PlacedOrder;
 }

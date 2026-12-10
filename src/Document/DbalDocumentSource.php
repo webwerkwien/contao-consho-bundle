@@ -10,12 +10,16 @@ use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Uid\Uuid;
+use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
 use Webwerkwien\ContaoConshoBundle\Checkout\MethodSettings;
+use Webwerkwien\ContaoConshoBundle\Digital\DigitalWithdrawalWait;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\CashOnDeliveryHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
 use Webwerkwien\ContaoConshoBundle\Payment\InvoicePaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
+use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionBiller;
+use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Voucher\PrepaidTax;
@@ -88,6 +92,8 @@ final class DbalDocumentSource implements DocumentSourceInterface
             'deliveryDays' => ['min' => (int) ($shop['deliveryDaysMin'] ?? 0), 'max' => (int) ($shop['deliveryDaysMax'] ?? 0)],
             'shipment' => $this->shipment($order, $shop),
             'subscription' => $this->subscription($order),
+            'linePeriods' => $this->linePeriods((int) ($order['id'] ?? 0)),
+            'performance' => $this->performance($order),
             'payments' => $this->payments((int) ($order['id'] ?? 0)),
             'prepaid' => $this->prepaid((int) ($order['id'] ?? 0)),
             // Block R (R10): the shop's switch; whether THIS invoice carries
@@ -164,6 +170,69 @@ final class DbalDocumentSource implements DocumentSourceInterface
             'number' => (string) $this->connection->fetchOne('SELECT subscriptionNumber FROM tl_consho_subscription WHERE id = ?', [$id]),
             'from' => $day($from),
             'to' => $day($until),
+        ];
+    }
+
+    /**
+     * The first billing period of each subscription the order started, by
+     * the order line it came from — the period the first invoice bills. The
+     * same convention as a follow-up order: from the start to the start of
+     * the next period. Computed from the subscription's frozen start and
+     * interval; the subscription's own period has moved on by a reprint.
+     *
+     * @return array<int, array{from: string, to: string}>
+     */
+    private function linePeriods(int $orderId): array
+    {
+        if ($orderId < 1) {
+            return [];
+        }
+
+        $calendar = new SubscriptionCalendar();
+        $zone = new \DateTimeZone(date_default_timezone_get());
+        $day = static fn (int $timestamp): string => (new \DateTimeImmutable('@'.$timestamp))->setTimezone($zone)->format('Y-m-d');
+        $periods = [];
+
+        foreach ($this->connection->fetchAllAssociative('SELECT orderItem, startedAt, billingInterval, termLength, termUnit FROM tl_consho_subscription WHERE firstOrder = ?', [$orderId]) as $row) {
+            $start = (int) $row['startedAt'];
+            $months = SubscriptionBiller::periodMonths($row);
+
+            if ($start < 1 || $months < 1) {
+                continue;
+            }
+
+            $periods[(int) $row['orderItem']] = ['from' => $day($start), 'to' => $day($calendar->addMonths($start, $months))];
+        }
+
+        return $periods;
+    }
+
+    /**
+     * What the invoice needs to name the day of supply of an order that
+     * ships nothing: whether any line is goods, how many lines are
+     * products, and until when digital lines wait for the withdrawal period
+     * (DigitalWithdrawalWait — the release waits for the same moment).
+     *
+     * @param array<string, string> $order
+     *
+     * @return array{physical: bool, products: int, waitsUntil: int|null}
+     */
+    private function performance(array $order): array
+    {
+        $orderId = (int) ($order['id'] ?? 0);
+        $kinds = $orderId < 1 ? [] : $this->connection->fetchFirstColumn("SELECT kind FROM tl_consho_order_item WHERE pid = ? AND lineType = 'product'", [$orderId]);
+        $physical = false;
+
+        foreach ($kinds as $kind) {
+            $physical = $physical || ProductKind::stored((string) $kind)->isPhysical();
+        }
+
+        return [
+            'physical' => $physical,
+            'products' => \count($kinds),
+            // Nothing to wait for without lines, nor without the moment the
+            // contract was concluded, from which the period runs.
+            'waitsUntil' => [] === $kinds || '' === (string) ($order['createdAt'] ?? '') ? null : (new DigitalWithdrawalWait($this->connection))->endsAt($order),
         ];
     }
 

@@ -53,7 +53,7 @@ class DocumentPayloadBuilderTest extends TestCase
      */
     public function testDerSchnappschussSagtInWelcherFassungErGeschriebenWurde(): void
     {
-        self::assertSame(13, $this->builder->build($this->order(), $this->items())['formatVersion']);
+        self::assertSame(14, $this->builder->build($this->order(), $this->items())['formatVersion']);
     }
 
     /**

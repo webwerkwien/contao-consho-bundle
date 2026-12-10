@@ -79,8 +79,8 @@
         <tr>
             <th scope="col" style="{{ head }}">{{ 'CONSHO.invoice.item'|trans({}, 'contao_default') }}</th>
             <th scope="col" style="{{ head }} {{ num }}">{{ 'CONSHO.invoice.quantity'|trans({}, 'contao_default') }}</th>
-            <th scope="col" style="{{ head }} {{ num }}">{{ 'CONSHO.invoice.unitPrice'|trans({}, 'contao_default') }}</th>
-            <th scope="col" style="{{ head }} {{ num }}">{{ 'CONSHO.invoice.total'|trans({}, 'contao_default') }}</th>
+            <th scope="col" style="{{ head }} {{ num }}">{{ ('CONSHO.invoice.unitPrice' ~ (order.pricesNet|default(false) ? 'Net' : ''))|trans({}, 'contao_default') }}</th>
+            <th scope="col" style="{{ head }} {{ num }}">{{ ('CONSHO.invoice.total' ~ (order.pricesNet|default(false) ? 'Net' : ''))|trans({}, 'contao_default') }}</th>
         </tr>
     </thead>
     <tbody>
@@ -177,7 +177,7 @@
     <tr><th scope="row" style="padding: 2px 16px 2px 0; text-align: left; font-weight: normal; color: #555555;">{{ 'CONSHO.invoice.shippingMethod'|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ order.shippingMethod }}</td></tr>
     {% endif %}
     {% if order.deliveryPeriod %}
-    <tr><th scope="row" style="padding: 2px 16px 2px 0; text-align: left; font-weight: normal; color: #555555;">{{ 'CONSHO.invoice.deliveryPeriod'|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ order.deliveryPeriod }}</td></tr>
+    <tr><th scope="row" style="padding: 2px 16px 2px 0; text-align: left; font-weight: normal; color: #555555;">{{ (order.deliveryKind|default('expected') == 'performed' ? 'CONSHO.invoice.serviceDate' : 'CONSHO.invoice.deliveryPeriod')|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ order.deliveryPeriod }}</td></tr>
     {% endif %}
     <tr><th scope="row" style="padding: 2px 16px 2px 0; text-align: left; font-weight: normal; color: #555555;">{{ 'CONSHO.invoice.paymentMethod'|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ order.paymentMethod }}</td></tr>
 </table>

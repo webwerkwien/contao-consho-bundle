@@ -33,6 +33,8 @@ final class DocumentPayloadBuilder
         // The VIES result beside the VAT ID it belongs to: whether the ID is
         // printed depends on it (InvoiceView).
         'vatIdStatus',
+        // Version 14: the lines were shown net.
+        'pricesNet',
     ];
 
     /**
@@ -150,13 +152,22 @@ final class DocumentPayloadBuilder
      * 1 on a line that sold a single-purpose voucher, which the invoice notes
      * beside the line. Absent before, which reads as a multi-purpose one.
      *
+     * 14 adds `order.pricesNet`: '1' where the buyer was shown net prices,
+     * so the lines read net on the invoice too. Absent before, and '0' where
+     * gross was shown: the lines read gross, as they always did. It adds
+     * `servicePeriodFrom`/`servicePeriodTo` to a line that started a
+     * subscription (its first billing period), and two kinds of `delivery`
+     * for an order that ships nothing: `performed` (the day the content or
+     * service is supplied, from = to) and `advance` (an invoice before the
+     * payment, no day yet, from = to = '').
+     *
      * InvoiceView reads every version; a version 1 snapshot is
      * shown with what it has, never completed from today's shop.
      *
      * A delivery note (dev#2) carries the same number but a shape of its
      * own, without a single amount — see deliveryNote().
      */
-    private const FORMAT_VERSION = 13;
+    private const FORMAT_VERSION = 14;
 
     /**
      * The key of summariseTax() for lines sold "nicht steuerbar" (WG3) —
@@ -176,6 +187,7 @@ final class DocumentPayloadBuilder
      *     deliveryDays?: array{min: int, max: int},
      *     delivery?: array{from: string, to: string, kind?: string, advance?: bool}|null,
      *     subscription?: array{number: string, from: string, to: string}|null,
+     *     linePeriods?: array<int, array{from: string, to: string}>,
      *     prepaid?: list<array{label: string, country: string, rate: string, net: string, tax: string, gross: string}>,
      * } $context what DocumentSourceInterface read from the shop and the method
      *
@@ -209,6 +221,15 @@ final class DocumentPayloadBuilder
 
             foreach (self::ITEM_FIELDS as $field) {
                 $captured[$field] = (string) ($item[$field] ?? '');
+            }
+
+            // Version 14: the first billing period of a subscription this
+            // line started, as the first invoice bills it. Only on such a line.
+            $period = $context['linePeriods'][(int) ($item['id'] ?? 0)] ?? null;
+
+            if (null !== $period) {
+                $captured['servicePeriodFrom'] = $period['from'];
+                $captured['servicePeriodTo'] = $period['to'];
             }
 
             $capturedItems[] = $captured;
@@ -341,7 +362,9 @@ final class DocumentPayloadBuilder
      * grand total is exactly the amount refunded, to the cent.
      *
      * `corrects` names the invoice, `withdrawal` or `complaint` (RK-4) what
-     * it answers (the reference).
+     * it answers (the reference). A price reduction granted with a refund
+     * (`reduction`) answers nothing numbered: the reference is not printed,
+     * `reason` names it instead.
      *
      * `prepaid` is not the invoice's (EZ-4): only what this refund books back
      * onto single-purpose vouchers, negative — the deduction it takes back.
@@ -393,7 +416,18 @@ final class DocumentPayloadBuilder
         $payload['payment'] = ['instructions' => '', 'details' => []];
         $payload['delivery'] = null;
         $payload['corrects'] = ['number' => $invoiceNumber, 'issuedAt' => (string) $invoiceIssuedAt];
-        $payload['complaint' === $about ? 'complaint' : 'withdrawal'] = $reference;
+        if (\in_array($about, ['withdrawal', 'complaint'], true)) {
+            $payload[$about] = $reference;
+        }
+
+        // A price reduction granted with a refund has no number to print:
+        // the document names its reason instead, as a code translated in
+        // the document's language.
+        unset($payload['reason']);
+
+        if ('reduction' === $about) {
+            $payload['reason'] = 'reduction';
+        }
 
         unset($payload['cancels']);
 

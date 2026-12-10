@@ -74,6 +74,7 @@ final class CheckoutReadiness
         ConfigurationFinding::CartElementMissing,
         ConfigurationFinding::OrderPageMissing,
         ConfigurationFinding::OrderElementMissing,
+        ConfigurationFinding::ShopPageUnreachable,
         ConfigurationFinding::LegalTextMissing,
         ConfigurationFinding::LegalTextUnreachable,
         ConfigurationFinding::PrivacyPageMissing,

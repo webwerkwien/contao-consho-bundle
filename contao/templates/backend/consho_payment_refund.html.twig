@@ -33,6 +33,16 @@
             <fieldset class="tl_box">
                 <legend>{{ legend }}</legend>
                 {% if step == 'refund' %}
+                    {# The occasion, none preselected: it decides the document. #}
+                    <div class="widget clr">
+                        <fieldset class="tl_radio_container">
+                            <legend>{{ lang.refundOccasion|default('Anlass') }}</legend>
+                            <span><input type="radio" name="consho_occasion" id="ctrl_consho_occasion_overpaid" class="tl_radio" value="overpaid" required{% if occasion == 'overpaid' %} checked{% endif %}> <label for="ctrl_consho_occasion_overpaid">{{ lang.refundOccasions.overpaid|default('overpaid') }}</label></span>
+                            <span><input type="radio" name="consho_occasion" id="ctrl_consho_occasion_reduction" class="tl_radio" value="reduction"{% if not reductionOffered %} disabled{% endif %}{% if occasion == 'reduction' %} checked{% endif %}> <label for="ctrl_consho_occasion_reduction">{{ lang.refundOccasions.reduction|default('reduction') }}</label></span>
+                            <span><input type="radio" name="consho_occasion" id="ctrl_consho_occasion_whole" class="tl_radio" value="whole"{% if occasion == 'whole' %} checked{% endif %}> <label for="ctrl_consho_occasion_whole">{{ lang.refundOccasions.whole|default('whole') }}</label></span>
+                        </fieldset>
+                        <p class="tl_help">{{ reductionOffered ? (lang.refundOccasionHelp|default('%s')|format(reductionMostLabel)) : lang.refundOccasionHelpNoInvoice|default('') }}</p>
+                    </div>
                     <div class="widget w50">
                         <h3><label for="ctrl_consho_amount">{{ lang.refundAmount|default('Betrag') }}</label></h3>
                         <input type="text" name="consho_amount" id="ctrl_consho_amount" class="tl_text" inputmode="decimal" value="{{ amount }}" required>
@@ -84,6 +94,7 @@
                 {% elseif step == 'confirm' %}
                     <input type="hidden" name="consho_amount" value="{{ amount }}">
                     <input type="hidden" name="consho_reference" value="{{ reference }}">
+                    <input type="hidden" name="consho_occasion" value="{{ occasion }}">
                     {% if payOut %}<input type="hidden" name="consho_payout" value="1">{% endif %}
                     {% for id in foreignChosen %}<input type="hidden" name="consho_foreign[]" value="{{ id }}">{% endfor %}
                     {# The split the operator sees; booked only if it still holds. #}

@@ -17,12 +17,17 @@
     items  optional list of {quantity, name}; default: the goods lines of
            the order (a shipping mail passes what is in the parcel)
 #}
+{#- The billing address stands in for the delivery address when none was
+    given. For an order that ships, the parcel goes there: still the delivery
+    address. For one that ships nothing (a download, a service) it is called
+    what it is — "delivery address" there reads like a mistake. -#}
 {% set address = order.shipping is not empty ? order.shipping : order.billing %}
+{% set addressLabel = order.shipping is not empty or order.shippingMethod ? 'CONSHO.invoice.shippingAddress' : 'CONSHO.invoice.billingAddress' %}
 {% set label = 'padding: 2px 16px 2px 0; text-align: left; vertical-align: top; font-weight: normal; color: #555555;' %}
 <table cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; margin: 0 0 12px 0; {{ font }}">
     <tr><th scope="row" style="{{ label }}">{{ 'CONSHO.invoice.orderDate'|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ order.orderDate }}</td></tr>
     {% if address is not empty %}
-    <tr><th scope="row" style="{{ label }}">{{ 'CONSHO.invoice.shippingAddress'|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ address|map(line => line|e)|join('<br>')|raw }}</td></tr>
+    <tr><th scope="row" style="{{ label }}">{{ addressLabel|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ address|map(line => line|e)|join('<br>')|raw }}</td></tr>
     {% endif %}
     {% if order.shippingMethod %}
     <tr><th scope="row" style="{{ label }}">{{ 'CONSHO.invoice.shippingMethod'|trans({}, 'contao_default') }}</th><td style="padding: 2px 0;">{{ order.shippingMethod }}</td></tr>

@@ -1,0 +1,40 @@
+{#
+  The operator's notice of a new customer account, sent only where the
+  registration module asks for it ("Betreiber benachrichtigen") and only for
+  a module that activates at once. In the language of the shop.
+
+  Only what is needed to recognise the account; the rest is in the back end.
+
+  Loaded as @Contao/mail/consho_registration_operator.html.twig.
+
+  Variables:
+    member  {name, company, email, groups: list<string>, active: bool}
+    link    the account in the back end
+#}
+{% block subject %}{{ 'CONSHO.mail.registrationOperator.subject'|trans([member.email], 'contao_default') }}{% endblock %}
+
+{% block body %}
+{% set font = 'font-family: Arial, Helvetica, sans-serif; font-size: 14px; line-height: 1.5; color: #222222;' %}
+{% set label = 'padding: 2px 16px 2px 0; text-align: left; font-weight: normal; color: #555555; vertical-align: top;' %}
+<table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background: #f4f4f4;">
+<tr><td align="center" style="padding: 24px 12px;">
+<table role="presentation" width="600" cellpadding="0" cellspacing="0" border="0" style="width: 100%; max-width: 600px; background: #ffffff; {{ font }}">
+<tr><td style="padding: 24px 28px;">
+
+<p style="margin: 0 0 16px 0; font-size: 16px; font-weight: bold;">{{ 'CONSHO.mail.registrationOperator.intro'|trans({}, 'contao_default') }}</p>
+
+<table cellpadding="0" cellspacing="0" border="0" style="border-collapse: collapse; {{ font }}">
+    {% if member.name %}<tr><th scope="row" style="{{ label }}">{{ 'CONSHO.mail.registrationOperator.name'|trans({}, 'contao_default') }}</th><td>{{ member.name }}</td></tr>{% endif %}
+    {% if member.company %}<tr><th scope="row" style="{{ label }}">{{ 'CONSHO.mail.registrationOperator.company'|trans({}, 'contao_default') }}</th><td>{{ member.company }}</td></tr>{% endif %}
+    <tr><th scope="row" style="{{ label }}">{{ 'CONSHO.mail.registrationOperator.email'|trans({}, 'contao_default') }}</th><td>{{ member.email }}</td></tr>
+    {% if member.groups is not empty %}<tr><th scope="row" style="{{ label }}">{{ 'CONSHO.mail.registrationOperator.groups'|trans({}, 'contao_default') }}</th><td>{{ member.groups|join(', ') }}</td></tr>{% endif %}
+    <tr><th scope="row" style="{{ label }}">{{ 'CONSHO.mail.registrationOperator.status'|trans({}, 'contao_default') }}</th><td>{{ (member.active ? 'CONSHO.mail.registrationOperator.active' : 'CONSHO.mail.registrationOperator.inactive')|trans({}, 'contao_default') }}</td></tr>
+</table>
+
+<p style="margin: 16px 0 0 0;"><a href="{{ link }}">{{ 'CONSHO.mail.registrationOperator.link'|trans({}, 'contao_default') }}</a></p>
+
+</td></tr>
+</table>
+</td></tr>
+</table>
+{% endblock %}

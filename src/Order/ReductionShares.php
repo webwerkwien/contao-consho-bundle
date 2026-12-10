@@ -7,7 +7,8 @@ use Brick\Math\RoundingMode;
 use Doctrine\DBAL\Connection;
 
 /**
- * How a complaint's price reduction travels with the goods (RK-4, L3).
+ * How a price reduction travels with the goods (RK-4, L3): a complaint's,
+ * or one granted with "Erstatten" (tl_consho_price_reduction).
  *
  * A reduction lowers what the units of a line still with the customer are
  * worth: it is spread evenly over the quantity the line had left when the
@@ -154,6 +155,16 @@ class ReductionShares
 
             if ('reduction' === $row['remedy'] && BigDecimal::of((string) ($row['reduction'] ?? '0'))->isPositive()) {
                 $reductions[] = ['at' => (int) $row['decidedAt'], 'amount' => BigDecimal::of((string) $row['reduction']), 'complaint' => (int) $row['id']];
+            }
+        }
+
+        // Granted with a refund (PriceReduction): no complaint to decide anew.
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT decidedAt, amount FROM tl_consho_price_reduction WHERE pid = ? AND orderItem = ?',
+            [$orderId, $itemId],
+        ) as $row) {
+            if (BigDecimal::of((string) $row['amount'])->isPositive()) {
+                $reductions[] = ['at' => (int) $row['decidedAt'], 'amount' => BigDecimal::of((string) $row['amount']), 'complaint' => 0];
             }
         }
 
