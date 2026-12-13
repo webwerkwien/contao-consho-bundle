@@ -117,6 +117,31 @@ class VoucherWalletTest extends TestCase
         self::assertFalse(VoucherWallet::expired('', self::NOW));
     }
 
+    /**
+     * The basket offers the field only while some voucher could pay here —
+     * none of these can, then one more that does.
+     */
+    public function testObUeberhauptEinGutscheinZahlenKann(): void
+    {
+        self::assertFalse($this->wallet()->anyUsable(1, 'EUR', self::NOW), 'keiner da');
+
+        $this->voucher(1, 'AAAAAAAAAAAAAAAA', '20.0000', blocked: true);
+        $this->voucher(2, 'BBBBBBBBBBBBBBBB', '20.0000', currency: 'CHF');
+        $this->voucher(3, 'CCCCCCCCCCCCCCCC', '0.0000');
+        $this->voucher(4, 'DDDDDDDDDDDDDDDD', '20.0000', shop: 2);
+        $this->voucher(5, 'EEEEEEEEEEEEEEEE', '20.0000', validUntil: (int) strtotime('2027-01-14 00:00'));
+        $this->voucher(6, 'FFFFFFFFFFFFFFFF', '20.0000', shop: 2, shops: serialize(['3']));
+        self::assertFalse($this->wallet()->anyUsable(1, 'EUR', self::NOW), 'keiner zahlt hier');
+
+        self::assertTrue($this->wallet()->anyUsable(1, 'CHF', self::NOW), 'in der anderen Währung schon');
+        self::assertTrue($this->wallet()->anyUsable(3, 'EUR', self::NOW), 'im freigegebenen Shop');
+
+        // Its last day still counts, in full.
+        $this->voucher(7, 'GGGGGGGGGGGGGGGG', '0.0100', validUntil: (int) strtotime('2027-01-15 00:00'));
+        self::assertTrue($this->wallet()->anyUsable(1, 'EUR', self::NOW));
+        self::assertFalse($this->wallet()->anyUsable(1, 'EUR', (int) strtotime('2027-01-16 00:00')));
+    }
+
     public function testFindetNurGutscheineDiesesShops(): void
     {
         $this->voucher(1, 'AAAAAAAAAAAAAAAA', '20.0000', shop: 2, shops: serialize(['3']));

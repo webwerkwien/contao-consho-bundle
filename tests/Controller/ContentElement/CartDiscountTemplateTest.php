@@ -62,6 +62,22 @@ class CartDiscountTemplateTest extends TestCase
         self::assertStringContainsString('CONSHO.cart.discount.status.minimumOrder[AB50|4,00 €]', $html);
     }
 
+    public function testOhneAngebotKeinFeldAberDerEingeloesteGutschein(): void
+    {
+        $html = $this->render(['discount_enabled' => false]);
+        self::assertStringNotContainsString('discount-code', $html);
+        self::assertStringNotContainsString('consho-cart__vouchers', $html);
+
+        $typed = ['voucher_enabled' => true, 'voucher_payable' => true, 'vouchers' => [['code' => '…DDDD', 'value' => 'AAAA', 'status' => 'spent', 'balance' => '0,00 €']]];
+
+        $html = $this->render($typed + ['voucher_offered' => false]);
+        self::assertStringContainsString('value="removeVoucher"', $html);
+        self::assertStringNotContainsString('name="voucher_code"', $html);
+        self::assertStringNotContainsString('CONSHO.cart.voucher.later', $html);
+
+        self::assertStringContainsString('name="voucher_code"', $this->render($typed + ['voucher_offered' => true]));
+    }
+
     /**
      * @param array<string, mixed> $vars
      */

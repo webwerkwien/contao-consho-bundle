@@ -5,6 +5,32 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.16] – 2026-12-13
+
+### Changed
+
+- The basket offers the field for a discount code only while the shop has a code that could work: published, in its
+  period, for this shop and currency, uses left in total. The field for a gift voucher appears only while a voucher
+  exists that could pay in this shop: not blocked, not expired, with a balance, in this currency. A code that does not
+  fit this basket or this customer does not hide the field — whoever types it is told why. A code or voucher already
+  in the basket stays visible and can be removed. An own version of `consho_cart.html.twig` hides both areas as they
+  are; to hide the voucher field beside vouchers already typed, adopt `voucher_offered`.
+
+### Fixed
+
+- A basket, checkout, order or shipping costs page below an unpublished page no longer counts as a page nobody can
+  open, and no longer closes the checkout: Contao opens such a page as usual. What counts is the page itself —
+  published and in its start/stop window — and its start point. To pause a shop, unpublish the basket and checkout
+  pages themselves; unpublishing the page above them is not enough.
+- The same holds for the login page and the "Lost password" page: below an unpublished page they are linked and no
+  longer named as missing. A protected page above them still counts, since Contao hands protection down.
+- The note on start points without a "Close account" page, and the link to it in the confirmation of a registration
+  activated at once, now also look at the start/stop window of the page and at its start point. Until now only the
+  page's own published flag was asked. A protected page stays fine.
+- The same confirmation links the login page only if a visitor can open it: published, in its start/stop window, and
+  neither it nor a page above it protected, the same as on the product page and in the checkout. Until now it was
+  linked unchecked.
+
 ## [0.9.15] – 2026-12-10
 
 ### Added

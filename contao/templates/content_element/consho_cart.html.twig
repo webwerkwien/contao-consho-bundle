@@ -241,7 +241,8 @@
         </table>
 
         {#- Block H (H-4, W1): the discount code. Typed, it stays on the basket
-            and the line below says what became of it. #}
+            and the line below says what became of it. Without a code that
+            could work in this shop, discount_enabled is false. #}
         {% if discount_enabled|default(false) %}
             <div class="consho-cart__discount-code">
                 {% if discount_code|default('') %}
@@ -265,7 +266,9 @@
 
         {#- Wertgutscheine (WG-5, E3): several vouchers, each with what it
             holds or why it pays nothing; set against the total at the
-            checkout, where the shipping is known. #}
+            checkout, where the shipping is known. voucher_offered: a voucher
+            exists that could pay in this shop — without one, only those
+            already typed are listed. #}
         {% if voucher_enabled|default(false) %}
             <div class="consho-cart__vouchers">
                 {% if vouchers|default([]) is not empty %}
@@ -283,15 +286,17 @@
                     </ul>
                 {% endif %}
                 {% if voucher_payable|default(false) %}
-                    {% if vouchers|default([]) is not empty %}
-                        <p class="consho-cart__voucher-later">{{ "CONSHO.cart.voucher.later"|trans({}, "contao_default") }}</p>
+                    {% if voucher_offered ?? true %}
+                        {% if vouchers|default([]) is not empty %}
+                            <p class="consho-cart__voucher-later">{{ "CONSHO.cart.voucher.later"|trans({}, "contao_default") }}</p>
+                        {% endif %}
+                        <form method="post">
+                            <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+                            <label for="consho-voucher-code">{{ "CONSHO.cart.voucher.code"|trans({}, "contao_default") }}</label>
+                            <input id="consho-voucher-code" type="text" name="voucher_code" maxlength="32" autocomplete="off" spellcheck="false" autocapitalize="characters">
+                            <button type="submit" class="consho-button" name="consho_cart_action" value="voucher">{{ "CONSHO.cart.voucher.apply"|trans({}, "contao_default") }}</button>
+                        </form>
                     {% endif %}
-                    <form method="post">
-                        <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
-                        <label for="consho-voucher-code">{{ "CONSHO.cart.voucher.code"|trans({}, "contao_default") }}</label>
-                        <input id="consho-voucher-code" type="text" name="voucher_code" maxlength="32" autocomplete="off" spellcheck="false" autocapitalize="characters">
-                        <button type="submit" class="consho-button" name="consho_cart_action" value="voucher">{{ "CONSHO.cart.voucher.apply"|trans({}, "contao_default") }}</button>
-                    </form>
                 {% else %}
                     <p class="consho-cart__voucher-later">{{ "CONSHO.cart.voucher.notForVouchers"|trans({}, "contao_default") }}</p>
                 {% endif %}

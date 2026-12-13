@@ -628,7 +628,9 @@ class CartController extends AbstractContentElementController
      * total.
      *
      * Offered only where something besides vouchers lies in the basket: a
-     * voucher does not pay for vouchers (WG8).
+     * voucher does not pay for vouchers (WG8) — and only while a voucher
+     * exists that could pay in this shop. One already typed stays listed
+     * either way, so it can be taken away.
      */
     private function vouchersOf(FragmentTemplate $template, Cart|null $cart, CartView $view, int $shopId, string $language, int $now, CartDiscount|null $discount, string $country): void
     {
@@ -644,7 +646,10 @@ class CartController extends AbstractContentElementController
         $payable = [] !== array_filter($view->lines, static fn (CartLine $line): bool => !$line->kind->isVoucher());
         $codes = null === $cart || null === $this->vouchers ? [] : $this->repository->vouchersOf($cart->id);
 
-        $template->set('voucher_enabled', null !== $this->vouchers && !$view->isEmpty());
+        $offered = null !== $this->vouchers && !$view->isEmpty() && $this->vouchers->anyUsable($shopId, $view->currency, $now);
+
+        $template->set('voucher_enabled', null !== $this->vouchers && !$view->isEmpty() && ($offered || [] !== $codes));
+        $template->set('voucher_offered', $offered);
         $template->set('voucher_payable', $payable);
         $template->set('vouchers', array_map(fn ($voucher): array => [
             'code' => $voucher->masked(),
@@ -662,13 +667,18 @@ class CartController extends AbstractContentElementController
      * Free shipping is a line of its own here: the shipping is only known in
      * the checkout, so it saves nothing in this total yet.
      *
+     * The field is offered only while a code exists that could work in this
+     * shop. A code already typed stays with its answer, so it can be taken
+     * away.
+     *
      * @param list<int> $groups
      */
     private function discountOf(FragmentTemplate $template, Cart|null $cart, CartView $view, int $shopId, array $groups, bool $showsNet, string $goods, string $language, int $now): CartDiscount|null
     {
         $code = null === $cart || null === $this->discounts ? '' : $this->repository->discountCodeOf($cart->id);
 
-        $template->set('discount_enabled', null !== $this->discounts);
+        $template->set('discount_enabled', null !== $this->discounts
+            && ('' !== $code || (!$view->isEmpty() && $this->discounts->offersCode($shopId, $view->currency, $now))));
         $template->set('discount_code', $code);
         $template->set('discount', null);
         $template->set('code_status', CodeStatus::None->value);

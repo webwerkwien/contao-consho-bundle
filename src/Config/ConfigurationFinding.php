@@ -126,8 +126,8 @@ enum ConfigurationFinding: string
     case ShippingCostsPageMissing = 'shippingCostsPageMissing';
     case ShippingCostsElementMissing = 'shippingCostsElementMissing';
 
-    // A shop page chosen at the start point that nobody can open: it or a page
-    // above it is unpublished or outside its start/stop window.
+    // A shop page chosen at the start point that nobody can open: it is
+    // unpublished or outside its start/stop window.
     case ShopPageUnreachable = 'shopPageUnreachable';
     case ShippingCostsPageUnreachable = 'shippingCostsPageUnreachable';
 
@@ -273,8 +273,8 @@ enum ConfigurationFinding: string
     case LoginLinkMissing = 'loginLinkMissing';
 
     // Accounts activated at once, and start points of a shop that name no
-    // page to close the account — the confirmation to the customer links
-    // nothing (CloseAccountPageIssueSource).
+    // page to close the account, or one nobody can open — the confirmation
+    // to the customer links nothing (CloseAccountPageIssueSource).
     case CloseAccountPageMissing = 'closeAccountPageMissing';
 
     // Block R (R15, R18): invoicing switched off, its module gone, documents

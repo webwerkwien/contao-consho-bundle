@@ -70,7 +70,7 @@ final class RegistrationMail
     {
         try {
             $member = $this->member($memberId);
-            $root = $rootId < 1 ? false : $this->connection->fetchAssociative('SELECT consho_shop, language, consho_loginPage, consho_closeAccountPage FROM tl_page WHERE id = ?', [$rootId]);
+            $root = $rootId < 1 ? false : $this->connection->fetchAssociative('SELECT consho_shop, language FROM tl_page WHERE id = ?', [$rootId]);
             $shop = null === $member || false === $root || (int) $root['consho_shop'] < 1 ? null : $this->shops->shop((int) $root['consho_shop']);
 
             if (null === $member || false === $root || null === $shop || null === $shop['transport'] || '' === $member['email']) {
@@ -81,12 +81,16 @@ final class RegistrationMail
             $from = SenderAddress::of($shop['transport']);
             $frame = $this->frames?->of((int) $root['consho_shop'], $language);
             $name = trim($member['firstname'].' '.$member['lastname']);
+            $pages = new StartPointPage($this->connection);
 
             $mail = $this->renderer->render(self::CUSTOMER_TEMPLATE, [
                 'customer' => ['name' => $name, 'username' => $member['username']],
                 'links' => [
-                    'account' => $this->link((int) $root['consho_loginPage']),
-                    'close' => $this->link((int) $root['consho_closeAccountPage']),
+                    // Only pages that open: the login for a guest, as on the
+                    // product page and in the checkout; closing the account for
+                    // a customer, as the note closeAccountPageMissing asks.
+                    'account' => $this->link($pages->reachable($rootId, 'consho_loginPage') ?? 0),
+                    'close' => $this->link($pages->openToMembers($rootId, 'consho_closeAccountPage') ?? 0),
                     // Whoever owns the address but did not register does not
                     // know the password: "Lost password" proves the mailbox,
                     // then the account can be closed.

@@ -360,6 +360,64 @@ class CartDiscountsTest extends TestCase
     }
 
     /**
+     * The basket offers the field only while some code could work in the shop.
+     *
+     * @param array<string, mixed> $rule
+     */
+    #[\PHPUnit\Framework\Attributes\DataProvider('angebotene')]
+    public function testDasFeldNurMitEinemMoeglichenCode(array $rule, bool $offered): void
+    {
+        $this->rule($rule);
+
+        self::assertSame($offered, $this->discounts()->offersCode(1, 'EUR', self::NOW));
+    }
+
+    /**
+     * @return iterable<string, array{array<string, mixed>, bool}>
+     */
+    public static function angebotene(): iterable
+    {
+        yield 'gültig' => [['code' => 'X', 'percent' => '10'], true];
+        yield 'ohne Code' => [['percent' => '10'], false];
+        yield 'unveröffentlicht' => [['code' => 'X', 'published' => 0], false];
+        yield 'noch nicht' => [['code' => 'X', 'validFrom' => self::NOW + 1], false];
+        yield 'ab jetzt' => [['code' => 'X', 'validFrom' => self::NOW], true];
+        yield 'abgelaufen' => [['code' => 'X', 'validTo' => self::NOW], false];
+        yield 'letzte Sekunde' => [['code' => 'X', 'validTo' => self::NOW + 1], true];
+        yield 'anderer Shop' => [['code' => 'X', 'shops' => serialize(['2'])], false];
+        yield 'dieser Shop' => [['code' => 'X', 'shops' => serialize(['1', '2'])], true];
+        yield 'andere Währung' => [['code' => 'X', 'effect' => 'amount', 'amount' => '5', 'currency' => 'CHF'], false];
+        yield 'Prozent ohne Betrag, Währung egal' => [['code' => 'X', 'percent' => '10', 'currency' => 'CHF'], true];
+        // Depends on the basket or the customer: offered, and answered when typed.
+        yield 'Mindestbestellwert' => [['code' => 'X', 'minimumOrder' => '500', 'currency' => 'EUR'], true];
+        yield 'Kundengruppe' => [['code' => 'X', 'memberGroups' => serialize(['7'])], true];
+        yield 'andere Ware' => [['code' => 'X', 'manufacturers' => serialize(['99'])], true];
+    }
+
+    public function testDasFeldVerschwindetMitDerLetztenEinloesung(): void
+    {
+        $this->rule(['code' => 'X', 'percent' => '10', 'maxUses' => 1]);
+        self::assertTrue($this->discounts()->offersCode(1, 'EUR', self::NOW));
+
+        $this->discounts()->redeem(1, 'X', 100, 5, '', self::NOW);
+        self::assertFalse($this->discounts()->offersCode(1, 'EUR', self::NOW));
+
+        $this->discounts()->afterCancellation(100, self::NOW + 1);
+        self::assertTrue($this->discounts()->offersCode(1, 'EUR', self::NOW), 'ein Storno gibt sie zurück');
+    }
+
+    /**
+     * Used up by one customer, not by the next.
+     */
+    public function testDieGrenzeJeKundeNimmtDasFeldNichtWeg(): void
+    {
+        $this->rule(['code' => 'X', 'percent' => '10', 'maxUsesPerCustomer' => 1]);
+        $this->discounts()->redeem(1, 'X', 100, 5, '', self::NOW);
+
+        self::assertTrue($this->discounts()->offersCode(1, 'EUR', self::NOW));
+    }
+
+    /**
      * @param array<string, mixed> $values
      */
     private function rule(array $values): void

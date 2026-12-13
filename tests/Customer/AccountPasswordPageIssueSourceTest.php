@@ -53,7 +53,7 @@ final class AccountPasswordPageIssueSourceTest extends TestCase
 
     /**
      * The same test as the offer (AccountPasswordPage): below its own start
-     * point, published on the whole way, nothing protected.
+     * point, published and in its window, nothing on the way protected.
      */
     public function testNurEineErreichbareSeiteUnterDemEigenenStartpunktZaehlt(): void
     {
@@ -68,7 +68,10 @@ final class AccountPasswordPageIssueSourceTest extends TestCase
         self::assertSame('Shop EN', $this->roots());
 
         $this->connection->update('tl_page', ['stop' => (string) (time() - 60)], ['id' => 31]);
-        self::assertSame('Shop DE, Shop EN', $this->roots(), 'abgelaufen');
+        self::assertSame('Shop EN', $this->roots(), 'eine abgelaufene Seite darüber sperrt nicht');
+
+        $this->connection->update('tl_page', ['stop' => (string) (time() - 60)], ['id' => 30]);
+        self::assertSame('Shop DE, Shop EN', $this->roots(), 'selbst abgelaufen');
     }
 
     public function testOhneGastbestellungKeinHinweis(): void

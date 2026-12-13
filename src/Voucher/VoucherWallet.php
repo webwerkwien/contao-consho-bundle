@@ -48,6 +48,35 @@ class VoucherWallet
     }
 
     /**
+     * Whether any voucher could pay in this shop right now — what the basket
+     * asks before it offers the field. Whether one fits the articles in the
+     * basket (EZ-1) is not asked: whoever types it is told.
+     *
+     * The query only narrows down; statusOf() decides, so the field and the
+     * line beside a typed code never disagree. The margin on `validUntil`
+     * leaves the voucher's last day to it.
+     */
+    public function anyUsable(int $shopId, string $currency, int $now): bool
+    {
+        $rows = $this->connection->iterateAssociative(
+            'SELECT shop, shops, currency, blocked, validUntil, balance
+               FROM tl_consho_voucher
+              WHERE blocked = 0 AND balance > 0
+                AND (shop = ? OR shops IS NOT NULL)
+                AND (validUntil IS NULL OR validUntil > ?)',
+            [$shopId, $now - 2 * 86400],
+        );
+
+        foreach ($rows as $row) {
+            if (VoucherStatus::Usable === $this->statusOf($row, $shopId, $currency, $now)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * The vouchers behind the stored codes, in their order, each with what it
      * pays of $coverable. $coverable '0' (the basket, where the shipping is
      * not known yet) shows the balances and applies nothing.

@@ -6,8 +6,8 @@ use Doctrine\DBAL\Connection;
 
 /**
  * The "Lost password" page a start point names (K1-2), if a customer can use
- * it: below that very start point, every page on the way published and in
- * its start/stop window, none of them protected (StartPointPage).
+ * it: below that very start point, published and in its start/stop window,
+ * nothing on the way protected (StartPointPage).
  *
  * Below the start point because the activation takes the customer group from
  * the start point of the page the password is set on (AccountFromOrder-

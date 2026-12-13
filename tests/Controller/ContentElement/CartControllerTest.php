@@ -759,6 +759,42 @@ class CartControllerTest extends TestCase
     }
 
     /**
+     * Without a code or voucher that could work here, neither field is
+     * offered; one already typed stays, so it can be taken away.
+     */
+    public function testOhneGueltigeKeineFelderEingeloesteBleiben(): void
+    {
+        $cartId = $this->fill([self::PLAIN => '1']);
+
+        $data = $this->render()['data'];
+        self::assertFalse($data['discount_enabled']);
+        self::assertFalse($data['voucher_enabled']);
+
+        // Both run out after they were typed.
+        $this->cartConnection->insert('tl_consho_cart_rule', ['tstamp' => 1, 'title' => 'Sommerrabatt', 'code' => 'Sommer24', 'published' => 1, 'effect' => 'percent', 'percent' => '10', 'validTo' => 1_000]);
+        $this->cartConnection->insert('tl_consho_voucher', ['code' => 'AAAABBBBCCCCDDDD', 'shop' => self::SHOP, 'currency' => 'EUR', 'faceValue' => '25', 'balance' => '0']);
+        $data = $this->render()['data'];
+        self::assertFalse($data['discount_enabled'], 'abgelaufen');
+        self::assertFalse($data['voucher_enabled'], 'aufgebraucht');
+
+        $this->cartConnection->update('tl_consho_cart', ['discountCode' => 'Sommer24', 'vouchers' => 'AAAABBBBCCCCDDDD'], ['id' => $cartId]);
+        $data = $this->render()['data'];
+        self::assertTrue($data['discount_enabled']);
+        self::assertSame('notActive', $data['code_status']);
+        self::assertTrue($data['voucher_enabled']);
+        self::assertFalse($data['voucher_offered'], 'kein Feld für einen weiteren');
+        self::assertSame('spent', $data['vouchers'][0]['status']);
+
+        $this->cartConnection->update('tl_consho_cart', ['discountCode' => '', 'vouchers' => ''], ['id' => $cartId]);
+        $this->cartConnection->executeStatement('UPDATE tl_consho_cart_rule SET validTo = NULL');
+        $this->cartConnection->executeStatement('UPDATE tl_consho_voucher SET balance = 5');
+        $data = $this->render()['data'];
+        self::assertTrue($data['discount_enabled']);
+        self::assertTrue($data['voucher_enabled']);
+        self::assertTrue($data['voucher_offered']);
+    }
+
+    /**
      * EZ-1: once the checkout knows the delivery address, the basket filters
      * single-purpose vouchers by it as the checkout will — goods to Germany are
      * not supplied in Austria, and the Austrian voucher does not look as if it

@@ -9,8 +9,8 @@ use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssueSource;
 
 /**
  * Accounts activated at once, and published start points of a shop that name
- * no page to close the account (`consho_closeAccountPage`) — one note per
- * shop, naming the start points.
+ * no page to close the account that a customer can open
+ * (`consho_closeAccountPage`) — one note per shop, naming the start points.
  *
  * The confirmation of such a registration (RegistrationMail) links the page,
  * so someone registered by another, or no longer wanting the account, can
@@ -18,14 +18,16 @@ use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssueSource;
  *
  * Which shop a registration module serves follows from the page it is shown
  * on, not from the module — so any module with "activate at once" makes every
- * shop's start points count. Set, present and published is asked, not
- * reachable: the page is for the signed-in customer and usually protected,
- * but an unpublished one leaves the link in the mail leading nowhere.
+ * shop's start points count. Asked is what the mail asks before it links the
+ * page (StartPointPage::openToMembers()): published and in its window —
+ * protected is fine, the page is for the signed-in customer.
  */
 final class CloseAccountPageIssueSource implements ConfigurationIssueSource
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly StartPointPage $startPointPages,
+    ) {
     }
 
     public function issues(): array
@@ -40,16 +42,18 @@ final class CloseAccountPageIssueSource implements ConfigurationIssueSource
             "SELECT root.id, root.title, s.id AS shop, s.title AS shopTitle
                FROM tl_page root
                JOIN tl_consho_shop s ON s.id = root.consho_shop
-               LEFT JOIN tl_page target ON target.id = root.consho_closeAccountPage AND target.published = 1
               WHERE root.type IN ('root', 'rootfallback')
                 AND root.published = 1
-                AND target.id IS NULL
               ORDER BY s.id, root.id",
         );
 
         $byShop = [];
 
         foreach ($rows as $row) {
+            if (null !== $this->startPointPages->openToMembers((int) $row['id'], 'consho_closeAccountPage')) {
+                continue;
+            }
+
             $byShop[(int) $row['shop']]['shop'] = (string) $row['shopTitle'];
             $byShop[(int) $row['shop']]['roots'][] = (string) $row['title'];
         }

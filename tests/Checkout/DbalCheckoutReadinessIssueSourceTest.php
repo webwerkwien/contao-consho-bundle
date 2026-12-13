@@ -456,8 +456,8 @@ class DbalCheckoutReadinessIssueSourceTest extends TestCase
         self::assertSame('1', $this->issues()[0]->context['count']);
     }
 
-    /** The case found live: the pages are published, the page above them is not. */
-    public function testEineUnveroeffentlichteSeiteDarueberMachtAlleUnerreichbar(): void
+    /** Contao opens a page below an unpublished one; only the pages themselves count. */
+    public function testEineUnveroeffentlichteSeiteDarueberSperrtNicht(): void
     {
         $this->vollstaendig();
         $this->connection->insert('tl_page', ['id' => 30, 'pid' => 1, 'title' => 'Shop', 'type' => 'regular', 'published' => 0]);
@@ -465,12 +465,27 @@ class DbalCheckoutReadinessIssueSourceTest extends TestCase
         $this->connection->update('tl_page', ['pid' => 30], ['id' => 3]);
         $this->connection->update('tl_page', ['pid' => 1], ['id' => 4]);
 
+        self::assertSame([], $this->findings());
+
+        $this->connection->update('tl_page', ['published' => 0], ['id' => 2]);
+        $this->connection->update('tl_page', ['published' => 0], ['id' => 3]);
         $issues = $this->issues();
 
         self::assertCount(1, $issues);
         self::assertSame(ConfigurationFinding::ShopPageUnreachable, $issues[0]->finding);
         self::assertSame(['count' => '2', 'pages' => 'Warenkorb, Kasse'], $issues[0]->context);
         self::assertSame(1, $issues[0]->shopId);
+    }
+
+    /** A page in another site's tree opens only while that site's start point is published. */
+    public function testEineSeiteUnterEinemFremdenUnveroeffentlichtenStartpunkt(): void
+    {
+        $this->vollstaendig();
+        $this->connection->insert('tl_page', ['id' => 40, 'pid' => 0, 'title' => 'Andere Site', 'type' => 'root', 'published' => 0]);
+        $this->connection->insert('tl_page', ['id' => 41, 'pid' => 40, 'title' => 'Service', 'type' => 'regular', 'published' => 1]);
+        $this->connection->update('tl_page', ['pid' => 41], ['id' => 20]);
+
+        self::assertSame([ConfigurationFinding::ShippingCostsPageUnreachable], $this->findings());
     }
 
     public function testDieUnerreichbareKasseSperrtDieVersandkostenseiteNicht(): void

@@ -10,6 +10,7 @@ use Contao\ModuleModel;
 use Contao\PageModel;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Symfony\Bridge\Twig\Extension\TranslationExtension;
 use Symfony\Component\HttpFoundation\Request;
@@ -108,7 +109,9 @@ final class RegistrationMailTest extends TestCase
      */
     public function testDieBestaetigungNenntBenutzernameKontaktUndSchliessen(): void
     {
-        $this->connection->update('tl_page', ['language' => 'de', 'consho_loginPage' => 11, 'consho_closeAccountPage' => 12], ['id' => 1]);
+        $this->connection->update('tl_page', ['language' => 'de', 'published' => 1, 'consho_loginPage' => 11, 'consho_closeAccountPage' => 12], ['id' => 1]);
+        $this->closeAccountPage();
+        $this->connection->insert('tl_page', ['id' => 11, 'pid' => 1, 'type' => 'regular', 'title' => 'Anmeldung', 'published' => 1]);
 
         $this->activation()('5', ['groups' => serialize(['3'])], $this->module(true, false));
 
@@ -125,6 +128,64 @@ final class RegistrationMailTest extends TestCase
     }
 
     /**
+     * The login page is linked only where a guest can open it — the same test
+     * as on the product page and in the checkout.
+     *
+     * @param array<string, int|string> $page
+     * @param array<string, int|string> $parent
+     */
+    #[DataProvider('anmeldeseiten')]
+    public function testDieAnmeldeseiteNurWennEinGastSieOeffnenKann(array $page, array $parent, bool $linked): void
+    {
+        $this->connection->update('tl_page', ['language' => 'de', 'published' => 1, 'consho_loginPage' => 11], ['id' => 1]);
+        $this->connection->insert('tl_page', [...['id' => 14, 'pid' => 1, 'type' => 'regular', 'title' => 'Service', 'published' => 1], ...$parent]);
+        $this->connection->insert('tl_page', [...['id' => 11, 'pid' => 14, 'type' => 'regular', 'title' => 'Anmeldung', 'published' => 1], ...$page]);
+
+        $this->activation()('5', ['groups' => serialize(['3'])], $this->module(true, false));
+        $html = (string) $this->transport->sent()[0]->getHtmlBody();
+
+        self::assertSame($linked, str_contains($html, 'href="https://shop.test/seite-11"'));
+        self::assertSame($linked, str_contains($html, 'Zu Ihrem Konto'), 'auch kein Text ohne Link');
+        self::assertStringContainsString('<strong>eva@example.org</strong>', $html, 'die Mail geht trotzdem hinaus');
+    }
+
+    /**
+     * @return iterable<string, array{array<string, int|string>, array<string, int|string>, bool}>
+     */
+    public static function anmeldeseiten(): iterable
+    {
+        yield 'offen' => [[], [], true];
+        yield 'unveröffentlicht' => [['published' => 0], [], false];
+        yield 'abgelaufen' => [['stop' => '1000'], [], false];
+        yield 'geschützt' => [['protected' => 1], [], false];
+        yield 'Seite darüber unveröffentlicht' => [[], ['published' => 0], true];
+        yield 'Seite darüber geschützt' => [[], ['protected' => 1], false];
+    }
+
+    /**
+     * The page itself offline: the link would lead nowhere, so there is none.
+     * A page above it offline changes nothing, Contao opens the page.
+     */
+    public function testDerLinkZumSchliessenNurWennDieSeiteSelbstOffenIst(): void
+    {
+        $this->connection->update('tl_page', ['language' => 'de', 'published' => 1, 'consho_closeAccountPage' => 12], ['id' => 1]);
+        $this->closeAccountPage();
+        $this->connection->update('tl_page', ['published' => 0], ['id' => 10]);
+
+        $this->activation()('5', ['groups' => serialize(['3'])], $this->module(true, false));
+        $html = (string) $this->transport->sent()[0]->getHtmlBody();
+
+        self::assertStringContainsString('seite-12', $html, 'nur die Seite darüber ist offline');
+
+        $this->connection->update('tl_page', ['published' => 0], ['id' => 12]);
+        $this->activation()('5', ['groups' => serialize(['3'])], $this->module(true, false));
+        $html = (string) $this->transport->sent()[1]->getHtmlBody();
+
+        self::assertStringNotContainsString('seite-12', $html);
+        self::assertStringContainsString('mailto:shop@web.example.net', $html);
+    }
+
+    /**
      * Whoever owns the address but did not register does not know the
      * password: the mail leads to "Lost password" first, which proves the
      * mailbox, then to closing. Only a page a stranger can open counts.
@@ -132,6 +193,7 @@ final class RegistrationMailTest extends TestCase
     public function testWerDasPasswortNichtKenntSetztZuerstEinNeues(): void
     {
         $this->connection->update('tl_page', ['language' => 'de', 'published' => 1, 'consho_closeAccountPage' => 12, 'consho_passwordPage' => 13], ['id' => 1]);
+        $this->closeAccountPage();
         $this->connection->insert('tl_page', ['id' => 13, 'pid' => 1, 'type' => 'regular', 'title' => 'Passwort vergessen', 'published' => 1]);
 
         $this->activation()('5', ['groups' => serialize(['3'])], $this->module(true, false));
@@ -173,6 +235,15 @@ final class RegistrationMailTest extends TestCase
 
         self::assertCount(1, $this->transport->sent());
         self::assertSame('eva@example.org', $this->transport->sent()[0]->getTo()[0]->getAddress());
+    }
+
+    /**
+     * As usual: protected, below the account page.
+     */
+    private function closeAccountPage(): void
+    {
+        $this->connection->insert('tl_page', ['id' => 10, 'pid' => 1, 'type' => 'regular', 'title' => 'Mein Konto', 'published' => 1, 'protected' => 1]);
+        $this->connection->insert('tl_page', ['id' => 12, 'pid' => 10, 'type' => 'regular', 'title' => 'Konto schließen', 'published' => 1, 'protected' => 1]);
     }
 
     private function activation(): RegistrationActivation

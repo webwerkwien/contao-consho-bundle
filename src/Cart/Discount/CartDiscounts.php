@@ -130,6 +130,28 @@ class CartDiscounts implements ResetInterface
     }
 
     /**
+     * Whether any code could work in this shop right now — what the basket
+     * asks before it offers the field. Only what holds for every basket
+     * counts: published, in its period, for this shop, in the currency of the
+     * start point, uses left in total. A code that fits another basket or
+     * another customer still counts: whoever types it is told why it does
+     * nothing.
+     */
+    public function offersCode(int $shopId, string $currency, int $now): bool
+    {
+        foreach ($this->rules() as $rule) {
+            if ('' !== $rule['code']
+                && self::inPeriod($rule, $now)
+                && self::fitsShop($rule, $shopId, $currency)
+                && ($rule['maxUses'] < 1 || $this->usesOf($rule['id']) < $rule['maxUses'])) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Counts the use at the purchase click, in the order's transaction: locks
      * the rule row, counts again, then records — so the last use goes to one
      * order only. Throws when it is gone meanwhile.
@@ -191,15 +213,12 @@ class CartDiscounts implements ResetInterface
      */
     private function outcomeOf(array $rule, CartView $cart, int $shopId, array $customerGroups, bool $showsNet, int $memberId, string $email, int $now, string $shipping): CartDiscount|array
     {
-        if ((null !== $rule['validFrom'] && $rule['validFrom'] > $now) || (null !== $rule['validTo'] && $rule['validTo'] <= $now)) {
+        if (!self::inPeriod($rule, $now)) {
             return [CodeStatus::NotActive, ''];
         }
 
-        $statesAmount = 'amount' === $rule['effect'] || BigDecimal::of($rule['minimumOrder'])->isPositive();
-
-        if (([] !== $rule['shops'] && !\in_array($shopId, $rule['shops'], true))
-            || ([] !== $rule['memberGroups'] && [] === array_intersect($rule['memberGroups'], $customerGroups))
-            || ($statesAmount && $rule['currency'] !== $cart->currency)) {
+        if (!self::fitsShop($rule, $shopId, $cart->currency)
+            || ([] !== $rule['memberGroups'] && [] === array_intersect($rule['memberGroups'], $customerGroups))) {
             return [CodeStatus::NotForYou, ''];
         }
 
@@ -334,6 +353,27 @@ class CartDiscounts implements ResetInterface
         }
 
         return [$shares, $lines];
+    }
+
+    /**
+     * @param array<string, mixed> $rule
+     */
+    private static function inPeriod(array $rule, int $now): bool
+    {
+        return (null === $rule['validFrom'] || $rule['validFrom'] <= $now) && (null === $rule['validTo'] || $rule['validTo'] > $now);
+    }
+
+    /**
+     * For this shop, and where the rule states an amount, in this currency.
+     *
+     * @param array<string, mixed> $rule
+     */
+    private static function fitsShop(array $rule, int $shopId, string $currency): bool
+    {
+        $statesAmount = 'amount' === $rule['effect'] || BigDecimal::of($rule['minimumOrder'])->isPositive();
+
+        return ([] === $rule['shops'] || \in_array($shopId, $rule['shops'], true))
+            && (!$statesAmount || $rule['currency'] === $currency);
     }
 
     private function exhausted(int $maxUses, int $perCustomer, int $ruleId, int $memberId, string $email): bool

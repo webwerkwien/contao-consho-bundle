@@ -69,11 +69,14 @@ final class DbalCheckoutReadinessIssueSource implements SetupIssueSource
     }
 
     /**
-     * Shop pages chosen at the start point that nobody can open: the page or a
-     * page between it and the start point is unpublished or outside its
-     * start/stop window. "Page missing" only asks whether one is chosen, and
-     * the element findings only look at published pages — a paused shop page
-     * slipped through both and the shop still counted as selling.
+     * Shop pages chosen at the start point that nobody can open: the page is
+     * unpublished or outside its start/stop window. "Page missing" only asks
+     * whether one is chosen, and the element findings only look at published
+     * pages — a paused shop page slipped through both and the shop still
+     * counted as selling.
+     *
+     * A page between it and the start point does not count: Contao opens a
+     * page below an unpublished one as usual (PublishedFilter).
      *
      * The start point itself is left to liveRoot(): for the setup page an
      * unpublished start point is a shop in preparation, not a broken page.
@@ -184,15 +187,18 @@ final class DbalCheckoutReadinessIssueSource implements SetupIssueSource
     }
 
     /**
-     * Whether every page from $id to the top of the tree is published and in
-     * its window. The start point that names the page is left out (see
-     * unreachableIssues()); a page in another site's tree is judged on its
-     * own path, that site's start point included.
+     * Whether the page and the top of its tree are published and in their
+     * window. The pages in between are not asked, as Contao does not ask them
+     * either. The start point that names the page is left out (see
+     * unreachableIssues()); a page in another site's tree is judged with that
+     * site's start point.
      *
      * @param array<int, array<string, mixed>> $pages
      */
     private static function reachable(array $pages, int $id, int $root, int $now): bool
     {
+        $target = $id;
+
         for ($steps = 0; $steps < 32; ++$steps) {
             if ($id < 1) {
                 return true;
@@ -204,7 +210,7 @@ final class DbalCheckoutReadinessIssueSource implements SetupIssueSource
                 return false;
             }
 
-            if ($id !== $root && (empty($page['published'])
+            if ($id !== $root && ($id === $target || (int) $page['pid'] < 1) && (empty($page['published'])
                 || ('' !== (string) $page['start'] && (int) $page['start'] > $now)
                 || ('' !== (string) $page['stop'] && (int) $page['stop'] <= $now))) {
                 return false;
