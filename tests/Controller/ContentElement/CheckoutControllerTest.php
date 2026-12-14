@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\Tests\Controller\ContentElement;
 use Contao\ContentModel;
 use Contao\CoreBundle\Cache\CacheTagManager;
 use Contao\CoreBundle\Exception\RedirectResponseException;
+use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Framework\Adapter;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Intl\Countries;
@@ -14,9 +15,12 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Twig\Loader\ArrayLoader;
+use Twig\Environment;
 use Psr\Log\LoggerInterface;
 use Webwerkwien\ContaoConshoBundle\Order\TotalDisagreesWithCheckout;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStart;
+use Webwerkwien\ContaoConshoBundle\Payment\ProviderRedirect;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStarter;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderConfirmationInterface;
 use Webwerkwien\ContaoConshoBundle\Order\PlacedOrder;
@@ -193,6 +197,9 @@ class CheckoutControllerTest extends TestCase
 
     /** @var list<Cookie> the cookies the last post() answered with */
     private array $responseCookies = [];
+
+    /** The page between the buy button and the provider, if the last post() got it. */
+    private Response|null $providerPage = null;
 
     /**
      * The basket cookie the next request carries — like a browser, it takes
@@ -1038,7 +1045,8 @@ class CheckoutControllerTest extends TestCase
     /**
      * C-11: after commit and mail the payment starts; a provider with a
      * redirect gets the buyer, a failure lands on the order page with a
-     * notice.
+     * notice. The buyer gets there by a page of the shop and not by a 303,
+     * which `form-action 'self'` would stop.
      */
     public function testNachDemKaufFuehrtEineOnlineZahlungZumAnbieter(): void
     {
@@ -1047,7 +1055,9 @@ class CheckoutControllerTest extends TestCase
 
         $target = $this->post(['consho_checkout_block' => 'review', 'consho_fingerprint' => $this->fingerprint()], step: 3);
 
-        self::assertSame('https://anbieter.test/pay', $target);
+        self::assertSame('', $target, 'keine Weiterleitung aus dem Formular heraus');
+        self::assertSame(200, $this->providerPage?->getStatusCode());
+        self::assertSame('de https://anbieter.test/pay', $this->providerPage->getContent());
         self::assertCount(1, $this->confirmations->calls, 'die Mail geht vorher hinaus');
     }
 
@@ -1884,10 +1894,12 @@ class CheckoutControllerTest extends TestCase
         $request->attributes->set('pageModel', $this->page());
 
         $this->responseCookies = [];
+        $this->providerPage = null;
 
         try {
             $this->controller()->respond($this->template(), $this->model(3), $request);
-        } catch (RedirectResponseException $exception) {
+        } catch (ResponseException $exception) {
+            $this->providerPage = $exception instanceof RedirectResponseException ? null : $exception->getResponse();
             $this->responseCookies = $exception->getResponse()->headers->getCookies();
 
             foreach ($this->responseCookies as $cookie) {
@@ -2062,6 +2074,7 @@ class CheckoutControllerTest extends TestCase
             ),
             $this->confirmations,
             $this->payments,
+            new ProviderRedirect(new Environment(new ArrayLoader([ProviderRedirect::TEMPLATE => '{{ language }} {{ url }}']))),
             $this->logger,
             $this->coverage,
             lineTerms: $this->lineTerms(),

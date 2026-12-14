@@ -7,6 +7,7 @@ use Contao\ContentModel;
 use Contao\CoreBundle\Controller\ContentElement\AbstractContentElementController;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsContentElement;
 use Contao\CoreBundle\Exception\RedirectResponseException;
+use Contao\CoreBundle\Exception\ResponseException;
 use Contao\CoreBundle\Twig\FragmentTemplate;
 use Contao\PageModel;
 use Symfony\Component\HttpFoundation\Request;
@@ -54,6 +55,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStarter;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStartOutcome;
+use Webwerkwien\ContaoConshoBundle\Payment\ProviderRedirect;
 use Webwerkwien\ContaoConshoBundle\Order\ProductGoneFromCatalogue;
 use Webwerkwien\ContaoConshoBundle\Order\StockShortAtPurchase;
 use Webwerkwien\ContaoConshoBundle\Digital\DigitalRelease;
@@ -152,6 +154,7 @@ class CheckoutController extends AbstractContentElementController
         private readonly MemberCheckoutDefaults $memberDefaults,
         private readonly OrderConfirmationInterface $confirmations,
         private readonly PaymentStarter $payments,
+        private readonly ProviderRedirect $provider,
         #[Autowire(service: 'monolog.logger.contao.error')]
         private readonly LoggerInterface $logger = new NullLogger(),
         // Optional for the tests that build the controller by hand (E-5).
@@ -335,9 +338,8 @@ class CheckoutController extends AbstractContentElementController
             $this->refreshStoredForReverseCharge($cart, (string) $shop->vatId, (string) $shop->country);
             $state = $this->stateOf($cart, $shop, $currency, $language, $fallback);
 
-            $redirect = new RedirectResponseException(
-                $this->purchase($request, $page, $cart, $shop, $state, $language, $fallback, \count($steps)),
-            );
+            $target = $this->purchase($request, $page, $cart, $shop, $state, $language, $fallback, \count($steps));
+            $redirect = $target instanceof ResponseException ? $target : new RedirectResponseException($target);
 
             /*
              * The basket cookie goes once nothing hangs on it any more (C-12).
@@ -1090,7 +1092,7 @@ class CheckoutController extends AbstractContentElementController
         string $language,
         string $fallback,
         int $stepCount,
-    ): string {
+    ): ResponseException|string {
         $last = \sprintf('%s?consho_step=%d', strtok($request->getUri(), '?') ?: $request->getUri(), $stepCount);
 
         if (!$state->isReady()) {
@@ -1283,7 +1285,7 @@ class CheckoutController extends AbstractContentElementController
         $start = $this->payments->start($placed->orderId, $now);
 
         if (PaymentStartOutcome::Redirect === $start?->outcome) {
-            return $start->url;
+            return $this->provider->to($start->url, $language);
         }
 
         if (PaymentStartOutcome::Failed === $start?->outcome) {

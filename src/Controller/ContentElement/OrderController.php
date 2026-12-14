@@ -46,6 +46,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentAttemptRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStart;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStarter;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStartOutcome;
+use Webwerkwien\ContaoConshoBundle\Payment\ProviderRedirect;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopResolver;
 use Webwerkwien\ContaoConshoBundle\Token\TokenGenerator;
@@ -131,6 +132,7 @@ class OrderController extends AbstractContentElementController
         private readonly ResponseContextAccessor $contexts,
         private readonly TokenGenerator $issuer,
         private readonly PaymentStarter $payments,
+        private readonly ProviderRedirect $provider,
         private readonly PaymentAttemptRepositoryInterface $attempts,
         private readonly OrderPageWithdrawal $withdrawal,
         private readonly OrderLinkRequest $linkRequest,
@@ -377,7 +379,7 @@ class OrderController extends AbstractContentElementController
     private function afterStart(PaymentStart|null $start, PageModel $page, Request $request, string $token, string|null $notice): never
     {
         if (PaymentStartOutcome::Redirect === $start?->outcome) {
-            throw new RedirectResponseException($start->url, Response::HTTP_SEE_OTHER);
+            throw $this->provider->to($start->url, (string) $page->language);
         }
 
         if (PaymentStartOutcome::Failed === $start?->outcome) {
@@ -457,6 +459,9 @@ class OrderController extends AbstractContentElementController
         }
 
         $state = match (true) {
+            // A notification knows no "cancelled" (NotificationResult); the
+            // return does, and the handler verified it.
+            AttemptState::Failed === $latest->state && AttemptState::Cancelled === $latest->returned => 'cancelled',
             AttemptState::Failed === $latest->state => 'failed',
             AttemptState::Cancelled === $latest->state => 'cancelled',
             AttemptState::Open === $latest->state && AttemptState::Succeeded === $latest->returned => 'reported',

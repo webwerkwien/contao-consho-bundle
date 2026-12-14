@@ -5,6 +5,18 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.17] – 2026-12-14
+
+### Fixed
+
+- The way to the payment provider works with a content security policy that says `form-action 'self'`. Until now
+  Chromium-based browsers dropped the redirect after "Buy now", "Try again" and a change of payment method without a
+  word, and the buyer stayed on the page with the order already placed. A short page of the shop now leads on to the
+  provider, without JavaScript and with a link in case the browser stays there. The policy and the payment modules
+  need no change. The page is `consho/provider_redirect.html.twig`, its texts are under `CONSHO.providerRedirect`.
+- A payment the buyer cancelled at the provider reads as cancelled on the order page, no longer as failed, also where
+  the provider's notification arrives as well.
+
 ## [0.9.16] – 2026-12-13
 
 ### Changed

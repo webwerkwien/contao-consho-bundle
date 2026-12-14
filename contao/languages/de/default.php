@@ -1271,6 +1271,12 @@ $GLOBALS['TL_LANG']['CONSHO']['orderPage']['online'] = [
     'chargedBack' => 'Die Zahlung wurde von Ihrer Bank zurückgebucht. Der offene Betrag kann erneut bezahlt werden.',
     'payAgain' => 'Jetzt bezahlen',
 ];
+// Between the buy button and the payment provider (ProviderRedirect).
+$GLOBALS['TL_LANG']['CONSHO']['providerRedirect'] = [
+    'title' => 'Weiterleitung zur Bezahlung',
+    'text' => 'Weiterleitung zum Zahlungsanbieter …',
+    'link' => 'Weiter zur Bezahlung',
+];
 $GLOBALS['TL_LANG']['CONSHO']['invoice']['regenerated'] = 'Neu erzeugt aus den gespeicherten Rechnungsdaten. Die beim Ausstellen abgelegte Datei war nicht verfügbar oder stimmte nicht mit ihrer Prüfsumme überein.';
 $GLOBALS['TL_LANG']['CONSHO']['invoiceArchiveFolder']['missing'] = 'ist nicht gewählt oder existiert nicht mehr';
 $GLOBALS['TL_LANG']['CONSHO']['invoiceArchiveFolder']['public'] = 'ist öffentlich (über „%s")';

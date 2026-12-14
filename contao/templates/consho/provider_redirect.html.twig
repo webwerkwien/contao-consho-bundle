@@ -1,0 +1,36 @@
+{#
+    Between the buy button and the payment provider (ProviderRedirect): a
+    complete page of its own, shown for a moment.
+
+    The refresh does the work. Keep it, and keep the link a link: a form here
+    would be stopped by the same `form-action` this page exists for. The
+    styles are optional — a policy without inline styles drops them and the
+    page still works.
+
+    The referrer is switched off here and not by a response header, which
+    Contao replaces with the site's own: the order page carries its view token
+    in the address, and that stays in the shop whatever the site has set.
+
+    Variables: url (the provider's address), language (of the page).
+#}
+<!DOCTYPE html>
+<html lang="{{ language }}">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex">
+    <meta name="referrer" content="no-referrer">
+    <meta http-equiv="refresh" content="0; url={{ url }}">
+    <title>{{ 'CONSHO.providerRedirect.title'|trans({}, 'contao_default') }}</title>
+    <style>
+        :root { color-scheme: light dark; }
+        body { margin: 0; min-height: 100vh; display: grid; place-content: center; padding: 1rem; font: 1.125rem/1.5 system-ui, sans-serif; text-align: center; }
+    </style>
+</head>
+<body>
+    <main class="consho-provider-redirect">
+        <p>{{ 'CONSHO.providerRedirect.text'|trans({}, 'contao_default') }}</p>
+        <p><a href="{{ url }}">{{ 'CONSHO.providerRedirect.link'|trans({}, 'contao_default') }}</a></p>
+    </main>
+</body>
+</html>

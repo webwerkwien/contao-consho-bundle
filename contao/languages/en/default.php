@@ -1257,6 +1257,12 @@ $GLOBALS['TL_LANG']['CONSHO']['orderPage']['online'] = [
     'chargedBack' => 'Your bank charged the payment back. The open amount can be paid again.',
     'payAgain' => 'Pay now',
 ];
+// Between the buy button and the payment provider (ProviderRedirect).
+$GLOBALS['TL_LANG']['CONSHO']['providerRedirect'] = [
+    'title' => 'Redirecting to payment',
+    'text' => 'Redirecting to the payment provider …',
+    'link' => 'Continue to payment',
+];
 $GLOBALS['TL_LANG']['CONSHO']['invoice']['regenerated'] = 'Regenerated from the stored invoice data. The file archived at issue was unavailable or did not match its checksum.';
 $GLOBALS['TL_LANG']['CONSHO']['invoiceArchiveFolder']['missing'] = 'is not selected or no longer exists';
 $GLOBALS['TL_LANG']['CONSHO']['invoiceArchiveFolder']['public'] = 'is public (through "%s")';

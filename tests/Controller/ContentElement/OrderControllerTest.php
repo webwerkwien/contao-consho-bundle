@@ -19,6 +19,8 @@ use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use PHPUnit\Framework\MockObject\MockObject;
 use PHPUnit\Framework\TestCase;
+use Twig\Loader\ArrayLoader;
+use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
@@ -48,6 +50,7 @@ use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Payment\AttemptState;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentAttempt;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStart;
+use Webwerkwien\ContaoConshoBundle\Payment\ProviderRedirect;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStarter;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\InMemoryPaymentAttempts;
@@ -544,8 +547,7 @@ class OrderControllerTest extends TestCase
 
         $redirect = $this->post(['consho_order_action' => 'change', 'method' => '3', 'consho_confirm' => '1']);
 
-        self::assertInstanceOf(RedirectResponseException::class, $redirect);
-        self::assertSame('https://anbieter.test/pay', $redirect->getResponse()->headers->get('Location'));
+        $this->assertLeadsToProvider($redirect);
     }
 
     public function testScheitertDerStartSagtDieSeiteEs(): void
@@ -569,8 +571,19 @@ class OrderControllerTest extends TestCase
         self::assertSame(self::URL.'?consho_order='.$this->token, $refused->getResponse()->headers->get('Location'));
 
         $started = $this->post(['consho_order_action' => 'retry']);
-        self::assertInstanceOf(RedirectResponseException::class, $started);
-        self::assertSame('https://anbieter.test/pay', $started->getResponse()->headers->get('Location'));
+        $this->assertLeadsToProvider($started);
+    }
+
+    /**
+     * By a page of the shop and not by a 303: `form-action 'self'` stops a
+     * redirect that leaves the site after a form.
+     */
+    private function assertLeadsToProvider(\Throwable|null $thrown): void
+    {
+        self::assertInstanceOf(ResponseException::class, $thrown);
+        self::assertNotInstanceOf(RedirectResponseException::class, $thrown);
+        self::assertSame(200, $thrown->getResponse()->getStatusCode());
+        self::assertStringEndsWith(' https://anbieter.test/pay', (string) $thrown->getResponse()->getContent());
     }
 
     /**
@@ -586,6 +599,10 @@ class OrderControllerTest extends TestCase
         yield 'Rückkehr belegt, Meldung ausständig' => [AttemptState::Open, AttemptState::Succeeded, 'reported', false];
         yield 'fehlgeschlagen' => [AttemptState::Failed, null, 'failed', true];
         yield 'abgebrochen' => [AttemptState::Cancelled, AttemptState::Cancelled, 'cancelled', true];
+        // The notification came first and can only say "failed"; the return
+        // named the buyer's cancelling.
+        yield 'abgebrochen, Meldung sagt fehlgeschlagen' => [AttemptState::Failed, AttemptState::Cancelled, 'cancelled', true];
+        yield 'Rückkehr und Meldung fehlgeschlagen' => [AttemptState::Failed, AttemptState::Failed, 'failed', true];
         yield 'Vorkasse wartet auf die Überweisung' => [AttemptState::Pending, null, null, false];
     }
 
@@ -1040,6 +1057,7 @@ class OrderControllerTest extends TestCase
             $contexts,
             new TokenGenerator($tokens),
             $this->payments,
+            new ProviderRedirect(new Environment(new ArrayLoader([ProviderRedirect::TEMPLATE => '{{ language }} {{ url }}']))),
             $this->attempts,
             $this->withdrawal(),
             $this->linkRequest,
