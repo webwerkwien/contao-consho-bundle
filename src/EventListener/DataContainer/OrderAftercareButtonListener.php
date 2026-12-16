@@ -5,6 +5,8 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 use Contao\CoreBundle\DataContainer\DataContainerOperation;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Doctrine\DBAL\Connection;
+use Symfony\Bundle\SecurityBundle\Security;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * The withdrawal and complaint buttons in the order list (D-3, F13).
@@ -28,8 +30,10 @@ class OrderAftercareButtonListener
     /** @var array<string, array<int, true>> */
     private array $orders = [];
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly Security $security,
+    ) {
     }
 
     #[AsCallback(table: 'tl_consho_order', target: 'list.operations.withdrawals.button')]
@@ -46,6 +50,16 @@ class OrderAftercareButtonListener
     public function complaints(DataContainerOperation $operation): void
     {
         if ($this->has('tl_consho_complaint', $operation)) {
+            return;
+        }
+
+        // Block Rechte, RM3: recording a complaint is after-sales work.
+        // Without the permission the empty glass stays, without a link.
+        if (!(new AfterSalesPermission($this->security))->isGranted()) {
+            $operation->disable();
+            $operation['icon'] = self::COMPLAINT_ICON_NONE;
+            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_order']['complaintsNoneLocked'] ?? null);
+
             return;
         }
 

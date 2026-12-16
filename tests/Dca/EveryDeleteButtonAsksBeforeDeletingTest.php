@@ -716,6 +716,9 @@ class EveryDeleteButtonAsksBeforeDeletingTest extends TestCase
         $GLOBALS['TL_DCA']['tl_page']['palettes']['root'] = '{title_legend},title,alias;';
         $GLOBALS['TL_DCA']['tl_page']['palettes']['rootfallback'] = '{title_legend},title,alias;';
         $GLOBALS['TL_DCA']['tl_module']['palettes']['registration'] = '{title_legend},name,type;{email_legend},reg_activate;';
+        $GLOBALS['TL_DCA']['tl_user']['palettes']['extend'] = '{name_legend},username,name;{modules_legend},modules;';
+        $GLOBALS['TL_DCA']['tl_user']['palettes']['custom'] = '{name_legend},username,name;{modules_legend},modules;';
+        $GLOBALS['TL_DCA']['tl_user_group']['palettes']['default'] = '{title_legend},name;{modules_legend},modules;';
 
         require $file;
 

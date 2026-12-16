@@ -34,6 +34,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentState;
 use Webwerkwien\ContaoConshoBundle\Pricing\ArticleTreeInterface;
 use Webwerkwien\ContaoConshoBundle\Pricing\CartLinePriceSource;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquency;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLineTerms;
@@ -50,6 +51,8 @@ use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
  */
 final class SubscriptionCancelBackendControllerTest extends TestCase
 {
+    private bool $afterSales = true;
+
     use TaxFixture;
 
     private Connection $connection;
@@ -341,8 +344,8 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
         $requests->push($request);
 
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static fn (mixed $attribute, mixed $subject = null): bool => $granted
-            && ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute && 'consho_subscription' === $subject);
+        $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (mixed $attribute, mixed $subject = null): bool => $granted
+            && ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute && 'consho_subscription' === $subject, $this->afterSales));
         $security->method('getUser')->willReturn(new InMemoryUser('k.admin', null));
 
         $messages = &$this->messages;
@@ -421,5 +424,26 @@ final class SubscriptionCancelBackendControllerTest extends TestCase
         });
 
         return $dc;
+    }
+
+    /**
+     * Block Rechte, RM1: cancelling needs the permission "After-sales", not
+     * only the module.
+     */
+    public function testOhneAfterSalesRechtNichts(): void
+    {
+        $this->afterSales = false;
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller($this->get())($this->dc());
+    }
+
+    /**
+     * The permission "After-sales" (block Rechte) as $this->afterSales says;
+     * every other attribute as the test's own callback decides.
+     */
+    private static function withAfterSales(\Closure $granted, bool $afterSales): \Closure
+    {
+        return static fn (mixed $attribute, mixed $subject = null): bool => AfterSalesPermission::ATTRIBUTE === $attribute ? $afterSales : $granted($attribute, $subject);
     }
 }

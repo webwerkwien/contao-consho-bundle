@@ -25,6 +25,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
@@ -39,6 +40,8 @@ use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalWindowReader;
  */
 final class WithdrawalCaptureBackendControllerTest extends TestCase
 {
+    private bool $afterSales = true;
+
     private Connection $connection;
 
     /** @var list<array{string, string}> */
@@ -244,11 +247,11 @@ final class WithdrawalCaptureBackendControllerTest extends TestCase
         // Granted only as the order's update — a read permission or another
         // table does not record.
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static fn (string $attribute, mixed $subject): bool => $granted
+        $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (string $attribute, mixed $subject): bool => $granted
             && ContaoCorePermissions::DC_PREFIX.'tl_consho_order' === $attribute
             && $subject instanceof UpdateAction
             && 'tl_consho_order' === $subject->getDataSource()
-            && '7' === (string) $subject->getCurrentId());
+            && '7' === (string) $subject->getCurrentId(), $this->afterSales));
 
         $messages = &$this->messages;
         $message = $this->createMock(Adapter::class);
@@ -312,5 +315,26 @@ final class WithdrawalCaptureBackendControllerTest extends TestCase
         $dc->method('__get')->willReturnCallback(static fn (string $key): mixed => 'id' === $key ? 7 : null);
 
         return $dc;
+    }
+
+    /**
+     * Block Rechte, RM1: recording a withdrawal by hand needs the permission
+     * "After-sales" besides the right to edit the order.
+     */
+    public function testOhneAfterSalesRechtNichts(): void
+    {
+        $this->afterSales = false;
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller(Request::create('/contao?key=captureWithdrawal&id=7'))($this->dc());
+    }
+
+    /**
+     * The permission "After-sales" (block Rechte) as $this->afterSales says;
+     * every other attribute as the test's own callback decides.
+     */
+    private static function withAfterSales(\Closure $granted, bool $afterSales): \Closure
+    {
+        return static fn (mixed $attribute, mixed $subject = null): bool => AfterSalesPermission::ATTRIBUTE === $attribute ? $afterSales : $granted($attribute, $subject);
     }
 }

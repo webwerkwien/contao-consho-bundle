@@ -19,6 +19,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationDecision;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\DecisionResendBackendController;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -27,6 +28,8 @@ use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
  */
 final class DecisionResendBackendControllerTest extends TestCase
 {
+    private bool $afterSales = true;
+
     private Connection $connection;
 
     /** @var list<array{string, string}> */
@@ -98,7 +101,7 @@ final class DecisionResendBackendControllerTest extends TestCase
         $requests->push($request);
 
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static fn (mixed $attribute): bool => $granted && ContaoCorePermissions::DC_PREFIX.'tl_consho_cancellation' === $attribute);
+        $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (mixed $attribute): bool => $granted && ContaoCorePermissions::DC_PREFIX.'tl_consho_cancellation' === $attribute, $this->afterSales));
 
         $messages = &$this->messages;
         $message = $this->createMock(Adapter::class);
@@ -132,5 +135,26 @@ final class DecisionResendBackendControllerTest extends TestCase
         $dc->method('__get')->willReturnCallback(static fn (string $key): mixed => 'id' === $key ? 5 : null);
 
         return $dc;
+    }
+
+    /**
+     * Block Rechte, RM1: resending a cancellation's decision is after-sales
+     * work; the right to update the cancellation alone no longer does.
+     */
+    public function testOhneAfterSalesRechtNichts(): void
+    {
+        $this->afterSales = false;
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller(Request::create('/contao?key=resendDecision&id=5', 'POST'), true)->resend($this->dc());
+    }
+
+    /**
+     * The permission "After-sales" (block Rechte) as $this->afterSales says;
+     * every other attribute as the test's own callback decides.
+     */
+    private static function withAfterSales(\Closure $granted, bool $afterSales): \Closure
+    {
+        return static fn (mixed $attribute, mixed $subject = null): bool => AfterSalesPermission::ATTRIBUTE === $attribute ? $afterSales : $granted($attribute, $subject);
     }
 }

@@ -7,7 +7,9 @@ use Contao\DataContainer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\SecurityBundle\Security;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\OrderAftercareButtonListener;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -38,7 +40,7 @@ final class OrderAftercareButtonListenerTest extends TestCase
 
     public function testWiderrufNurBeiEinemWiderrufAnwaehlbar(): void
     {
-        $listener = new OrderAftercareButtonListener($this->connection);
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
 
         $with = $this->operation('withdrawals', 'undo.svg', 7);
         $listener->withdrawals($with);
@@ -88,7 +90,7 @@ final class OrderAftercareButtonListenerTest extends TestCase
 
     public function testReklamationOhneEintragGrauAberErfassbar(): void
     {
-        $listener = new OrderAftercareButtonListener($this->connection);
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
 
         $with = $this->operation('complaints', 'bundles/contaoconsho/icons/complaints.svg', 8);
         $listener->complaints($with);
@@ -105,9 +107,31 @@ final class OrderAftercareButtonListenerTest extends TestCase
         self::assertFileExists(__DIR__.'/../../../public/icons/complaints.svg');
     }
 
+    /**
+     * Block Rechte, RM3: without the permission "After-sales" the first
+     * complaint cannot be recorded — the empty glass stays, without a link
+     * and with a title that says why; existing complaints stay reachable.
+     */
+    public function testReklamationOhneAfterSalesRechtNichtErfassbar(): void
+    {
+        $GLOBALS['TL_LANG']['tl_consho_order']['complaintsNoneLocked'] = 'keine, gesperrt';
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales(false));
+
+        $without = $this->operation('complaints', 'bundles/contaoconsho/icons/complaints.svg', 7);
+        $listener->complaints($without);
+        self::assertSame(OrderAftercareButtonListener::COMPLAINT_ICON_NONE, $without['icon']);
+        self::assertFalse(isset($without['href']), 'kein Link zum Anlegen');
+        self::assertSame('keine, gesperrt', $without['title']);
+        self::assertStringNotContainsString('consho-operation--create', (string) $without['attributes']);
+
+        $with = $this->operation('complaints', 'bundles/contaoconsho/icons/complaints.svg', 8);
+        $listener->complaints($with);
+        self::assertSame('table=tl_consho_complaint', $with['href'], 'vorhandene ansehen bleibt');
+    }
+
     public function testEineAbfrageJeTabelleNichtJeZeile(): void
     {
-        $listener = new OrderAftercareButtonListener($this->connection);
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
         $listener->withdrawals($this->operation('withdrawals', 'undo.svg', 7));
 
         $this->connection->insert('tl_consho_withdrawal', ['pid' => 9]);
@@ -122,5 +146,17 @@ final class OrderAftercareButtonListenerTest extends TestCase
         $table = 'withdrawals' === $name ? 'tl_consho_withdrawal' : 'tl_consho_complaint';
 
         return new DataContainerOperation($name, ['href' => 'table='.$table, 'icon' => $icon, 'label' => [$name, '%s']], ['id' => $orderId], $this->createStub(DataContainer::class));
+    }
+
+    /**
+     * Security that grants the permission "After-sales" (block Rechte) as
+     * asked, and everything else.
+     */
+    private function afterSales(bool $granted = true): Security
+    {
+        $security = $this->createStub(Security::class);
+        $security->method('isGranted')->willReturnCallback(static fn (string $attribute): bool => AfterSalesPermission::ATTRIBUTE !== $attribute || $granted);
+
+        return $security;
     }
 }

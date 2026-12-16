@@ -24,6 +24,7 @@ use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Complaint\ComplaintDeliveryDates;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineType;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ProcessingResult;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ValueCompensation;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalAssignment;
@@ -94,7 +95,7 @@ final class WithdrawalBackendController
         }
 
         // Every action changes the order's balance — an update of the order.
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order)) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 
@@ -214,7 +215,7 @@ final class WithdrawalBackendController
      */
     private function unassigned(array $withdrawal): string
     {
-        if (!$this->security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'consho_withdrawal')) {
+        if (!$this->security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'consho_withdrawal') || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

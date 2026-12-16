@@ -35,6 +35,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlers;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
@@ -153,6 +154,29 @@ final class MoneyFlowBackendControllerTest extends TestCase
         self::assertStringContainsString('href="/contao?do=consho_order&amp;table=tl_consho_payment&amp;act=edit&amp;id=9"', $html, 'not locked');
         self::assertStringContainsString('href="/contao?do=consho_order&amp;table=tl_consho_payment&amp;act=create&amp;mode=2&amp;pid=1" class="header_new">Zahlung erfassen</a>', $html);
         self::assertStringNotContainsString('Zahlungsliste', $html);
+    }
+
+    /**
+     * Block Rechte, RM3: without the permission "After-sales" the money
+     * operations are greyed without a link — or left out where Contao has no
+     * disabled icon; editing, deleting and details stay as they were.
+     */
+    public function testOhneAfterSalesRechtSindDieGeldoperationenAusgegraut(): void
+    {
+        $this->connection->insert('tl_consho_payment', ['id' => 8, 'pid' => 1, 'amount' => '-5.0000', 'method' => 'refund', 'refundOf' => 5, 'payoutState' => 'failed', 'receivedAt' => 300]);
+        $this->connection->insert('tl_consho_payment', ['id' => 9, 'pid' => 1, 'amount' => '20.0000', 'method' => 'Überweisung', 'receivedAt' => 200]);
+
+        $html = $this->controller(Request::create('/contao?do=consho_order&key=moneyFlows&id=1'), afterSales: false)($this->dc());
+
+        self::assertStringNotContainsString('key=refundPayment', $html);
+        self::assertStringContainsString('<img src="undo--disabled.svg"', $html, 'Erstatten ausgegraut');
+        self::assertStringNotContainsString('key=refundRetry', $html);
+        self::assertStringNotContainsString('sync', $html, 'Erneut auszahlen ohne ausgegrautes Symbol: weggelassen');
+        self::assertStringContainsString('act=edit&amp;id=9"', $html, 'bearbeiten bleibt');
+        self::assertStringContainsString('act=show&amp;id=5"', $html, 'ansehen bleibt');
+
+        $granted = $this->controller(Request::create('/contao?do=consho_order&key=moneyFlows&id=1'))($this->dc());
+        self::assertStringContainsString('key=refundRetry&amp;id=8"', $granted, 'Gegenprobe: mit dem Recht angeboten');
     }
 
     /**
@@ -428,7 +452,7 @@ final class MoneyFlowBackendControllerTest extends TestCase
         }
     }
 
-    private function controller(Request $request, bool $order = true, bool $payments = true): MoneyFlowBackendController
+    private function controller(Request $request, bool $order = true, bool $payments = true, bool $afterSales = true): MoneyFlowBackendController
     {
         $requests = new RequestStack();
         $requests->push($request);
@@ -437,6 +461,7 @@ final class MoneyFlowBackendControllerTest extends TestCase
         $security->method('isGranted')->willReturnCallback(static fn (mixed $attribute): bool => match ($attribute) {
             ContaoCorePermissions::DC_PREFIX.'tl_consho_order' => $order,
             ContaoCorePermissions::DC_PREFIX.'tl_consho_payment' => $payments,
+            AfterSalesPermission::ATTRIBUTE => $afterSales,
             default => false,
         });
 

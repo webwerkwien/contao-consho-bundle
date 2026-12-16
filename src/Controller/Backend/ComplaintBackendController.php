@@ -27,6 +27,7 @@ use Webwerkwien\ContaoConshoBundle\Complaint\ComplaintProcessing;
 use Webwerkwien\ContaoConshoBundle\Complaint\ReplacementDelivery;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ProcessingResult;
 
 /**
@@ -74,7 +75,7 @@ final class ComplaintBackendController
             throw new NotFoundHttpException();
         }
 
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order)) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

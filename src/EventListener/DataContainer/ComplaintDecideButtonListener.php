@@ -4,8 +4,10 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 
 use Contao\CoreBundle\DataContainer\DataContainerOperation;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * "Weiter zur Entscheidung" above a complaint's items: back to "Reklamation
@@ -18,6 +20,7 @@ final class ComplaintDecideButtonListener
     public function __construct(
         private readonly RequestStack $requests,
         private readonly UrlGeneratorInterface $router,
+        private readonly Security $security,
     ) {
     }
 
@@ -27,7 +30,9 @@ final class ComplaintDecideButtonListener
         $query = $this->requests->getCurrentRequest()?->query;
         $complaint = (int) $query?->get('id');
 
-        if (null === $query || $complaint < 1) {
+        // Without the permission "After-sales" the decision page answers 403
+        // (block Rechte, RM3): no way there.
+        if (null === $query || $complaint < 1 || !(new AfterSalesPermission($this->security))->isGranted()) {
             $operation->hide();
 
             return;

@@ -90,7 +90,13 @@ class FieldLabelsTest extends TestCase
         $core = __DIR__.'/../../vendor/contao/core-bundle/contao/dca/'.$table.'.php';
         $own = [];
 
-        if (is_file($core)) {
+        if (\in_array($table, ['tl_user', 'tl_user_group'], true)) {
+            // Contao's user tables read the container and several globals
+            // while loading. A stub with the palettes Consho extends will do:
+            // only the fields Consho adds are checked anyway.
+            $palette = '{modules_legend},modules;';
+            $GLOBALS['TL_DCA'][$table]['palettes'] = ['__selector__' => [], 'default' => $palette, 'extend' => $palette, 'custom' => $palette];
+        } elseif (is_file($core)) {
             require $core;
             $own = array_keys($GLOBALS['TL_DCA'][$table]['fields'] ?? []);
         }

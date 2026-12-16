@@ -21,6 +21,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Security\Csrf\CsrfToken;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationDecision;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * "Entscheidung erneut senden" at a cancellation (E10).
@@ -63,7 +64,7 @@ final class DecisionResendBackendController
             throw new NotFoundHttpException();
         }
 
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_cancellation', new UpdateAction('tl_consho_cancellation', $row))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_cancellation', new UpdateAction('tl_consho_cancellation', $row)) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

@@ -32,6 +32,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * The refund operations at a payment row (block Zahlung Mollie, 4.4):
@@ -53,7 +54,8 @@ use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
  * Every page is a GET and every action a POST with Contao's request token,
  * as at "Zahlungsziel verschieben". The confirmation is a page, not a
  * browser dialog. Permission (R5): whoever may change the order's payments
- * — create a row for "Erstatten", update the row for the other two.
+ * — create a row for "Erstatten", update the row for the other two — and
+ * holds the permission "After-sales" (block Rechte, RM1).
  *
  * Public, because Backend::getBackendModule() fetches it through
  * System::importStatic(), which only finds public services.
@@ -85,7 +87,7 @@ final class PaymentRefundBackendController
     {
         [$row, $order] = $this->load($dc);
 
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new CreateAction('tl_consho_payment', ['pid' => (int) $order['id']]))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new CreateAction('tl_consho_payment', ['pid' => (int) $order['id']])) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 
@@ -253,7 +255,7 @@ final class PaymentRefundBackendController
     {
         [$row, $order] = $this->load($dc);
 
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new CreateAction('tl_consho_payment', ['pid' => (int) $order['id']]))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new CreateAction('tl_consho_payment', ['pid' => (int) $order['id']])) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 
@@ -355,7 +357,7 @@ final class PaymentRefundBackendController
 
         // No new values: a refund row is locked (lockedAt), and an update that
         // names values would be refused by the locked-record voter for each.
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new UpdateAction('tl_consho_payment', $row))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new UpdateAction('tl_consho_payment', $row)) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

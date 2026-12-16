@@ -5,6 +5,26 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.19] – 2026-12-16
+
+### Before updating
+
+- Run `contao:migrate` afterwards. A migration adds the new permission "After-sales" to users and user groups and
+  grants it once to everyone who could already do that work: groups and users with their own rights that may edit
+  orders, or that have one of the modules subscriptions, withdrawals, complaints or vouchers. Nobody loses a
+  function with the update; narrow the permission down afterwards under "Consho permissions" in the user groups.
+
+### Added
+
+- A permission "After-sales" at users and user groups ("Consho permissions"). It covers everything that changes
+  money or a contract after the purchase: refunds on every path (the refund dialog, "Pay out again", "Settled by hand",
+  "Correct", and the refunds of withdrawals and complaints), deciding and recording withdrawals, recording and
+  deciding complaints, cancelling and pausing subscriptions, deciding a customer's cancellation and resending that
+  decision, and lowering a voucher balance. Raising a balance stays with administrators. Without the permission
+  these pages answer "access denied", the decision of a cancellation stays read-only, and the buttons are greyed
+  out, or left out where Contao has no greyed icon for them. Viewing orders, payments, withdrawals, complaints,
+  subscriptions and vouchers stays as it was (Block Rechte).
+
 ## [0.9.18] – 2026-12-16
 
 ### Added

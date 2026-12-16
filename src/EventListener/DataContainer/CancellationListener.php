@@ -7,6 +7,7 @@ use Contao\DataContainer;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\Console\ConsoleEvents;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
@@ -14,6 +15,7 @@ use Symfony\Component\EventDispatcher\Attribute\AsEventListener;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpKernel\KernelEvents;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationDecision;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * The back-end mask of a cancellation (Abo-7, P57).
@@ -29,6 +31,10 @@ use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationDecision;
  * state.save: accepted needs an end of contract, rejected needs a reason.
  * effectiveAt.save: not before the cancellation arrived — from receipt on
  * ("fristlos") is a decision the operator may take, earlier is a typo.
+ *
+ * Deciding is after-sales work (block Rechte, RM1): without the permission
+ * "After-sales" the decision stays read-only as well, and onsubmit applies
+ * nothing.
  *
  * onsubmit: CancellationDecision applies it once and mails the customer —
  * after Contao's transaction where "Mehrere bearbeiten" opened one (see
@@ -51,6 +57,7 @@ class CancellationListener
     public function __construct(
         private readonly Connection $connection,
         private readonly RequestStack $requests,
+        private readonly Security $security,
         #[AutowireServiceClosure(CancellationDecision::class)]
         private readonly \Closure $decision,
         #[Autowire(service: 'monolog.logger.contao.error')]
@@ -65,7 +72,7 @@ class CancellationListener
 
         $id = null === $dc ? 0 : (int) $dc->id;
         $row = $id < 1 ? false : $this->connection->fetchAssociative('SELECT kind, decidedAt FROM tl_consho_cancellation WHERE id = ?', [$id]);
-        $pending = false !== $row && CancellationDecision::isPending($row);
+        $pending = false !== $row && CancellationDecision::isPending($row) && $this->mayDecide();
 
         foreach ($GLOBALS['TL_DCA']['tl_consho_cancellation']['fields'] as $name => $field) {
             if (isset($field['inputType']) && (!$pending || !\in_array($name, self::DECISION, true))) {
@@ -128,7 +135,7 @@ class CancellationListener
     {
         $id = (int) $dc->id;
 
-        if ($id < 1) {
+        if ($id < 1 || !$this->mayDecide()) {
             return;
         }
 
@@ -139,6 +146,11 @@ class CancellationListener
         }
 
         ($this->decision)()->apply($id, time());
+    }
+
+    private function mayDecide(): bool
+    {
+        return (new AfterSalesPermission($this->security))->isGranted();
     }
 
     /**

@@ -37,6 +37,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundResult;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 
@@ -58,6 +59,8 @@ final class PaymentRefundBackendControllerTest extends TestCase
 
     /** @var list<mixed> what the permission checks were asked about */
     private array $subjects = [];
+
+    private bool $afterSales = true;
 
     /** @var (\Closure(): void)|null what another operator does while the order is locked */
     private \Closure|null $onLock = null;
@@ -324,6 +327,29 @@ final class PaymentRefundBackendControllerTest extends TestCase
         return $this->subjects[0] ?? null;
     }
 
+    /**
+     * Block Rechte, RM1: every way of paying back also needs the permission
+     * "After-sales" — the right to change payments alone no longer does.
+     */
+    public function testOhneAfterSalesRechtWirdNichtsErstattetOderKorrigiert(): void
+    {
+        $this->afterSales = false;
+        $this->connection->insert('tl_consho_payment', ['id' => 7, 'pid' => 1, 'amount' => '-10.0000', 'method' => 'refund', 'refundOf' => 5, 'payoutState' => 'failed']);
+        $rows = $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment');
+
+        foreach (['refund' => [5, 'refundPayment'], 'correct' => [5, 'correctPayment'], 'retry' => [7, 'refundRetry'], 'manual' => [7, 'refundManual']] as $method => [$id, $key]) {
+            try {
+                $this->controller($this->post($key, []))->{$method}($this->dc($id));
+                self::fail($method.': verweigert erwartet');
+            } catch (AccessDeniedHttpException) {
+            }
+        }
+
+        self::assertSame('failed', $this->connection->fetchOne('SELECT payoutState FROM tl_consho_payment WHERE id = 7'));
+        self::assertSame([], $this->card->refunds);
+        self::assertSame($rows, $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment'), 'keine neue Zeile');
+    }
+
     public function testErneutAuszahlenUndVonHandErledigtBrauchenDasRecht(): void
     {
         $this->connection->insert('tl_consho_payment', ['id' => 7, 'pid' => 1, 'amount' => '-10.0000', 'method' => 'refund', 'refundOf' => 5, 'payoutState' => 'failed']);
@@ -508,7 +534,12 @@ final class PaymentRefundBackendControllerTest extends TestCase
 
         $subjects = &$this->subjects;
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static function (mixed $attribute, mixed $subject = null) use ($granted, &$subjects): bool {
+        $afterSales = $this->afterSales;
+        $security->method('isGranted')->willReturnCallback(static function (mixed $attribute, mixed $subject = null) use ($granted, $afterSales, &$subjects): bool {
+            if (AfterSalesPermission::ATTRIBUTE === $attribute) {
+                return $afterSales;
+            }
+
             $subjects[] = $subject;
 
             return $granted && ContaoCorePermissions::DC_PREFIX.'tl_consho_payment' === $attribute;

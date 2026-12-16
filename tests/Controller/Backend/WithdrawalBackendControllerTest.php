@@ -32,6 +32,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderStatusAdvancer;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalProcessing;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ValueCompensation;
@@ -55,6 +56,8 @@ use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
  */
 final class WithdrawalBackendControllerTest extends TestCase
 {
+    private bool $afterSales = true;
+
     private const RECEIVED = 1_790_000_000;
 
     private Connection $connection;
@@ -291,7 +294,7 @@ final class WithdrawalBackendControllerTest extends TestCase
         $this->unassignedWithdrawal('WEB-00077');
 
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static fn (string $attribute): bool => ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute);
+        $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (string $attribute): bool => ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute, $this->afterSales));
 
         $this->redirectOf(fn () => $this->controller(Request::create('/contao?key=processWithdrawal&id=1', 'POST', ['consho_action' => 'assign', 'orderNumber' => 'WEB-00077']), security: $security)($this->dc()));
 
@@ -323,6 +326,17 @@ final class WithdrawalBackendControllerTest extends TestCase
         self::assertStringNotContainsString('value="assign"', $html);
         self::assertStringNotContainsString('value="dismiss"', $html);
         self::assertStringNotContainsString('Ordnen Sie ihn der Bestellung zu', $html, 'kein Auftrag mehr, der nicht mehr geht');
+    }
+
+    /** Block Rechte, RM1: assigning or dismissing one without an order is after-sales work too. */
+    public function testOhneAfterSalesRechtKeinZugangZumNichtZugeordneten(): void
+    {
+        $this->unassignedWithdrawal('X');
+        $this->afterSales = false;
+
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller(Request::create('/contao?key=processWithdrawal&id=1'))($this->dc());
     }
 
     /** A4: whoever may not open the withdrawals does not see one without an order either. */
@@ -542,7 +556,7 @@ final class WithdrawalBackendControllerTest extends TestCase
 
         if (null === $security) {
             $security = $this->createMock(Security::class);
-            $security->method('isGranted')->willReturn($granted);
+            $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (): bool => $granted, $this->afterSales));
         }
 
         $messages = &$this->messages;
@@ -627,5 +641,26 @@ final class WithdrawalBackendControllerTest extends TestCase
         $dc->method('__get')->willReturnCallback(static fn (string $key): mixed => 'id' === $key ? 1 : null);
 
         return $dc;
+    }
+
+    /**
+     * Block Rechte, RM1: deciding, assigning and refunding a withdrawal need
+     * the permission "After-sales" besides the right to edit the order.
+     */
+    public function testOhneAfterSalesRechtNichts(): void
+    {
+        $this->afterSales = false;
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller(Request::create('/contao?key=processWithdrawal&id=1'))($this->dc());
+    }
+
+    /**
+     * The permission "After-sales" (block Rechte) as $this->afterSales says;
+     * every other attribute as the test's own callback decides.
+     */
+    private static function withAfterSales(\Closure $granted, bool $afterSales): \Closure
+    {
+        return static fn (mixed $attribute, mixed $subject = null): bool => AfterSalesPermission::ATTRIBUTE === $attribute ? $afterSales : $granted($attribute, $subject);
     }
 }

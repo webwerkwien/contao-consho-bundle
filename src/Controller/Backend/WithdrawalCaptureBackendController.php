@@ -22,6 +22,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\DbalWithdrawalRepository;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalDeclaration;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalOutcome;
@@ -80,7 +81,7 @@ final class WithdrawalCaptureBackendController
             throw new NotFoundHttpException();
         }
 
-        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order))) {
+        if (!$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order)) || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

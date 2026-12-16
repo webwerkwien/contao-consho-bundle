@@ -21,6 +21,7 @@ use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopCurrencies;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherBalanceTooLow;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherBookingType;
@@ -120,6 +121,14 @@ final class VoucherBackendController
         }
 
         $this->denyUnlessAllowed();
+
+        // Lowering a balance takes money from the customer: the permission
+        // "After-sales" (block Rechte, RM1). Raising it is the administrator's
+        // anyway, who holds every permission.
+        if (!(new AfterSalesPermission($this->security))->isGranted()) {
+            throw new AccessDeniedHttpException();
+        }
+
         $this->loadLanguage();
 
         $request = $this->requests->getCurrentRequest();

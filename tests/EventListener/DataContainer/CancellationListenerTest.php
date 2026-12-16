@@ -6,10 +6,12 @@ use Contao\DataContainer;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationDecision;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\CancellationListener;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -22,6 +24,8 @@ final class CancellationListenerTest extends TestCase
 
     /** @var list<int> */
     private array $applied = [];
+
+    private bool $afterSales = true;
 
     protected function setUp(): void
     {
@@ -175,7 +179,7 @@ final class CancellationListenerTest extends TestCase
             return true;
         });
 
-        return new CancellationListener($this->connection, $requests, static fn (): CancellationDecision => $decision);
+        return new CancellationListener($this->connection, $requests, $this->security(), static fn (): CancellationDecision => $decision);
     }
 
     /**
@@ -187,12 +191,41 @@ final class CancellationListenerTest extends TestCase
         $listener = new CancellationListener(
             $this->connection,
             new RequestStack(),
+            $this->security(),
             static fn (): CancellationDecision => throw new \LogicException('gebaut'),
         );
 
         $listener->onTerminate();
         $listener->onLoad();
         $this->addToAssertionCount(1);
+    }
+
+    /**
+     * Block Rechte, RM1: deciding a cancellation is after-sales work. Without
+     * the permission the decision is read-only like the rest, and a submit
+     * applies nothing.
+     */
+    public function testOhneAfterSalesRechtKeineEntscheidung(): void
+    {
+        $this->afterSales = false;
+        $listener = $this->listener();
+
+        $listener->onLoad($this->dc(1));
+        foreach (['state', 'effectiveAt', 'rejectReason'] as $name) {
+            $eval = $GLOBALS['TL_DCA']['tl_consho_cancellation']['fields'][$name]['eval'];
+            self::assertTrue(($eval['readonly'] ?? false) || ($eval['disabled'] ?? false), $name);
+        }
+
+        $listener->onSubmit($this->dc(1));
+        self::assertSame([], $this->applied);
+    }
+
+    private function security(): Security
+    {
+        $security = $this->createStub(Security::class);
+        $security->method('isGranted')->willReturnCallback(fn (string $attribute): bool => AfterSalesPermission::ATTRIBUTE !== $attribute || $this->afterSales);
+
+        return $security;
     }
 
     private function dc(int $id): DataContainer

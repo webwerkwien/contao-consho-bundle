@@ -86,7 +86,10 @@
                             {# The operations of the payment list that apply to this row (PaymentActions). #}
                             <td class="tl_right_nowrap" style="width:1%; vertical-align:top; white-space:nowrap">
                                 {% for a in m.actions %}
-                                    {% if a.method == 'GET' %}
+                                    {% if a.url == '' %}
+                                        {# Disabled: the greyed icon only, no link (block Rechte, RM3). #}
+                                        {{ a.icon ? a.icon|raw : a.label }}
+                                    {% elseif a.method == 'GET' %}
                                         {# The icon's alt text carries the explanation (Contao's tooltip); a title only without icon. #}
                                         <a href="{{ a.url }}"{% if not a.icon %} title="{{ a.title }}"{% endif %}>{{ a.icon ? a.icon|raw : a.label }}</a>
                                     {% else %}

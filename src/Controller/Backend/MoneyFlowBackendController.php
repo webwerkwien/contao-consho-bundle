@@ -35,6 +35,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\Refund\PaymentActions;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\UnassignedRefunds;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Security\LockedRecords;
 
 /**
@@ -80,6 +81,18 @@ final class MoneyFlowBackendController
         'correctPayment' => 'editor.svg',
         'delete' => 'delete.svg',
         'show' => 'show.svg',
+    ];
+
+    /**
+     * The money operations that need the permission "After-sales" (block
+     * Rechte, RM1); without it they are shown greyed — or, where Contao has
+     * no disabled variant of the icon, left out (RM3).
+     */
+    private const AFTER_SALES = [
+        'refundPayment' => 'undo--disabled.svg',
+        'correctPayment' => 'editor--disabled.svg',
+        'refundRetry' => null,
+        'refundManual' => null,
     ];
 
     public function __construct(
@@ -603,6 +616,11 @@ final class MoneyFlowBackendController
         $id = (int) $row['id'];
         $image = $this->framework->getAdapter(Image::class);
         $operations = $actions->of($row);
+        $afterSales = (new AfterSalesPermission($this->security))->isGranted();
+
+        if (!$afterSales) {
+            $operations = array_values(array_filter($operations, static fn (string $operation): bool => !\array_key_exists($operation, self::AFTER_SALES) || null !== self::AFTER_SALES[$operation]));
+        }
 
         if ($actions->canEdit($row) && $this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_payment', new DeleteAction('tl_consho_payment', $row))) {
             $operations[] = 'delete';
@@ -610,10 +628,15 @@ final class MoneyFlowBackendController
 
         $operations[] = 'show';
 
-        return array_map(function (string $operation) use ($payment, $id, $image): array {
+        return array_map(function (string $operation) use ($payment, $id, $image, $afterSales): array {
             $label = (string) ($payment[$operation][0] ?? $operation);
             $title = \sprintf((string) ($payment[$operation][1] ?? '%s'), $id);
             $act = \in_array($operation, ['edit', 'delete', 'show'], true);
+
+            if (!$afterSales && isset(self::AFTER_SALES[$operation])) {
+                // Greyed, without a link, as Contao draws a disabled operation.
+                return ['label' => $label, 'title' => $title, 'icon' => (string) $image->getHtml(self::AFTER_SALES[$operation], $title), 'url' => '', 'method' => '', 'confirm' => ''];
+            }
 
             return [
                 'label' => $label,

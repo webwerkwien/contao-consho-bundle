@@ -18,6 +18,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Twig\Environment;
 use Twig\Loader\FilesystemLoader;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\SubscriptionPauseBackendController;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Subscription\PauseConfirmation;
 use Webwerkwien\ContaoConshoBundle\Subscription\PauseScheduled;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
@@ -32,6 +33,8 @@ use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
  */
 final class SubscriptionPauseBackendControllerTest extends TestCase
 {
+    private bool $afterSales = true;
+
     private Connection $connection;
 
     /** @var list<array{string, string}> */
@@ -157,8 +160,8 @@ final class SubscriptionPauseBackendControllerTest extends TestCase
         // Asked for the module, not for an update of the table: that one
         // Contao denies to everybody — the table is notEditable.
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static fn (mixed $attribute, mixed $subject = null): bool => $granted
-            && ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute && 'consho_subscription' === $subject);
+        $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (mixed $attribute, mixed $subject = null): bool => $granted
+            && ContaoCorePermissions::USER_CAN_ACCESS_MODULE === $attribute && 'consho_subscription' === $subject, $this->afterSales));
 
         $messages = &$this->messages;
         $message = $this->createMock(Adapter::class);
@@ -214,5 +217,26 @@ final class SubscriptionPauseBackendControllerTest extends TestCase
         });
 
         return $dc;
+    }
+
+    /**
+     * Block Rechte, RM1: pausing needs the permission "After-sales", not only
+     * the module.
+     */
+    public function testOhneAfterSalesRechtNichts(): void
+    {
+        $this->afterSales = false;
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller(Request::create('/contao?do=consho_subscription&key=pauseSubscription&id=1'))($this->dc());
+    }
+
+    /**
+     * The permission "After-sales" (block Rechte) as $this->afterSales says;
+     * every other attribute as the test's own callback decides.
+     */
+    private static function withAfterSales(\Closure $granted, bool $afterSales): \Closure
+    {
+        return static fn (mixed $attribute, mixed $subject = null): bool => AfterSalesPermission::ATTRIBUTE === $attribute ? $afterSales : $granted($attribute, $subject);
     }
 }

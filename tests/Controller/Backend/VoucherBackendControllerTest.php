@@ -22,6 +22,7 @@ use Twig\Loader\ArrayLoader;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\VoucherBackendController;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\VoucherIssueButtonListener;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopCurrencies;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
@@ -34,6 +35,8 @@ use Webwerkwien\ContaoConshoBundle\Voucher\VoucherLedger;
  */
 class VoucherBackendControllerTest extends TestCase
 {
+    private bool $afterSales = true;
+
     private Connection $connection;
 
     /** @var list<array{string, string}> */
@@ -71,7 +74,7 @@ class VoucherBackendControllerTest extends TestCase
         self::assertStringEndsWith('lower it with a negative amount.', $this->messages[0][1]);
 
         $this->correct($id, '-10', admin: false);
-        self::assertSame('40', $this->balance($id), 'senken darf jeder mit dem Modul');
+        self::assertSame('40', $this->balance($id), 'senken darf, wer das Modul und das Recht "Nach dem Kauf" hat');
 
         $this->correct($id, '10', admin: true);
         self::assertSame('50', $this->balance($id));
@@ -81,7 +84,7 @@ class VoucherBackendControllerTest extends TestCase
     {
         foreach ([true => false, false => true] as $admin => $hidden) {
             $security = $this->createMock(Security::class);
-            $security->method('isGranted')->willReturnCallback(static fn (mixed $attribute): bool => (bool) $admin && 'ROLE_ADMIN' === $attribute);
+            $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (mixed $attribute): bool => (bool) $admin && 'ROLE_ADMIN' === $attribute, $this->afterSales));
 
             $operation = $this->createMock(DataContainerOperation::class);
             $operation->expects($hidden ? self::once() : self::never())->method('hide');
@@ -153,11 +156,11 @@ class VoucherBackendControllerTest extends TestCase
         $requests->push($request);
 
         $security = $this->createMock(Security::class);
-        $security->method('isGranted')->willReturnCallback(static fn (mixed $attribute, mixed $subject = null): bool => match ($attribute) {
+        $security->method('isGranted')->willReturnCallback(self::withAfterSales(static fn (mixed $attribute, mixed $subject = null): bool => match ($attribute) {
             ContaoCorePermissions::USER_CAN_ACCESS_MODULE => $module && VoucherBackendController::MODULE === $subject,
             'ROLE_ADMIN' => $admin,
             default => false,
-        });
+        }, $this->afterSales));
 
         $messages = &$this->messages;
         $message = $this->createMock(Adapter::class);
@@ -191,5 +194,27 @@ class VoucherBackendControllerTest extends TestCase
             $this->createMock(UrlGeneratorInterface::class),
             new MoneyFormatter(),
         );
+    }
+
+    /**
+     * Block Rechte, RM1: lowering a balance needs the permission
+     * "After-sales", not only the module.
+     */
+    public function testSenkenOhneAfterSalesRechtNicht(): void
+    {
+        $id = (new VoucherLedger($this->connection))->issue(1, 'EUR', '50', '0', null, 'manual', 1_800_000_000);
+        $this->afterSales = false;
+        $this->expectException(AccessDeniedHttpException::class);
+
+        $this->controller(Request::create('/contao?do=consho_voucher&key=correctVoucher&id='.$id, 'POST', ['consho_voucher_amount' => '-5', 'consho_voucher_note' => 'Kulanz']), admin: false)->correct($this->dc($id));
+    }
+
+    /**
+     * The permission "After-sales" (block Rechte) as $this->afterSales says;
+     * every other attribute as the test's own callback decides.
+     */
+    private static function withAfterSales(\Closure $granted, bool $afterSales): \Closure
+    {
+        return static fn (mixed $attribute, mixed $subject = null): bool => AfterSalesPermission::ATTRIBUTE === $attribute ? $afterSales : $granted($attribute, $subject);
     }
 }

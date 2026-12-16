@@ -371,3 +371,6 @@ $GLOBALS['TL_MODELS']['tl_consho_translation'] = TranslationModel::class;
 $GLOBALS['TL_MODELS']['tl_consho_shipping_method'] = ShippingMethodModel::class;
 $GLOBALS['TL_MODELS']['tl_consho_shipping_price'] = ShippingPriceModel::class;
 $GLOBALS['TL_MODELS']['tl_consho_payment_method'] = PaymentMethodModel::class;
+
+// Consho's own permissions at users and user groups (block Rechte, RM1).
+$GLOBALS['TL_PERMISSIONS'][] = 'consho_permissions';

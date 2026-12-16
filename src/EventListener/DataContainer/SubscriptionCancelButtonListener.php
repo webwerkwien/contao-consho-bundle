@@ -4,6 +4,8 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 
 use Contao\CoreBundle\DataContainer\DataContainerOperation;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
+use Symfony\Bundle\SecurityBundle\Security;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * "Kündigen" in the subscription list (Abo-9, P128): greyed out where there
@@ -12,6 +14,10 @@ use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
  */
 class SubscriptionCancelButtonListener
 {
+    public function __construct(private readonly Security $security)
+    {
+    }
+
     #[AsCallback(table: 'tl_consho_subscription', target: 'list.operations.cancel.button')]
     public function __invoke(DataContainerOperation $operation): void
     {
@@ -20,6 +26,9 @@ class SubscriptionCancelButtonListener
         if ('ended' === (string) ($record['state'] ?? '') || (int) ($record['endsAt'] ?? 0) > 0) {
             $operation->disable();
             DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_subscription']['cancelNone'] ?? null);
+        } elseif (!(new AfterSalesPermission($this->security))->isGranted()) {
+            // Block Rechte, RM3: cancelling is after-sales work.
+            $operation->disable();
         }
     }
 }

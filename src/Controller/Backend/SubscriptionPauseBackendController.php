@@ -17,6 +17,7 @@ use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 use Symfony\Component\HttpKernel\Exception\NotFoundHttpException;
 use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationForm;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Subscription\PauseConfirmation;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPause;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPauseRefused;
@@ -61,7 +62,7 @@ final class SubscriptionPauseBackendController
             throw new NotFoundHttpException();
         }
 
-        if (!$this->security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'consho_subscription')) {
+        if (!$this->security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'consho_subscription') || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

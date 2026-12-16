@@ -24,6 +24,7 @@ use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationOutcome;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationRecorder;
 use Webwerkwien\ContaoConshoBundle\Cancellation\CancellationSource;
 use Webwerkwien\ContaoConshoBundle\Cancellation\OperatorCancellationDates;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionOffers;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRenewal;
 
@@ -72,7 +73,7 @@ final class SubscriptionCancelBackendController
             throw new NotFoundHttpException();
         }
 
-        if (!$this->security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'consho_subscription')) {
+        if (!$this->security->isGranted(ContaoCorePermissions::USER_CAN_ACCESS_MODULE, 'consho_subscription') || !(new AfterSalesPermission($this->security))->isGranted()) {
             throw new AccessDeniedHttpException();
         }
 

@@ -10,6 +10,7 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 
 /**
  * "Widerruf erfassen" above an order's withdrawals.
@@ -40,7 +41,7 @@ final class WithdrawalCaptureButtonListener
             : false;
 
         // An anonymised order has no address and no customer to record for.
-        if (false === $order || null !== ($order['anonymizedAt'] ?? null) || !$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order))) {
+        if (false === $order || null !== ($order['anonymizedAt'] ?? null) || !$this->security->isGranted(ContaoCorePermissions::DC_PREFIX.'tl_consho_order', new UpdateAction('tl_consho_order', $order)) || !(new AfterSalesPermission($this->security))->isGranted()) {
             $operation->hide();
 
             return;
