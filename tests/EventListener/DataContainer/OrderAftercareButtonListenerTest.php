@@ -38,9 +38,10 @@ final class OrderAftercareButtonListenerTest extends TestCase
         unset($GLOBALS['TL_LANG']);
     }
 
-    public function testWiderrufNurBeiEinemWiderrufAnwaehlbar(): void
+    public function testWiderrufOhneAfterSalesRechtNurBeiEinemWiderrufAnwaehlbar(): void
     {
-        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
+        $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNoneLocked'] = 'kein Widerruf';
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales(false));
 
         $with = $this->operation('withdrawals', 'undo.svg', 7);
         $listener->withdrawals($with);
@@ -51,6 +52,7 @@ final class OrderAftercareButtonListenerTest extends TestCase
         $listener->withdrawals($without);
         self::assertSame('undo--disabled.svg', $without['icon']);
         self::assertFalse(isset($without['href']), 'gesperrt, nicht nur grau');
+        self::assertStringNotContainsString('consho-operation--create', (string) $without['attributes']);
 
         // The ⋯ menu leaves a disabled operation out: the grey icon explains
         // itself, as Contao's tooltip from its alt — without a title, which
@@ -59,6 +61,47 @@ final class OrderAftercareButtonListenerTest extends TestCase
         self::assertSame('tooltip', $without['iconAttributes']['data-contao--tooltips-target'] ?? null);
         self::assertNull($without['iconAttributes']['title'] ?? null, 'ein Tooltip, nicht zwei');
         self::assertNull($with['iconAttributes']['data-contao--tooltips-target'] ?? null, 'der Link ist schon ein Ziel');
+    }
+
+    /**
+     * A withdrawal by e-mail, letter or phone is recorded under the order's
+     * withdrawals ("Widerruf erfassen"): without one the button turns grey
+     * but stays a link and turns green on hover, like the complaint's.
+     */
+    public function testWiderrufOhneEintragGrauAberErfassbar(): void
+    {
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
+
+        $with = $this->operation('withdrawals', 'bundles/contaoconsho/icons/withdrawals.svg', 7);
+        $listener->withdrawals($with);
+        self::assertSame('bundles/contaoconsho/icons/withdrawals.svg', $with['icon']);
+        self::assertStringNotContainsString('consho-operation--create', (string) $with['attributes']);
+
+        $without = $this->operation('withdrawals', 'bundles/contaoconsho/icons/withdrawals.svg', 8);
+        $listener->withdrawals($without);
+        self::assertSame(OrderAftercareButtonListener::WITHDRAWAL_ICON_NONE, $without['icon']);
+        self::assertSame('table=tl_consho_withdrawal', $without['href'], 'der erste Widerruf muss sich erfassen lassen');
+        self::assertSame('kein Widerruf', $without['title']);
+        self::assertStringContainsString('consho-operation--create', (string) $without['attributes'], 'grey, but green on hover');
+        self::assertStringContainsString('consho-operation--withdrawal', (string) $without['attributes'], 'in the shape of the arrow');
+        self::assertFileExists(__DIR__.'/../../../public/'.substr(OrderAftercareButtonListener::WITHDRAWAL_ICON_NONE, \strlen('bundles/contaoconsho/')));
+    }
+
+    /**
+     * An anonymised order has nothing left to record a withdrawal for — the
+     * list leaves "Widerruf erfassen" out, so the button stays locked.
+     */
+    public function testWiderrufBeiAnonymisierterBestellungGesperrt(): void
+    {
+        $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNoneClosed'] = 'kein Widerruf, anonymisiert';
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
+
+        $without = $this->operation('withdrawals', 'undo.svg', 8, ['anonymizedAt' => 1700000000]);
+        $listener->withdrawals($without);
+        self::assertSame('undo--disabled.svg', $without['icon']);
+        self::assertFalse(isset($without['href']));
+        self::assertSame('kein Widerruf, anonymisiert', $without['title']);
+        self::assertStringNotContainsString('consho-operation--create', (string) $without['attributes']);
     }
 
     /**
@@ -131,7 +174,7 @@ final class OrderAftercareButtonListenerTest extends TestCase
 
     public function testEineAbfrageJeTabelleNichtJeZeile(): void
     {
-        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales());
+        $listener = new OrderAftercareButtonListener($this->connection, $this->afterSales(false));
         $listener->withdrawals($this->operation('withdrawals', 'undo.svg', 7));
 
         $this->connection->insert('tl_consho_withdrawal', ['pid' => 9]);
@@ -141,11 +184,14 @@ final class OrderAftercareButtonListenerTest extends TestCase
         self::assertSame('undo--disabled.svg', $late['icon'], 'der erste Aufruf hat die Liste gelesen');
     }
 
-    private function operation(string $name, string $icon, int $orderId): DataContainerOperation
+    /**
+     * @param array<string, mixed> $record
+     */
+    private function operation(string $name, string $icon, int $orderId, array $record = []): DataContainerOperation
     {
         $table = 'withdrawals' === $name ? 'tl_consho_withdrawal' : 'tl_consho_complaint';
 
-        return new DataContainerOperation($name, ['href' => 'table='.$table, 'icon' => $icon, 'label' => [$name, '%s']], ['id' => $orderId], $this->createStub(DataContainer::class));
+        return new DataContainerOperation($name, ['href' => 'table='.$table, 'icon' => $icon, 'label' => [$name, '%s']], $record + ['id' => $orderId, 'anonymizedAt' => null], $this->createStub(DataContainer::class));
     }
 
     /**

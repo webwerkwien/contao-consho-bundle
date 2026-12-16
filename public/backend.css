@@ -132,16 +132,21 @@
 }
 
 /*
- * A grey button that still records something (the first complaint of an
- * order): green on hover. The image itself is recoloured — its picture is
- * moved out of its box, its background is masked with the icon — so the
- * link keeps its size and the row does not move.
+ * A grey button that still records something (the first complaint or
+ * withdrawal of an order): green on hover. The image itself is recoloured —
+ * its picture is moved out of its box, its background is masked with the
+ * icon — so the link keeps its size and the row does not move.
  */
 a.consho-operation--create:is(:hover, :focus-visible) img {
     object-position: -100px 0;
     background-color: var(--green, #49840b);
     -webkit-mask: url("icons/complaint.svg") center / 16px 16px no-repeat;
     mask: url("icons/complaint.svg") center / 16px 16px no-repeat;
+}
+
+a.consho-operation--create.consho-operation--withdrawal:is(:hover, :focus-visible) img {
+    -webkit-mask-image: url("icons/withdrawals.svg");
+    mask-image: url("icons/withdrawals.svg");
 }
 
 /* The complaint: the cracked glass of the "Reklamationen" button. */

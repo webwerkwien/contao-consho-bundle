@@ -14,11 +14,12 @@ use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
  * Each button stands out only where the order has a withdrawal or a
  * complaint — before, the withdrawal icon was always green and clickable.
  *
- *  - Withdrawals come only from the customer. Without one there is nothing
- *    to open: the button is disabled like Contao's own.
- *  - Complaints are recorded by the operator. A disabled button would lock
- *    out the first one, so without a complaint it turns grey but stays a
- *    link, says so in its title and turns green on hover.
+ * Without one, both buttons turn grey but stay a link where the operator
+ * may record the first one ("Widerruf erfassen" for a withdrawal by e-mail,
+ * letter or phone, the first complaint), say so in their title and turn
+ * green on hover. Where nothing can be recorded — without the permission
+ * "After-sales", or a withdrawal on an anonymised order — the button is
+ * disabled like Contao's own.
  *
  * One query per table and request, not one per row: the orders that have
  * any are read once.
@@ -26,6 +27,8 @@ use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
 class OrderAftercareButtonListener
 {
     public const COMPLAINT_ICON_NONE = 'bundles/contaoconsho/icons/complaints--none.svg';
+
+    public const WITHDRAWAL_ICON_NONE = 'bundles/contaoconsho/icons/withdrawals--none.svg';
 
     /** @var array<string, array<int, true>> */
     private array $orders = [];
@@ -39,11 +42,30 @@ class OrderAftercareButtonListener
     #[AsCallback(table: 'tl_consho_order', target: 'list.operations.withdrawals.button')]
     public function withdrawals(DataContainerOperation $operation): void
     {
-        if (!$this->has('tl_consho_withdrawal', $operation)) {
-            $operation->disable();
-
-            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNone'] ?? null);
+        if ($this->has('tl_consho_withdrawal', $operation)) {
+            return;
         }
+
+        // An anonymised order has no customer to record for; the list above
+        // its withdrawals leaves "Widerruf erfassen" out as well.
+        if (null !== ($operation->getRecord()['anonymizedAt'] ?? null)) {
+            $operation->disable();
+            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNoneClosed'] ?? null);
+
+            return;
+        }
+
+        if (!(new AfterSalesPermission($this->security))->isGranted()) {
+            $operation->disable();
+            DisabledOperationHint::set($operation, $GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNoneLocked'] ?? null);
+
+            return;
+        }
+
+        $operation['icon'] = self::WITHDRAWAL_ICON_NONE;
+        // Turns green on hover, in the shape of the withdrawal arrow.
+        $operation['attributes']->addClass('consho-operation--create')->addClass('consho-operation--withdrawal');
+        $operation['title'] = (string) ($GLOBALS['TL_LANG']['tl_consho_order']['withdrawalsNone'] ?? $operation['title']);
     }
 
     #[AsCallback(table: 'tl_consho_order', target: 'list.operations.complaints.button')]

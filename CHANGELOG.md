@@ -5,6 +5,15 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.20] – 2026-12-16
+
+### Changed
+
+- The withdrawal button in the order list, for an order without a withdrawal, is no longer locked: like the
+  complaint button it is grey, turns green on hover and leads to the order's withdrawals, where "Record withdrawal"
+  takes a withdrawal received by e-mail, letter or phone. It stays locked without the permission "After-sales" and
+  on an anonymised order, with a title that says why.
+
 ## [0.9.19] – 2026-12-16
 
 ### Before updating
