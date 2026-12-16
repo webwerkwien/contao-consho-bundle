@@ -39,6 +39,8 @@ use Webwerkwien\ContaoConshoBundle\Seo\ListingHead;
  */
 class ListingHeadTest extends TestCase
 {
+    use MocksPageModel;
+
     private const PAGE_TITLE = 'Kräuter';
 
     private const PAGE_DESCRIPTION = 'Alles über Kräuter';
@@ -380,7 +382,7 @@ class ListingHeadTest extends TestCase
 
     private function kraeuter(): PageModel
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->pageModelMock();
         $page->method('__get')->willReturnMap([
             ['id', 12],
             ['type', 'regular'],

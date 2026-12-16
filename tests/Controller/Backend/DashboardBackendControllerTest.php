@@ -17,6 +17,9 @@ use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssue;
 use Webwerkwien\ContaoConshoBundle\Config\ConfigurationIssueSource;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\DashboardBackendController;
 use Webwerkwien\ContaoConshoBundle\EventListener\BackendSystemMessagesListener;
+use Webwerkwien\ContaoConshoBundle\Dashboard\ConnectTile;
+use Webwerkwien\ContaoConshoBundle\Dashboard\ExtensionStatus;
+use Webwerkwien\ContaoConshoBundle\Dashboard\ExtensionStatusInterface;
 use Webwerkwien\ContaoConshoBundle\Dashboard\OpenWorkReader;
 use Webwerkwien\ContaoConshoBundle\Dashboard\SalesFigures;
 use Webwerkwien\ContaoConshoBundle\Tax\Oss\OssLedger;
@@ -398,7 +401,7 @@ final class DashboardBackendControllerTest extends TestCase
     /**
      * @param list<ConfigurationIssue> $issues
      */
-    private function controller(Security|false|null $security = false, array $issues = []): DashboardBackendController
+    private function controller(Security|false|null $security = false, array $issues = [], ConnectTile|null $connect = null): DashboardBackendController
     {
         // false: an administrator; null: no security service at all.
         if (false === $security) {
@@ -426,7 +429,70 @@ final class DashboardBackendControllerTest extends TestCase
             new OssReport($this->connection, new OssLedger($this->connection)),
             new SetupGuide($this->connection),
             $security,
+            connect: $connect,
         );
+    }
+
+    public function testTheConnectTileAdvertisesConnectWhenItIsMissing(): void
+    {
+        $html = $this->controller(connect: new ConnectTile([], $this->administrator()))();
+
+        self::assertStringContainsString('consho-connect--promotion', $html);
+        self::assertStringContainsString('Ein KI-Agent richtet deinen Shop ein', $html);
+        self::assertStringContainsString('href="https://consho.eu/de/shop/produkt/consho-connect" target="_blank" rel="noopener">Mehr erfahren →</a>', $html);
+        self::assertLessThan(strpos($html, 'consho-dashboard__shops'), strpos($html, 'consho-connect--promotion'), 'below the header, above the shops');
+        self::assertGreaterThan(strpos($html, 'consho-dashboard__top'), strpos($html, 'consho-connect--promotion'));
+        // Nothing is loaded from elsewhere: the bots are inline.
+        self::assertDoesNotMatchRegularExpression('/\s(?:src|xlink:href)="|<(?:img|script|link)\b/', $this->connectSection($html));
+    }
+
+    public function testTheConnectTileConfirmsAReadyConnect(): void
+    {
+        $html = $this->controller(connect: new ConnectTile([$this->connect(new ExtensionStatus(true, mktime(12, 0, 0, 3, 31, 2027)))], $this->administrator()))();
+
+        self::assertStringContainsString('consho-connect--ready" aria-label="Consho Connect"', $html);
+        self::assertMatchesRegularExpression('/<strong>Consho Connect bereit<\/strong> ·\s*installiert, Lizenz gültig bis 31\.03\.2027/', $html);
+        self::assertStringNotContainsString('Mehr erfahren', $html);
+
+        $html = $this->controller(connect: new ConnectTile([$this->connect(new ExtensionStatus(false, null, 'Die Lizenz ist abgelaufen.', '/contao?do=consho_licence'))], $this->administrator()))();
+
+        self::assertStringContainsString('consho-connect--licence', $html);
+        self::assertStringContainsString('Die Lizenz ist abgelaufen.', $html);
+        self::assertStringContainsString('<a href="/contao?do=consho_licence">Lizenz prüfen →</a>', $html);
+    }
+
+    public function testAnEditorSeesNoConnectTile(): void
+    {
+        $editor = $this->createMock(Security::class);
+        $editor->method('isGranted')->willReturnCallback(static fn (string $attribute): bool => 'ROLE_ADMIN' !== $attribute);
+
+        self::assertStringNotContainsString('consho-connect', $this->controller($editor, connect: new ConnectTile([], $editor))());
+    }
+
+    private function connectSection(string $html): string
+    {
+        $start = (int) strpos($html, '<section class="consho-connect');
+
+        return substr($html, $start, (int) strpos($html, '</section>', $start) - $start);
+    }
+
+    private function connect(ExtensionStatus $status): ExtensionStatusInterface
+    {
+        return new class($status) implements ExtensionStatusInterface {
+            public function __construct(private readonly ExtensionStatus $status)
+            {
+            }
+
+            public function product(): string
+            {
+                return ConnectTile::PRODUCT;
+            }
+
+            public function status(int $now): ExtensionStatus
+            {
+                return $this->status;
+            }
+        };
     }
 
     // Without a security layer nothing is granted any more; these tests

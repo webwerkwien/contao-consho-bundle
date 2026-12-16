@@ -31,6 +31,8 @@ use Webwerkwien\ContaoConshoBundle\Seo\FilterUrlGenerator;
  */
 class FilterUrlGeneratorTest extends TestCase
 {
+    use MocksPageModel;
+
     /**
      * Page 12 (Kräuter) has released "volume:250ml", page 13 (Tees)
      * "volume:500ml".
@@ -348,7 +350,7 @@ class FilterUrlGeneratorTest extends TestCase
      */
     private function page(int $id, string $alias, string $domain = '', bool $https = false): PageModel
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->pageModelMock();
         $page->method('__get')->willReturnMap([
             ['id', $id],
             ['type', 'regular'],

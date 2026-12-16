@@ -6,6 +6,7 @@ use Contao\CoreBundle\Framework\Adapter;
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Routing\ContentUrlGenerator;
 use Contao\PageModel;
+use Symfony\Component\Routing\Exception\ExceptionInterface;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Controller\Page\ProductPageController;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopResolver;
@@ -52,6 +53,8 @@ final class ProductUrlGenerator
 
     /**
      * @throws ProductPageMissing
+     * @throws ExceptionInterface  from ContentUrlGenerator, for a detail page Contao cannot route
+     *                             (unpublished, outside a reachable site)
      */
     public function generate(
         int $productId,

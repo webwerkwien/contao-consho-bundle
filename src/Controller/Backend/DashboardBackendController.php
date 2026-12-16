@@ -9,6 +9,7 @@ use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\DependencyInjection\Attribute\Autoconfigure;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
+use Webwerkwien\ContaoConshoBundle\Dashboard\ConnectTile;
 use Webwerkwien\ContaoConshoBundle\Dashboard\OpenWork;
 use Webwerkwien\ContaoConshoBundle\Dashboard\SalesFigures;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
@@ -50,6 +51,7 @@ final class DashboardBackendController
         private readonly SetupGuide $guide,
         private readonly Security|null $security = null,
         private readonly MoneyFormatter $money = new MoneyFormatter(),
+        private readonly ConnectTile|null $connect = null,
     ) {
     }
 
@@ -127,6 +129,9 @@ final class DashboardBackendController
             // the loop above has nothing to show.
             'setupUrl' => $this->router->generate('contao_backend', SetupBackendController::ROUTE),
             'noShop' => [] === $titles,
+            // The Connect tile, full width below the header, for
+            // administrators only (null otherwise).
+            'connect' => $this->connect?->view($now, $language),
         ]);
     }
 

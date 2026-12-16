@@ -49,6 +49,10 @@
         {% endif %}
     {% endfor %}
 
+    {% if connect %}
+        {% include '@Contao/backend/consho_dashboard_connect.html.twig' %}
+    {% endif %}
+
     {% if noShop %}
         <a href="{{ setupUrl }}" class="consho-dashboard__box">{{ l.setupStart|default('Noch keine Shop-Konfiguration — Einrichtung beginnen') }}</a>
     {% endif %}

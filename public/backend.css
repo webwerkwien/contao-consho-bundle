@@ -1048,3 +1048,158 @@ form[id^="tl_consho_"] .choices.is-disabled {
     border-color: var(--form-border-disabled, #d8d8da);
     background-color: var(--form-button-disabled, #f3f3f5);
 }
+
+/*
+ * The Connect tile of the dashboard (ConnectTile): full width below the
+ * header, green accent. The bots are drawn in the template; their bodies take
+ * the text colour so that they stay visible in the dark scheme.
+ */
+.consho-connect {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    margin: 0 0 20px;
+    padding: 12px 16px;
+    border: 1px solid var(--content-border, #e0e0e2);
+    border-left: 4px solid #3ba87e;
+    border-radius: var(--border-radius, 0.375rem);
+    background: var(--nested-bg, #fbfbfd);
+    color: var(--text, #222);
+}
+
+.consho-connect--ready,
+.consho-connect--licence {
+    padding: 6px 16px;
+}
+
+.consho-connect--licence {
+    border-left-color: var(--orange, #e67300);
+}
+
+.consho-connect__bots {
+    flex: 0 0 auto;
+    overflow: visible;
+}
+
+.consho-connect__text {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.consho-connect__text h3 {
+    margin: 0 0 4px;
+    font-size: 1rem;
+}
+
+.consho-connect__text p,
+.consho-connect__state {
+    margin: 0;
+}
+
+.consho-connect__more {
+    flex: 0 0 auto;
+    padding: 6px 14px;
+    border-radius: var(--border-radius, 0.375rem);
+    background: #3ba87e;
+    color: #fff;
+    font-weight: 600;
+    white-space: nowrap;
+}
+
+.consho-connect__more:hover,
+.consho-connect__more:focus-visible {
+    background: #2f8a67;
+    color: #fff;
+}
+
+.consho-connect__ink { fill: currentColor; }
+.consho-connect__ink-line { fill: none; stroke: currentColor; }
+.consho-connect__eye { fill: none; stroke: var(--content-bg, #fff); stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.consho-connect__orange { fill: #e8772e; }
+.consho-connect__orange-line { fill: none; stroke: #e8772e; }
+.consho-connect__green { fill: #3ba87e; }
+.consho-connect__green-line { fill: none; stroke: #3ba87e; }
+.consho-connect__parcel { fill: #d9a766; stroke: currentColor; }
+
+/* Not installed: the ConpAI bot waves the parcel, the Consho bot hops, the
+ * line between them flows. Keeps running. */
+.consho-connect__wave {
+    transform-box: fill-box;
+    transform-origin: 50% 100%;
+    animation: consho-connect-wave 2.4s ease-in-out infinite;
+}
+
+.consho-connect__hop {
+    animation: consho-connect-hop 1.2s ease-in-out infinite;
+}
+
+/* Only on the inner group: a transform-origin on the outer one would move
+ * its transform attribute as well. */
+.consho-connect__pulse > g {
+    transform-box: fill-box;
+    transform-origin: 50% 50%;
+    animation: consho-connect-pulse 2.4s ease-in-out infinite;
+}
+
+.consho-connect__flow {
+    stroke-dasharray: 4 4;
+    animation: consho-connect-flow 0.8s linear infinite;
+}
+
+/* Ready: the parcel goes from the ConpAI bot to the Consho bot three times,
+ * then stays there. */
+.consho-connect__pass {
+    animation: consho-connect-pass 2.4s ease-in-out 0.4s 3 both;
+}
+
+.consho-connect__take {
+    animation: consho-connect-take 2.4s ease-in-out 0.4s 3 both;
+}
+
+@keyframes consho-connect-wave {
+    0%, 100% { transform: rotate(0); }
+    25% { transform: rotate(-6deg); }
+    75% { transform: rotate(6deg); }
+}
+
+@keyframes consho-connect-hop {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-4px); }
+}
+
+@keyframes consho-connect-pulse {
+    0%, 100% { transform: scale(1); }
+    50% { transform: scale(1.12); }
+}
+
+@keyframes consho-connect-flow {
+    to { stroke-dashoffset: -8; }
+}
+
+@keyframes consho-connect-pass {
+    0% { opacity: 0; transform: translate(0, 0); }
+    10%, 20% { opacity: 1; transform: translate(0, 0); }
+    50% { transform: translate(46px, -10px); }
+    80%, 100% { opacity: 1; transform: translate(92px, 0); }
+}
+
+@keyframes consho-connect-take {
+    0%, 78%, 100% { transform: translateY(0); }
+    88% { transform: translateY(-3px); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .consho-connect__wave,
+    .consho-connect__hop,
+    .consho-connect__pulse > g,
+    .consho-connect__flow,
+    .consho-connect__take {
+        animation: none;
+    }
+
+    /* Without motion the parcel is already where it goes. */
+    .consho-connect__pass {
+        animation: none;
+        transform: translate(92px, 0);
+    }
+}

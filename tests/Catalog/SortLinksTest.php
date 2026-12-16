@@ -19,6 +19,7 @@ use Webwerkwien\ContaoConshoBundle\Seo\FacetPageResolver;
 use Webwerkwien\ContaoConshoBundle\Seo\FilterState;
 use Webwerkwien\ContaoConshoBundle\Seo\FilterStateCodec;
 use Webwerkwien\ContaoConshoBundle\Seo\FilterUrlGenerator;
+use Webwerkwien\ContaoConshoBundle\Tests\Seo\MocksPageModel;
 
 /**
  * The sort selection in the list template.
@@ -29,6 +30,8 @@ use Webwerkwien\ContaoConshoBundle\Seo\FilterUrlGenerator;
  */
 class SortLinksTest extends TestCase
 {
+    use MocksPageModel;
+
     public function testEveryKnownOrderButTheManualOneGetsOneLinkInItsOwnOrder(): void
     {
         // "Eigene Reihenfolge" (custom order) tells a visitor nothing.
@@ -165,7 +168,7 @@ class SortLinksTest extends TestCase
 
     private function kraeuter(): PageModel
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->pageModelMock();
         $page->method('__get')->willReturnMap([
             ['id', 12],
             ['type', 'regular'],

@@ -5,6 +5,22 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.18] – 2026-12-16
+
+### Added
+
+- Insert tags for product links in any text: `{{consho_product_url::<id>}}` gives the address of a product page,
+  `{{consho_product_link::<id>}}` a link with the product title, `{{consho_product_link::<id>::<text>}}` one with your
+  own text. The address is the one of the current site and language; a variant opens with `?variant=`. A product
+  that cannot be seen there (unpublished, not in this shop, no detail page) gives an empty output instead of a dead
+  link (Block B, 4.6).
+- "Products" in the link dialog of the editor, for users who may open the product module: picking a product writes
+  `{{consho_product_url::<id>}}` (Block B, 4.6).
+- Dashboard: a full-width Consho Connect tile for administrators. Without Connect it says what Connect does and
+  links to its page in the Consho shop; with Connect installed and licensed a small tile confirms it is ready; with
+  an invalid licence it names the reason and links to the licence page. Nothing is loaded from elsewhere, and the
+  animation stops with reduced motion. Extensions report their state through `Dashboard\ExtensionStatusInterface`
+  (Block Dashboard).
 ## [0.9.17] – 2026-12-14
 
 ### Fixed

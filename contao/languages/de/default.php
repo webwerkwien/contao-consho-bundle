@@ -1520,3 +1520,16 @@ $GLOBALS['TL_LANG']['CONSHO']['versionFrozen'] = 'Frühere Fassungen von Bestell
 
 // Nachlese KK-3: customer accounts sign in with their e-mail address; label of the login module on shop pages.
 $GLOBALS['TL_LANG']['CONSHO']['login']['username'] = 'E-Mail-Adresse';
+
+// Label of the product picker in the link dialog of the back end editor (block B, 4.6).
+$GLOBALS['TL_LANG']['MSC']['conshoProductPicker'] = 'Produkte';
+
+// The Connect tile of the dashboard (block Dashboard, CK1-CK7).
+$GLOBALS['TL_LANG']['CONSHO']['dashboard']['connect'] = [
+    'promotion' => 'Ein KI-Agent richtet deinen Shop ein, arbeitet die Befunde ab und pflegt Produkte. Dazu Feeds für Google und idealo.',
+    'more' => 'Mehr erfahren',
+    'ready' => 'Consho Connect bereit',
+    'readyUntil' => 'installiert, Lizenz gültig bis %s',
+    'readyNoDate' => 'installiert, Lizenz gültig',
+    'licence' => 'Lizenz prüfen',
+];

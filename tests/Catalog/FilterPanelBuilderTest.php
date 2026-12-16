@@ -41,6 +41,7 @@ use Webwerkwien\ContaoConshoBundle\Seo\FilterStateCodec;
 use Webwerkwien\ContaoConshoBundle\Seo\FilterUrlGenerator;
 use Webwerkwien\ContaoConshoBundle\Seo\ListingAddress;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
+use Webwerkwien\ContaoConshoBundle\Tests\Seo\MocksPageModel;
 
 /**
  * Counts, visibility and links of the filter controls (B-4).
@@ -60,6 +61,8 @@ use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
  */
 class FilterPanelBuilderTest extends TestCase
 {
+    use MocksPageModel;
+
     use CatalogSchema;
 
     private const NOW = 1_000_000;
@@ -713,7 +716,7 @@ class FilterPanelBuilderTest extends TestCase
      */
     private function page(string $type = 'regular'): PageModel
     {
-        $page = $this->createMock(PageModel::class);
+        $page = $this->pageModelMock();
         $page->method('__get')->willReturnMap([
             ['id', self::PAGE],
             ['type', $type],
