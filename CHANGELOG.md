@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.24] – 2026-12-17
+
+### Added
+
+- Contribution guidelines (`CONTRIBUTING.md`) and templates for issues and pull requests: bugs and suggestions go into an issue, a pull request follows once the change is agreed there. Security issues are reported privately through the repository's security tab. Nothing changes in the installed package.
+
 ## [0.9.23] – 2026-12-17
 
 ### Fixed
