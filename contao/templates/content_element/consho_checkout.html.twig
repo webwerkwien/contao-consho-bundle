@@ -96,7 +96,7 @@
                         {#- A problem that marks a field on this step links to the first of them. -#}
                         {% set anchor = field_errors.anchors[problem]|default(null) %}
                         <li>
-                            {%- if anchor %}<a href="#consho_{{ anchor }}_{{ element_id }}">{% endif -%}
+                            {%- if anchor %}<a href="{{ consho_field.href('consho_' ~ anchor ~ '_' ~ element_id) }}">{% endif -%}
                             {{ ("CONSHO.checkout.problem." ~ problem)|trans({}, "contao_default") }}
                             {%- if anchor %}</a>{% endif -%}
                         </li>

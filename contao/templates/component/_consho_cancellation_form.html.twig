@@ -34,7 +34,7 @@
 
 {% if error %}
     <p class="consho-cancellation__error" role="alert">
-        {%- if anchor %}<a href="#{{ anchor }}">{% endif -%}
+        {%- if anchor %}<a href="{{ consho_field.href(anchor) }}">{% endif -%}
         {{ ('CONSHO.cancellation.error.' ~ error)|trans([until], 'contao_default') }}
         {%- if anchor %}</a>{% endif -%}
     </p>

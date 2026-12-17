@@ -167,6 +167,32 @@ class CheckoutFormsTemplateTest extends TestCase
         self::assertStringNotContainsString('{% macro', (string) file_get_contents(self::FILE));
     }
 
+    /**
+     * The problem at the top links to its field with the page's own address
+     * in front: a bare "#id" would resolve against the <base href> Contao
+     * sets, and the link would open the start page.
+     */
+    public function testSprunglinkTraegtDieSeitenadresse(): void
+    {
+        $twig = $this->twig([]);
+        // Symfony's `app` is a global, not a context variable: only globals reach a macro.
+        $twig->addGlobal('app', ['request' => ['requestUri' => '/de/kasse?consho_step=1&consho_check=1']]);
+
+        $html = $twig->render('@Contao/content_element/consho_checkout.html.twig', [
+            ...$this->context(['address'], false, ['street'], ['fields' => [
+                'billing_street' => ['message' => 'ERR.mandatory', 'label' => 'CONSHO.checkout.field.street'],
+            ], 'anchors' => ['addressIncomplete' => 'billing_street']], false),
+            'data' => ['id' => 1],
+            'step' => 1,
+            'step_count' => 3,
+            'step_labels' => ['address', 'shipping,payment', 'review'],
+            'problems' => ['addressIncomplete'],
+        ]);
+
+        self::assertStringContainsString('<a href="/de/kasse?consho_step=1&amp;consho_check=1#consho_billing_street_1">', $html);
+        self::assertStringContainsString('id="consho_billing_street_1"', $html);
+    }
+
     public function testOhneFehlerKeinFehlermarkup(): void
     {
         $html = $this->renderForms(['address'], fields: ['firstname', 'lastname', 'country']);

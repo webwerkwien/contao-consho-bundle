@@ -26,6 +26,17 @@
     {%- endif -%}
 {%- endmacro %}
 
+{#
+    The address of a link from the message at the top to a field. A bare
+    "#id" would resolve against the <base href> Contao sets — the start page,
+    not this one — so the link carries the page's own address, query string
+    included, as Contao's skip links do. A content element renders as a
+    forwarded copy of the main request, so requestUri is the page's address.
+#}
+{% macro href(id) -%}
+    {{ app.request.requestUri|default('') }}#{{ id }}
+{%- endmacro %}
+
 {# The attributes of the field itself. `hint`: the id of a hint the field is described by anyway. #}
 {% macro attributes(error_id, error, hint = null) -%}
     {%- if error %} class="error" aria-invalid="true"{% endif -%}

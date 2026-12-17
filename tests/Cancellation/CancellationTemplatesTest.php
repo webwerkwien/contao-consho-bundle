@@ -52,9 +52,11 @@ final class CancellationTemplatesTest extends TestCase
             'element_id' => 44, 'identify' => true, 'contract' => '', 'subscription' => 0,
             'input' => $input, 'error' => 'missing', 'until' => '', 'earliest' => '',
             'field_errors' => \Webwerkwien\ContaoConshoBundle\Cancellation\CancellationForm::fieldErrors('missing', $input, true),
+            // The page's own address: a bare "#id" would resolve against Contao's <base href>.
+            'app' => ['request' => ['requestUri' => '/de/kuendigen?a=1&b=2']],
         ]);
 
-        self::assertMatchesRegularExpression('~role="alert"><a href="#consho-cancellation-44-name">~', $html);
+        self::assertStringContainsString('role="alert"><a href="/de/kuendigen?a=1&amp;b=2#consho-cancellation-44-name">', $html);
         self::assertMatchesRegularExpression(
             '~<div class="consho-cancellation__field error">\s*<label for="consho-cancellation-44-name">Ihr Name</label>\s*<p class="error" id="consho-cancellation-44-name-error">[^<]*Ihr Name[^<]*</p>\s*<input [^>]*id="consho-cancellation-44-name"[^>]* class="error" aria-invalid="true" aria-describedby="consho-cancellation-44-name-error">~',
             $html,
@@ -159,6 +161,12 @@ final class CancellationTemplatesTest extends TestCase
         $twig = new Environment($loader, ['strict_variables' => true]);
         $twig->addExtension(new TranslationExtension(new ContaoLikeTranslator()));
         $twig->addGlobal('contao', ['request_token' => 'token']);
+
+        // Symfony's `app` is a global, not a context variable: only globals reach a macro.
+        if (isset($context['app'])) {
+            $twig->addGlobal('app', $context['app']);
+            unset($context['app']);
+        }
 
         return $twig->render('@Contao/component/'.$name.'.html.twig', $context);
     }

@@ -23,9 +23,10 @@ final class WithdrawalTemplateTest extends TestCase
     {
         $input = ['orderNumber' => 'WEB-1', 'email' => 'keine-adresse', 'name' => 'E', 'part' => '', 'message' => ''];
 
-        $html = $this->render(['error' => 'emailInvalid', 'input' => $input, 'field_errors' => WithdrawalController::fieldErrors('emailInvalid', $input)]);
+        $html = $this->render(['error' => 'emailInvalid', 'input' => $input, 'field_errors' => WithdrawalController::fieldErrors('emailInvalid', $input), 'app' => ['request' => ['requestUri' => '/de/widerrufen']]]);
 
-        self::assertMatchesRegularExpression('~role="alert"><a href="#consho-withdrawal-7-email">~', $html);
+        // The page's own address before the id: a bare "#id" would resolve against Contao's <base href>.
+        self::assertStringContainsString('role="alert"><a href="/de/widerrufen#consho-withdrawal-7-email">', $html);
         self::assertMatchesRegularExpression(
             '~<div class="consho-withdrawal__field error">\s*<label for="consho-withdrawal-7-email">[^<]+</label>\s*<p class="error" id="consho-withdrawal-7-email-error">ERR\.email</p>\s*<input [^>]*id="consho-withdrawal-7-email"[^>]* class="error" aria-invalid="true" aria-describedby="consho-withdrawal-7-email-error">~',
             $html,
@@ -64,6 +65,12 @@ final class WithdrawalTemplateTest extends TestCase
         $twig = new Environment(new ChainLoader([$base, $files]), ['strict_variables' => true]);
         $twig->addExtension(new TranslationExtension(new ContaoLikeTranslator()));
         $twig->addGlobal('contao', ['request_token' => 'token']);
+
+        // Symfony's `app` is a global, not a context variable: only globals reach a macro.
+        if (isset($context['app'])) {
+            $twig->addGlobal('app', $context['app']);
+            unset($context['app']);
+        }
 
         return $twig->render('@Contao/content_element/consho_withdrawal.html.twig', [
             'data' => ['id' => 7], 'done' => null, 'form' => true, ...$context,

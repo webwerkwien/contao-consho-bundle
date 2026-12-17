@@ -39,7 +39,7 @@
 
         {% if error %}
             <p class="consho-withdrawal__error" role="alert">
-                {%- if first %}<a href="#{{ prefix ~ first }}">{% endif -%}
+                {%- if first %}<a href="{{ consho_field.href(prefix ~ first) }}">{% endif -%}
                 {{ ('CONSHO.withdrawal.' ~ error)|trans({}, 'contao_default') }}
                 {%- if first %}</a>{% endif -%}
             </p>

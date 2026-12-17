@@ -5,6 +5,12 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.23] – 2026-12-17
+
+### Fixed
+
+- The link from the error message at the top of the checkout, cancellation and withdrawal forms to the first marked field leads to that field. It was a bare `#id`, which resolves against the `<base href>` Contao sets and opened the start page instead; it now carries the page's own address, as Contao's skip links do. The address comes from the new macro `href()` in `component/_consho_field_error.html.twig`.
+
 ## [0.9.22] – 2026-12-17
 
 ### Added
