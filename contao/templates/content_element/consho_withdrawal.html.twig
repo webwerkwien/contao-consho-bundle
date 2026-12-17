@@ -5,7 +5,9 @@
 
     Variables: done ('done' or null — the withdrawal was
     recorded), form (show the declaration), input (orderNumber, email, name,
-    part, message as typed), error (a key of CONSHO.withdrawal or null).
+    part, message as typed), error (a key of CONSHO.withdrawal or null),
+    field_errors (field => {message, label}: the fields the error concerns,
+    shown at the field).
 
     No number and no "no longer possible": either would tell a stranger
     whether the order exists (WA). The number is in the mail.
@@ -29,8 +31,18 @@
             <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.withdrawal.button'|trans({}, 'contao_default') }}</button>
         </form>
     {% else %}
+        {% import "@Contao/component/_consho_field_error.html.twig" as consho_field %}
+        {#- The fields the error concerns (WithdrawalController::fieldErrors()). -#}
+        {% set errors = field_errors|default({}) %}
+        {% set prefix = 'consho-withdrawal-' ~ element_id ~ '-' %}
+        {% set first = errors|keys|first %}
+
         {% if error %}
-            <p class="consho-withdrawal__error" role="alert">{{ ('CONSHO.withdrawal.' ~ error)|trans({}, 'contao_default') }}</p>
+            <p class="consho-withdrawal__error" role="alert">
+                {%- if first %}<a href="#{{ prefix ~ first }}">{% endif -%}
+                {{ ('CONSHO.withdrawal.' ~ error)|trans({}, 'contao_default') }}
+                {%- if first %}</a>{% endif -%}
+            </p>
         {% endif %}
 
         <p>{{ 'CONSHO.withdrawal.formIntro'|trans({}, 'contao_default') }}</p>
@@ -52,22 +64,27 @@
                 {name: 'email', label: 'CONSHO.withdrawal.orderEmail', type: 'email', autocomplete: 'email'},
                 {name: 'name', label: 'CONSHO.withdrawal.name', type: 'text', autocomplete: 'name'},
             ] %}
-                {% set field_id = 'consho-withdrawal-' ~ element_id ~ '-' ~ field.name %}
-                <div class="consho-withdrawal__field">
+                {% set field_id = prefix ~ field.name %}
+                {% set error_of = errors[field.name] ?? null %}
+                <div class="consho-withdrawal__field{% if error_of %} error{% endif %}">
                     <label for="{{ field_id }}">{{ field.label|trans({}, 'contao_default') }}</label>
-                    <input type="{{ field.type }}" name="consho_withdrawal_{{ field.name }}" id="{{ field_id }}" value="{{ attribute(input, field.name) }}" required autocomplete="{{ field.autocomplete }}">
+                    {{ consho_field.message(field_id ~ '-error', error_of) }}
+                    <input type="{{ field.type }}" name="consho_withdrawal_{{ field.name }}" id="{{ field_id }}" value="{{ attribute(input, field.name) }}" required autocomplete="{{ field.autocomplete }}"{{ consho_field.attributes(field_id ~ '-error', error_of) }}>
                 </div>
             {% endfor %}
 
-            <div class="consho-withdrawal__field">
-                <label for="consho-withdrawal-{{ element_id }}-part">{{ 'CONSHO.withdrawal.partOptional'|trans({}, 'contao_default') }}</label>
-                <textarea name="consho_withdrawal_part" id="consho-withdrawal-{{ element_id }}-part" rows="3">{{ input.part }}</textarea>
-            </div>
-
-            <div class="consho-withdrawal__field">
-                <label for="consho-withdrawal-{{ element_id }}-message">{{ 'CONSHO.withdrawal.message'|trans({}, 'contao_default') }}</label>
-                <textarea name="consho_withdrawal_message" id="consho-withdrawal-{{ element_id }}-message" rows="4">{{ input.message }}</textarea>
-            </div>
+            {% for field in [
+                {name: 'part', label: 'CONSHO.withdrawal.partOptional', rows: 3},
+                {name: 'message', label: 'CONSHO.withdrawal.message', rows: 4},
+            ] %}
+                {% set field_id = prefix ~ field.name %}
+                {% set error_of = errors[field.name] ?? null %}
+                <div class="consho-withdrawal__field{% if error_of %} error{% endif %}">
+                    <label for="{{ field_id }}">{{ field.label|trans({}, 'contao_default') }}</label>
+                    {{ consho_field.message(field_id ~ '-error', error_of) }}
+                    <textarea name="consho_withdrawal_{{ field.name }}" id="{{ field_id }}" rows="{{ field.rows }}"{{ consho_field.attributes(field_id ~ '-error', error_of) }}>{{ attribute(input, field.name) }}</textarea>
+                </div>
+            {% endfor %}
 
             <button type="submit" class="consho-button consho-button--primary">{{ 'CONSHO.withdrawal.confirm'|trans({}, 'contao_default') }}</button>
         </form>

@@ -5,7 +5,17 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
-## [Unreleased]
+## [0.9.22] – 2026-12-17
+
+### Added
+
+- Checkout errors are shown at the field as well (WCAG 3.3.1). When a submitted step comes back with problems, every field they concern gets Contao's form markup — class `error` on the row and the field, the message in a `<span class="error">` before the field — plus `aria-invalid="true"` and `aria-describedby` pointing to the message. An empty required field says Contao's own "Please fill in the field" with the field's label (`ERR.mandatory`); a country not delivered to, an invalid VAT ID, an insert tag, a missing date of birth or too young keep the checkout's own text. The list at the top stays and links each problem to its first field. Fields are only marked after the step was sent (`consho_check=1` on the redirect), not on the first visit. Theme overrides of `consho_checkout.html.twig` get the new variable `field_errors`; the markup comes from the macros in `component/_consho_field_error.html.twig`, imported by name.
+- The cancellation form ("Verträge hier kündigen", "Meine Abos") and "Vertrag widerrufen" mark the fields an error concerns in the same way, with `<p class="error">` before the field, which is Contao's own markup. Empty required fields get Contao's "mandatory" message, an invalid address in the withdrawal form Contao's e-mail message (`ERR.email`). The message at the top links to the first marked field. Theme overrides get the variable `field_errors` and use the same macros; the cancellation form's partial also expects `field_errors` from its include.
+
+### Fixed
+
+- The checkout's address fields name their purpose with valid autofill tokens (`given-name`, `family-name`, `address-line1`, `postal-code`, `address-level2`, `address-level1`, `organization`, `tel`), so browsers and assistive tools can fill them in (WCAG 1.3.5). They carried the field names before (`billing lastname`), which no browser understands. The billing phone field is now of type `tel`.
+- A customer registering with a valid VAT ID keeps the net price group it earns. With "activate accounts immediately" on the registration module, the activation rewrote the member's groups from the form data and could remove the group the VAT check had just added. The activation now keeps the groups already stored, and the VAT check runs after it. Members it affected still carry the note "added automatically" without the group; save them in the back end with the group ticked.
 
 ## [0.9.21] – 2026-12-17
 

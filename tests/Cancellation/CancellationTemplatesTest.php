@@ -40,6 +40,45 @@ final class CancellationTemplatesTest extends TestCase
         self::assertStringNotContainsString('CONSHO.', $html);
     }
 
+    /**
+     * WCAG 3.3.1: the fields the error concerns say so themselves, and the
+     * message at the top leads to the first of them.
+     */
+    public function testFehlerStehtAmFeld(): void
+    {
+        $input = ['subscriptionNumber' => '', 'email' => 'a@b.c', 'kind' => 'ordinary', 'reason' => '', 'name' => '', 'date' => ''];
+
+        $html = $this->render('_consho_cancellation_form', [
+            'element_id' => 44, 'identify' => true, 'contract' => '', 'subscription' => 0,
+            'input' => $input, 'error' => 'missing', 'until' => '', 'earliest' => '',
+            'field_errors' => \Webwerkwien\ContaoConshoBundle\Cancellation\CancellationForm::fieldErrors('missing', $input, true),
+        ]);
+
+        self::assertMatchesRegularExpression('~role="alert"><a href="#consho-cancellation-44-name">~', $html);
+        self::assertMatchesRegularExpression(
+            '~<div class="consho-cancellation__field error">\s*<label for="consho-cancellation-44-name">Ihr Name</label>\s*<p class="error" id="consho-cancellation-44-name-error">[^<]*Ihr Name[^<]*</p>\s*<input [^>]*id="consho-cancellation-44-name"[^>]* class="error" aria-invalid="true" aria-describedby="consho-cancellation-44-name-error">~',
+            $html,
+        );
+        self::assertStringContainsString('id="consho-cancellation-44-subscriptionNumber-error"', $html);
+        // Filled in, so not marked; the date keeps only its hint.
+        self::assertStringNotContainsString('consho-cancellation-44-email-error', $html);
+        self::assertStringContainsString('aria-describedby="consho-cancellation-44-date-hint"', $html);
+        self::assertSame(2, substr_count($html, 'aria-invalid'));
+    }
+
+    public function testOhneFehlerKeinFehlermarkup(): void
+    {
+        $html = $this->render('_consho_cancellation_form', [
+            'element_id' => 44, 'identify' => true, 'contract' => '', 'subscription' => 0,
+            'input' => ['subscriptionNumber' => '', 'email' => '', 'kind' => 'ordinary', 'reason' => '', 'name' => '', 'date' => ''],
+            'error' => null, 'until' => '', 'earliest' => '', 'field_errors' => [],
+        ]);
+
+        self::assertStringNotContainsString('aria-invalid', $html);
+        self::assertStringNotContainsString('class="error"', $html);
+        self::assertStringNotContainsString(' error"', $html);
+    }
+
     public function testMitBekanntemVertragOhneIdentifizierung(): void
     {
         $html = $this->render('_consho_cancellation_form', [

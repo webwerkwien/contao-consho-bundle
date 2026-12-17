@@ -1,0 +1,34 @@
+{#
+    A field's message in Consho's front-end forms (checkout, cancellation,
+    withdrawal), the way Contao's own form widgets show it — class `error` on
+    the row and the field, the message right before the field — and, beyond
+    Contao, the field marked invalid and described by its message (WCAG 3.3.1,
+    4.1.2): a screen reader landing on the field hears what is wrong with it,
+    not only the message at the top of the form.
+
+    Import it by name, not through `_self`, so a theme that overrides a form
+    template keeps the macros:
+
+        {% import "@Contao/component/_consho_field_error.html.twig" as consho_field %}
+
+    `error` is one entry of the form's field errors: `message`, a translation
+    key, and `label`, the key of the field's label that fills the "%s" of
+    Contao's ERR.mandatory (null for a message without one). `error_id` is
+    the id the message gets and the field points to.
+#}
+
+{# The message. `tag`: `p` as in Contao; `span` where the row already is a paragraph. #}
+{% macro message(error_id, error, tag = 'p') -%}
+    {%- if error -%}
+        <{{ tag }} class="error" id="{{ error_id }}">
+            {{- error.message|trans(error.label ? [error.label|trans({}, 'contao_default')] : [], 'contao_default') -}}
+        </{{ tag }}>
+    {%- endif -%}
+{%- endmacro %}
+
+{# The attributes of the field itself. `hint`: the id of a hint the field is described by anyway. #}
+{% macro attributes(error_id, error, hint = null) -%}
+    {%- if error %} class="error" aria-invalid="true"{% endif -%}
+    {%- set described = (error ? [error_id] : [])|merge(hint ? [hint] : []) -%}
+    {%- if described is not empty %} aria-describedby="{{ described|join(' ') }}"{% endif -%}
+{%- endmacro %}

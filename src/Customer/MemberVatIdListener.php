@@ -12,9 +12,12 @@ use Doctrine\DBAL\Connection;
 /**
  * The three places a member's VAT ID is set (MemberVatIdUpdate).
  *
- * Registration runs AFTER RegistrationActivation (priority below its 0): that
- * one writes the groups from the form data and would overwrite groups added
- * before it.
+ * Registration runs AFTER RegistrationActivation (-16) and before
+ * RegistrationLogin (-32): the activation writes the member's groups, and at the
+ * same priority the order would be left to the order the services happen to be
+ * registered in. That is how a verified VAT ID's net price group came and went
+ * again in the same request. RegistrationActivation now also keeps the groups
+ * it finds stored; the order is the second safeguard, pinned by a test.
  */
 final class MemberVatIdListener
 {
@@ -28,7 +31,7 @@ final class MemberVatIdListener
     /**
      * @param array<string, mixed> $data
      */
-    #[AsHook('createNewUser', priority: -16)]
+    #[AsHook('createNewUser', priority: -24)]
     public function onRegistration(int|string $id, array $data, Module $module): void
     {
         if ('' === trim((string) ($data['consho_vatId'] ?? ''))) {

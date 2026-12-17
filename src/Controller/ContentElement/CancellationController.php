@@ -85,6 +85,7 @@ class CancellationController extends AbstractContentElementController
         $template->set('identify', true);
         $template->set('input', $input);
         $template->set('error', $error);
+        $template->set('field_errors', CancellationForm::fieldErrors($error, $input, true));
         $template->set('until', $until);
 
         $response = $template->getResponse();

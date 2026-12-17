@@ -83,7 +83,21 @@ final class RegistrationActivation
      */
     public function activate(int $memberId, array $data, int $rootId): void
     {
-        $groups = array_map('intval', StringUtil::deserialize($data['groups'] ?? null, true));
+        /*
+         * The form's groups AND those already stored: another listener on the
+         * same hook may have added one before this runs (the net price group
+         * for a verified VAT ID, MemberVatIdListener). Taken from the form data
+         * alone, the UPDATE below would quietly remove it again.
+         */
+        $stored = $this->connection->fetchOne(
+            \sprintf('SELECT %s FROM tl_member WHERE id = ?', $this->connection->quoteIdentifier('groups')),
+            [$memberId],
+        );
+
+        $groups = array_values(array_unique(array_map('intval', [
+            ...StringUtil::deserialize($data['groups'] ?? null, true),
+            ...StringUtil::deserialize(false === $stored ? null : $stored, true),
+        ])));
         $customerGroup = $this->customerGroupOf($rootId);
 
         if ($customerGroup > 0 && !\in_array($customerGroup, $groups, true)) {

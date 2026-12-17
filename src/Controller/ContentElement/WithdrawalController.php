@@ -111,12 +111,50 @@ class WithdrawalController extends AbstractContentElementController
         $template->set('form', $form);
         $template->set('input', $input);
         $template->set('error', $error);
+        $template->set('field_errors', self::fieldErrors($error, $input));
 
         $response = $template->getResponse();
         $response->setPrivate();
         $response->headers->addCacheControlDirective('no-store');
 
         return $response;
+    }
+
+    /**
+     * Which fields an error key of declare() concerns, and what to say at
+     * each (WCAG 3.3.1): Contao's "mandatory" and "e-mail" messages where they
+     * fit, the form's own text for an insert tag. `tooMany` is no field's.
+     *
+     * @param array<string, string> $input
+     *
+     * @return array<string, array{message: string, label: string|null}>
+     */
+    public static function fieldErrors(string|null $error, array $input): array
+    {
+        $labels = ['orderNumber' => 'CONSHO.withdrawal.orderNumber', 'email' => 'CONSHO.withdrawal.orderEmail', 'name' => 'CONSHO.withdrawal.name'];
+        $fields = [];
+
+        if ('missing' === $error) {
+            foreach ($labels as $field => $label) {
+                if ('' === trim($input[$field] ?? '')) {
+                    $fields[$field] = ['message' => 'ERR.mandatory', 'label' => $label];
+                }
+            }
+        }
+
+        if ('emailInvalid' === $error) {
+            $fields['email'] = ['message' => 'ERR.email', 'label' => null];
+        }
+
+        if ('insertTag' === $error) {
+            foreach (['orderNumber', 'email', 'name', 'part', 'message'] as $field) {
+                if (InsertTagGuard::contains($input[$field] ?? '')) {
+                    $fields[$field] = ['message' => 'CONSHO.withdrawal.insertTag', 'label' => null];
+                }
+            }
+        }
+
+        return $fields;
     }
 
     /**

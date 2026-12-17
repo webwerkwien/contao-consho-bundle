@@ -178,7 +178,22 @@ final class WithdrawalControllerTest extends TestCase
 
     public function testFehlendeAngaben(): void
     {
-        self::assertSame('missing', $this->submit(['consho_withdrawal_orderNumber' => 'WEB-00073', 'consho_withdrawal_email' => '', 'consho_withdrawal_name' => 'E'])['error']);
+        $data = $this->submit(['consho_withdrawal_orderNumber' => 'WEB-00073', 'consho_withdrawal_email' => '', 'consho_withdrawal_name' => 'E']);
+
+        self::assertSame('missing', $data['error']);
+        // Only the empty field is marked, with Contao's message and its label.
+        self::assertSame(['email' => ['message' => 'ERR.mandatory', 'label' => 'CONSHO.withdrawal.orderEmail']], $data['field_errors']);
+    }
+
+    public function testFeldfehlerJeFehlerart(): void
+    {
+        $input = ['orderNumber' => '', 'email' => 'x', 'name' => '', 'part' => 'Teil }}', 'message' => ''];
+
+        self::assertSame(['orderNumber', 'name'], array_keys(WithdrawalController::fieldErrors('missing', $input)));
+        self::assertSame(['email' => ['message' => 'ERR.email', 'label' => null]], WithdrawalController::fieldErrors('emailInvalid', $input));
+        self::assertSame(['part' => ['message' => 'CONSHO.withdrawal.insertTag', 'label' => null]], WithdrawalController::fieldErrors('insertTag', $input));
+        self::assertSame([], WithdrawalController::fieldErrors('tooMany', $input));
+        self::assertSame([], WithdrawalController::fieldErrors(null, $input));
     }
 
     /**

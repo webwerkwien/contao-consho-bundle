@@ -96,7 +96,7 @@ class MySubscriptionsFlow
             return ['view' => null];
         }
 
-        $view = ['result' => null, 'form' => false, 'input' => CancellationForm::read(new Request()), 'error' => null, 'until' => '', 'contract' => '', 'subscription' => 0, 'earliest' => '', 'notice' => '', 'subscriptions' => [], 'pause' => null, 'priceOffer' => null];
+        $view = ['result' => null, 'form' => false, 'input' => CancellationForm::read(new Request()), 'error' => null, 'field_errors' => [], 'until' => '', 'contract' => '', 'subscription' => 0, 'earliest' => '', 'notice' => '', 'subscriptions' => [], 'pause' => null, 'priceOffer' => null];
 
         $answer = $request->isMethod('POST') ? $request->request->getString('consho_price_offer_action') : '';
 
@@ -138,6 +138,7 @@ class MySubscriptionsFlow
                 'form' => true,
                 'input' => $input,
                 'error' => $error,
+                'field_errors' => CancellationForm::fieldErrors($error, $input, false),
                 'until' => null === $result?->effectiveAt ? '' : CancellationForm::moment($result->effectiveAt, $language),
                 'contract' => self::contract($subscription),
                 'subscription' => (int) $subscription['id'],

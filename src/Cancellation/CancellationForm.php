@@ -129,6 +129,61 @@ class CancellationForm
     }
 
     /**
+     * Which fields an error key of declare() — or of the form's own checks
+     * before it — concerns, and what to say at each (WCAG 3.3.1). Keys are
+     * the field names of the template; `kind` is the radio group.
+     *
+     * An empty required field gets Contao's "mandatory" message with its
+     * label (`ERR.mandatory`), the other field errors keep their own text.
+     * Errors about the contract rather than a field (`notFound`, `tooMany`,
+     * `alreadyEnding`, `ended`) mark nothing.
+     *
+     * @param array<string, string> $input
+     *
+     * @return array<string, array{message: string, label: string|null}>
+     */
+    public static function fieldErrors(string|null $error, array $input, bool $identify): array
+    {
+        $own = static fn (): array => ['message' => 'CONSHO.cancellation.error.'.$error, 'label' => null];
+        // In the order of the form, so the first one is the first to reach.
+        $fields = $identify ? ['kind', 'reason', 'name', 'subscriptionNumber', 'email', 'date'] : ['kind', 'reason', 'name', 'date'];
+
+        return match ($error) {
+            'insertTag' => array_map(
+                $own,
+                array_filter(array_flip($fields), static fn (string $field): bool => InsertTagGuard::contains($input[$field] ?? ''), \ARRAY_FILTER_USE_KEY),
+            ),
+            'missing' => self::emptyOf($input, ['kind', 'name', ...$identify ? ['subscriptionNumber', 'email'] : []]),
+            'reasonMissing' => ['reason' => $own()],
+            'dateInvalid' => ['date' => $own()],
+            default => [],
+        };
+    }
+
+    /**
+     * @param array<string, string> $input
+     * @param list<string>          $required
+     *
+     * @return array<string, array{message: string, label: string|null}>
+     */
+    private static function emptyOf(array $input, array $required): array
+    {
+        $fields = [];
+
+        foreach ($required as $field) {
+            $empty = 'kind' === $field
+                ? null === CancellationKind::tryFrom($input['kind'] ?? '')
+                : '' === trim($input[$field] ?? '');
+
+            if ($empty) {
+                $fields[$field] = ['message' => 'ERR.mandatory', 'label' => 'CONSHO.cancellation.'.$field];
+            }
+        }
+
+        return $fields;
+    }
+
+    /**
      * The signed address of the result page, on the page the form was on.
      */
     public function resultUrl(Request $request, int $cancellationId, int $now): string

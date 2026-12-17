@@ -44,8 +44,21 @@ final class RegistrationActivationTest extends TestCase
         self::assertSame(['disable' => 0, 'groups' => ['3', '7']], $this->member());
     }
 
+    public function testBehaeltGespeicherteGruppenEinesAnderenHooks(): void
+    {
+        // A group another createNewUser listener stored first (the net price
+        // group for a verified VAT ID) — not in the form data passed along.
+        $this->connection->update('tl_member', ['"groups"' => serialize(['3', '8'])], ['id' => 5]);
+
+        $this->activation()->activate(5, ['groups' => serialize(['3'])], 1);
+
+        self::assertSame(['disable' => 0, 'groups' => ['3', '8', '7']], $this->member());
+    }
+
     public function testKundengruppeSchonDabeiKeinDoppel(): void
     {
+        $this->connection->update('tl_member', ['"groups"' => serialize(['7'])], ['id' => 5]);
+
         $this->activation()->activate(5, ['groups' => serialize(['7'])], 1);
 
         self::assertSame(['7'], $this->member()['groups']);
@@ -60,6 +73,9 @@ final class RegistrationActivationTest extends TestCase
 
     public function testOhneGruppenNurKundengruppe(): void
     {
+        // Contao stored the member with the form's (empty) groups before the hook.
+        $this->connection->update('tl_member', ['"groups"' => ''], ['id' => 5]);
+
         $this->activation()->activate(5, ['groups' => ''], 1);
 
         self::assertSame(['7'], $this->member()['groups']);

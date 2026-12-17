@@ -32,6 +32,7 @@ use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
 use Webwerkwien\ContaoConshoBundle\Checkout\BuyButtonLabel;
 use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutBlock;
 use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutCalculator;
+use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutFieldErrors;
 use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutData;
 use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutFingerprint;
 use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutProblem;
@@ -115,6 +116,12 @@ class CheckoutController extends AbstractContentElementController
      * customer by name — and a field nobody needs is one more in the way of
      * buying. Consho keeps none, neither on the address nor on the order.
      */
+    /**
+     * Set on the redirect back to a submitted step that has problems: only
+     * then do its fields show their messages (fieldErrors()).
+     */
+    public const FIELD_ERRORS_PARAM = 'consho_check';
+
     private const ADDRESS_FIELDS = [
         'company', 'firstname', 'lastname',
         'street', 'postal', 'city', 'state', 'country', 'phone', 'email',
@@ -425,6 +432,7 @@ class CheckoutController extends AbstractContentElementController
         // Everything not taxable, and no tax from shipping or a fee either.
         $template->set('untaxed', $state->netTotal === $state->grossTotal && ($this->notTaxable?->all(array_map(static fn ($line): int => $line->articleId, $state->cart->lines)) ?? false));
         $template->set('problems', array_map(static fn ($problem): string => $problem->value, $state->problems));
+        $template->set('field_errors', $this->fieldErrors($request, $state, $blocks));
         $template->set('blocked_at', $state->blockedAt()?->value);
         $template->set('is_ready', $state->isReady());
         // Delivery: only where a shipping method goes (E-5). Billing: the
@@ -1302,6 +1310,29 @@ class CheckoutController extends AbstractContentElementController
      *
      * @param list<list<CheckoutBlock>> $steps
      */
+    /**
+     * The messages at the fields of this step (CheckoutFieldErrors), once the
+     * step has been submitted and came back with problems. Before that an
+     * empty address is no mistake but a form not filled in yet, and Contao's
+     * own forms do not mark a field before it was sent either. Only problems
+     * of the blocks shown here: a field on another step is not in the page.
+     *
+     * @param list<CheckoutBlock> $blocks
+     *
+     * @return array{fields: array<string, array{message: string, label: string|null}>, anchors: array<string, string>}
+     */
+    private function fieldErrors(Request $request, CheckoutState $state, array $blocks): array
+    {
+        if ('1' !== $request->query->getString(self::FIELD_ERRORS_PARAM)) {
+            return ['fields' => [], 'anchors' => []];
+        }
+
+        return CheckoutFieldErrors::of(
+            $state->data,
+            array_values(array_filter($state->problems, static fn (CheckoutProblem $problem): bool => \in_array($problem->step(), $blocks, true))),
+        );
+    }
+
     private function nextAddress(Request $request, Cart $cart, object $shop, string $currency, array $steps): string
     {
         $page = $request->attributes->get('pageModel');
@@ -1327,8 +1358,12 @@ class CheckoutController extends AbstractContentElementController
         }
 
         $url = strtok($request->getUri(), '?');
+        $address = \sprintf('%s?consho_step=%d', false === $url ? $request->getUri() : $url, $target);
 
-        return \sprintf('%s?consho_step=%d', false === $url ? $request->getUri() : $url, $target);
+        // Sent back to a step that was just submitted (or one before it): its
+        // fields carry their messages now (FIELD_ERRORS_PARAM). Moving on to a
+        // step not yet seen does not — nothing has been asked there.
+        return null !== $blocked && $target <= $current ? $address.'&'.self::FIELD_ERRORS_PARAM.'=1' : $address;
     }
 
     private function stateOf(Cart|null $cart, object $shop, string $currency, string $language, string $fallback): CheckoutState

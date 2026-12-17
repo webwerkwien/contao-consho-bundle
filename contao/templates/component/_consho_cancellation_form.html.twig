@@ -16,6 +16,8 @@
       subscription  its id where it is known (a hidden field), else 0
       input         {subscriptionNumber, email, kind, reason, name, date}
       error         a key of CONSHO.cancellation or null
+      field_errors  field => {message, label}: the fields the error concerns
+                    (CancellationForm::fieldErrors()), shown at the field
       until         the end the subscription already has, for alreadyEnding
       earliest      the earliest possible end of an ordinary cancellation,
                     formatted, where the contract is known; else '' (S1)
@@ -23,8 +25,19 @@
     No JavaScript: the reason is asked for either kind and only kept for an
     extraordinary one. Everything works with the keyboard alone.
 #}
+{% import "@Contao/component/_consho_field_error.html.twig" as consho_field %}
+{% set errors = field_errors|default({}) %}
+{% set prefix = 'consho-cancellation-' ~ element_id ~ '-' %}
+{#- The first field the error concerns; the radio group is reached by its first radio. -#}
+{% set first = errors|keys|first %}
+{% set anchor = first ? prefix ~ (first == 'kind' ? 'kind-ordinary' : first) : null %}
+
 {% if error %}
-    <p class="consho-cancellation__error" role="alert">{{ ('CONSHO.cancellation.error.' ~ error)|trans([until], 'contao_default') }}</p>
+    <p class="consho-cancellation__error" role="alert">
+        {%- if anchor %}<a href="#{{ anchor }}">{% endif -%}
+        {{ ('CONSHO.cancellation.error.' ~ error)|trans([until], 'contao_default') }}
+        {%- if anchor %}</a>{% endif -%}
+    </p>
 {% endif %}
 
 <p>{{ 'CONSHO.cancellation.formIntro'|trans({}, 'contao_default') }}</p>
@@ -34,8 +47,10 @@
     <input type="hidden" name="consho_cancellation_action" value="confirm">
     {% if subscription %}<input type="hidden" name="consho_cancellation_subscription" value="{{ subscription }}">{% endif %}
 
-    <fieldset class="consho-cancellation__kind">
+    {#- A group is described by its message, not marked invalid: aria-invalid belongs to fields, not to radios. -#}
+    <fieldset class="consho-cancellation__kind{% if errors.kind is defined %} error{% endif %}"{% if errors.kind is defined %} aria-describedby="{{ prefix }}kind-error"{% endif %}>
         <legend>{{ 'CONSHO.cancellation.kind'|trans({}, 'contao_default') }}</legend>
+        {{ consho_field.message(prefix ~ 'kind-error', errors.kind ?? null) }}
         {% for kind in ['ordinary', 'extraordinary'] %}
             {% set kind_id = 'consho-cancellation-' ~ element_id ~ '-kind-' ~ kind %}
             <div>
@@ -45,32 +60,42 @@
         {% endfor %}
     </fieldset>
 
-    <div class="consho-cancellation__field">
-        <label for="consho-cancellation-{{ element_id }}-reason">{{ 'CONSHO.cancellation.reason'|trans({}, 'contao_default') }}</label>
-        <textarea name="consho_cancellation_reason" id="consho-cancellation-{{ element_id }}-reason" rows="3">{{ input.reason }}</textarea>
+    {% set error_of = errors.reason ?? null %}
+    <div class="consho-cancellation__field{% if error_of %} error{% endif %}">
+        <label for="{{ prefix }}reason">{{ 'CONSHO.cancellation.reason'|trans({}, 'contao_default') }}</label>
+        {{ consho_field.message(prefix ~ 'reason-error', error_of) }}
+        <textarea name="consho_cancellation_reason" id="{{ prefix }}reason" rows="3"{{ consho_field.attributes(prefix ~ 'reason-error', error_of) }}>{{ input.reason }}</textarea>
     </div>
 
-    <div class="consho-cancellation__field">
-        <label for="consho-cancellation-{{ element_id }}-name">{{ 'CONSHO.cancellation.name'|trans({}, 'contao_default') }}</label>
-        <input type="text" name="consho_cancellation_name" id="consho-cancellation-{{ element_id }}-name" value="{{ input.name }}" required autocomplete="name">
+    {% set error_of = errors.name ?? null %}
+    <div class="consho-cancellation__field{% if error_of %} error{% endif %}">
+        <label for="{{ prefix }}name">{{ 'CONSHO.cancellation.name'|trans({}, 'contao_default') }}</label>
+        {{ consho_field.message(prefix ~ 'name-error', error_of) }}
+        <input type="text" name="consho_cancellation_name" id="{{ prefix }}name" value="{{ input.name }}" required autocomplete="name"{{ consho_field.attributes(prefix ~ 'name-error', error_of) }}>
     </div>
 
     {% if identify %}
-        <div class="consho-cancellation__field">
-            <label for="consho-cancellation-{{ element_id }}-subscriptionNumber">{{ 'CONSHO.cancellation.subscriptionNumber'|trans({}, 'contao_default') }}</label>
-            <input type="text" name="consho_cancellation_subscriptionNumber" id="consho-cancellation-{{ element_id }}-subscriptionNumber" value="{{ input.subscriptionNumber }}" required autocomplete="off">
+        {% set error_of = errors.subscriptionNumber ?? null %}
+        <div class="consho-cancellation__field{% if error_of %} error{% endif %}">
+            <label for="{{ prefix }}subscriptionNumber">{{ 'CONSHO.cancellation.subscriptionNumber'|trans({}, 'contao_default') }}</label>
+            {{ consho_field.message(prefix ~ 'subscriptionNumber-error', error_of) }}
+            <input type="text" name="consho_cancellation_subscriptionNumber" id="{{ prefix }}subscriptionNumber" value="{{ input.subscriptionNumber }}" required autocomplete="off"{{ consho_field.attributes(prefix ~ 'subscriptionNumber-error', error_of) }}>
         </div>
-        <div class="consho-cancellation__field">
-            <label for="consho-cancellation-{{ element_id }}-email">{{ 'CONSHO.cancellation.email'|trans({}, 'contao_default') }}</label>
-            <input type="email" name="consho_cancellation_email" id="consho-cancellation-{{ element_id }}-email" value="{{ input.email }}" required autocomplete="email">
+        {% set error_of = errors.email ?? null %}
+        <div class="consho-cancellation__field{% if error_of %} error{% endif %}">
+            <label for="{{ prefix }}email">{{ 'CONSHO.cancellation.email'|trans({}, 'contao_default') }}</label>
+            {{ consho_field.message(prefix ~ 'email-error', error_of) }}
+            <input type="email" name="consho_cancellation_email" id="{{ prefix }}email" value="{{ input.email }}" required autocomplete="email"{{ consho_field.attributes(prefix ~ 'email-error', error_of) }}>
         </div>
     {% else %}
         <p class="consho-cancellation__contract">{{ 'CONSHO.cancellation.contract'|trans({}, 'contao_default') }}: {{ contract }}</p>
     {% endif %}
 
-    <div class="consho-cancellation__field">
-        <label for="consho-cancellation-{{ element_id }}-date">{{ 'CONSHO.cancellation.date'|trans({}, 'contao_default') }}</label>
-        <input type="date" name="consho_cancellation_date" id="consho-cancellation-{{ element_id }}-date" value="{{ input.date }}" aria-describedby="consho-cancellation-{{ element_id }}-date-hint">
+    {% set error_of = errors.date ?? null %}
+    <div class="consho-cancellation__field{% if error_of %} error{% endif %}">
+        <label for="{{ prefix }}date">{{ 'CONSHO.cancellation.date'|trans({}, 'contao_default') }}</label>
+        {{ consho_field.message(prefix ~ 'date-error', error_of) }}
+        <input type="date" name="consho_cancellation_date" id="{{ prefix }}date" value="{{ input.date }}"{{ consho_field.attributes(prefix ~ 'date-error', error_of, prefix ~ 'date-hint') }}>
         <p id="consho-cancellation-{{ element_id }}-date-hint" class="consho-cancellation__hint">
             {{ 'CONSHO.cancellation.dateHint'|trans({}, 'contao_default') }}
             {% if earliest %}{{ 'CONSHO.cancellation.earliestIs'|trans([earliest], 'contao_default') }}{% endif %}

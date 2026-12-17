@@ -80,6 +80,44 @@ final class MemberVatIdListenerTest extends TestCase
         self::assertSame(['3', '7', '8'], $this->member()['groups']);
     }
 
+    /**
+     * The other order as well: the activation keeps what it finds stored.
+     * Both listeners once had the same priority, and in production the VAT
+     * check ran first — the net price group was gone a moment later.
+     */
+    public function testAuchUmgekehrtBleibenBeideGruppen(): void
+    {
+        $this->listener()->onRegistration('5', ['consho_vatId' => 'DE123456789'], $this->module());
+        (new RegistrationActivation($this->connection, $this->requests()))->activate(5, ['groups' => serialize(['3'])], 1);
+
+        self::assertSame(['3', '8', '7'], $this->member()['groups']);
+    }
+
+    /**
+     * The priorities that give the order above: activation, then the VAT
+     * check, then the login. Equal priorities leave it to the order of the
+     * service definitions.
+     */
+    public function testPrioritaetenGebenDieReihenfolge(): void
+    {
+        $priority = static function (string $class, string $method): int {
+            foreach ((new \ReflectionMethod($class, $method))->getAttributes(\Contao\CoreBundle\DependencyInjection\Attribute\AsHook::class) as $attribute) {
+                if ('createNewUser' === ($attribute->getArguments()[0] ?? null)) {
+                    return (int) ($attribute->getArguments()['priority'] ?? 0);
+                }
+            }
+
+            self::fail($class.'::'.$method.' is not on createNewUser');
+        };
+
+        $activation = $priority(RegistrationActivation::class, '__invoke');
+        $vatId = $priority(MemberVatIdListener::class, 'onRegistration');
+        $login = $priority(\Webwerkwien\ContaoConshoBundle\Customer\RegistrationLogin::class, '__invoke');
+
+        self::assertGreaterThan($vatId, $activation);
+        self::assertGreaterThan($login, $vatId);
+    }
+
     public function testPersoenlicheDatenPruefen(): void
     {
         $this->listener()->onPersonalData($this->user(), [], $this->module());

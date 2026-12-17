@@ -683,6 +683,8 @@ final class ContaoLikeTranslator implements TranslatorInterface, LocaleAwareInte
                 require __DIR__.'/../../contao/languages/'.$language.'/default.php';
                 // From Contao's core (default.xlf), which the GARAN years use (GA9).
                 $GLOBALS['TL_LANG']['MSC']['decimalSeparator'] = 'de' === $language ? ',' : '.';
+                // Also from the core: the message at an empty required field.
+                $GLOBALS['TL_LANG']['ERR']['mandatory'] = 'de' === $language ? 'Bitte füllen Sie das Feld "%s" aus!' : 'Field "%s" must not be empty!';
                 self::$languages[$language] = $GLOBALS['TL_LANG'];
                 $GLOBALS['TL_LANG'] = $saved;
             }

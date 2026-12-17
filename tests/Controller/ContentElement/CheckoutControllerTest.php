@@ -707,7 +707,24 @@ class CheckoutControllerTest extends TestCase
         // C2 and C13: never silently on, always back to the section.
         $target = $this->post(['consho_checkout_block' => 'address', 'billing_lastname' => 'Muster'], step: 1);
 
-        self::assertStringEndsWith('consho_step=1', $target);
+        // Back to the step just sent: its fields show their messages now.
+        self::assertStringEndsWith('consho_step=1&consho_check=1', $target);
+    }
+
+    public function testDerNaechsteSchrittKommtOhneFeldmeldungen(): void
+    {
+        // Moving on is not being sent back: the next step has not been asked yet.
+        $target = $this->post([
+            'consho_checkout_block' => 'address',
+            'billing_lastname' => 'Muster',
+            'billing_street' => 'Hauptstr. 1',
+            'billing_postal' => '1100',
+            'billing_city' => 'Wien',
+            'billing_country' => 'AT',
+            'billing_email' => 'eva@example.org',
+        ], step: 1);
+
+        self::assertStringNotContainsString('consho_check', $target);
     }
 
     public function testEineVollstaendigeAdresseFuehrtZumNaechstenSchritt(): void
@@ -1580,7 +1597,7 @@ class CheckoutControllerTest extends TestCase
             'consho_fingerprint' => 'egal',
         ], step: 3);
 
-        self::assertStringEndsWith('consho_step=1', $target);
+        self::assertStringEndsWith('consho_step=1&consho_check=1', $target);
     }
 
     /**

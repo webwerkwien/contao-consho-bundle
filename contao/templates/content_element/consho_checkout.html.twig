@@ -31,6 +31,9 @@
     {# `data` is Contao's own content element row — the checkout's input is
        `checkout`, so neither shadows the other. #}
     {% set element_id = data.id|default('') %}
+    {% import "@Contao/component/_consho_field_error.html.twig" as consho_field %}
+    {#- The messages at the fields (CheckoutFieldErrors): only after the step was sent and came back. -#}
+    {% set errors = field_errors.fields|default({}) %}
     {% if login_required|default(false) %}
         {#
             C14: guest checkout off and nobody logged in. The login is
@@ -90,7 +93,13 @@
             <div class="consho-checkout__problems" role="alert">
                 <ul>
                     {% for problem in problems %}
-                        <li>{{ ("CONSHO.checkout.problem." ~ problem)|trans({}, "contao_default") }}</li>
+                        {#- A problem that marks a field on this step links to the first of them. -#}
+                        {% set anchor = field_errors.anchors[problem]|default(null) %}
+                        <li>
+                            {%- if anchor %}<a href="#consho_{{ anchor }}_{{ element_id }}">{% endif -%}
+                            {{ ("CONSHO.checkout.problem." ~ problem)|trans({}, "contao_default") }}
+                            {%- if anchor %}</a>{% endif -%}
+                        </li>
                     {% endfor %}
                 </ul>
             </div>
@@ -115,16 +124,29 @@
                     #}
                     <p class="consho-checkout__required-note">{{ "CONSHO.checkout.requiredNote"|trans({}, "contao_default") }}</p>
 
+                    {#
+                        WCAG 1.3.5: the HTML autofill names, not the field
+                        names — "billing lastname" means nothing to a browser
+                        or an assistive tool, "billing family-name" does.
+                    #}
+                    {% set autofill = {
+                        company: 'organization', firstname: 'given-name', lastname: 'family-name',
+                        street: 'address-line1', postal: 'postal-code', city: 'address-level2',
+                        state: 'address-level1', country: 'country', phone: 'tel', email: 'email',
+                    } %}
+
                     <fieldset>
                         <legend>{{ "CONSHO.checkout.address.billing"|trans({}, "contao_default") }}</legend>
                         {% for field in address_fields %}
                             {% set id = 'consho_billing_' ~ field ~ '_' ~ element_id %}
                             {% set required = field in ['lastname', 'street', 'postal', 'city', 'country', 'email'] %}
-                            <p>
+                            {% set error = errors['billing_' ~ field] ?? null %}
+                            <p{% if error %} class="error"{% endif %}>
                                 <label for="{{ id }}">
                                     {{- ("CONSHO.checkout.field." ~ field)|trans({}, "contao_default") -}}
                                     {%- if required %} <span class="consho-checkout__required" aria-hidden="true">*</span>{% endif -%}
                                 </label>
+                                {{ consho_field.message(id ~ '_error', error, 'span') }}
                                 {% if field == 'country' %}
                                     {#
                                         A choice, not free text: "Österreich"
@@ -132,27 +154,29 @@
                                         and so no price — the visitor would read
                                         a message about their cart.
                                     #}
-                                    <select id="{{ id }}" name="billing_country" required autocomplete="billing country">
+                                    <select id="{{ id }}" name="billing_country" required autocomplete="billing country"{{ consho_field.attributes(id ~ '_error', error) }}>
                                         <option value="">{{ "CONSHO.checkout.choose"|trans({}, "contao_default") }}</option>
                                         {% for code, label in billing_countries ?? countries %}
                                             <option value="{{ code }}"{% if code == checkout.billing.country %} selected{% endif %}>{{ label }}</option>
                                         {% endfor %}
                                     </select>
                                 {% else %}
-                                    <input type="{{ field == 'email' ? 'email' : 'text' }}"
+                                    <input type="{{ field == 'email' ? 'email' : (field == 'phone' ? 'tel' : 'text') }}"
                                            id="{{ id }}"
                                            name="billing_{{ field }}"
                                            value="{{ attribute(checkout.billing, field) }}"
                                            {% if field in ['lastname', 'street', 'postal', 'city', 'email'] %}required{% endif %}
-                                           autocomplete="{{ field == 'email' ? 'email' : 'billing ' ~ field }}">
+                                           autocomplete="{{ field == 'email' ? 'email' : 'billing ' ~ autofill[field] }}"{{ consho_field.attributes(id ~ '_error', error) }}>
                                 {% endif %}
                             </p>
                         {% endfor %}
 
-                        <p>
-                            {% set vat_id = 'consho_vat_id_' ~ element_id %}
+                        {% set vat_id = 'consho_vat_id_' ~ element_id %}
+                        {% set error = errors['vat_id'] ?? null %}
+                        <p{% if error %} class="error"{% endif %}>
                             <label for="{{ vat_id }}">{{ "CONSHO.checkout.field.vatId"|trans({}, "contao_default") }}</label>
-                            <input type="text" id="{{ vat_id }}" name="consho_vat_id" value="{{ checkout.vatId }}">
+                            {{ consho_field.message(vat_id ~ '_error', error, 'span') }}
+                            <input type="text" id="{{ vat_id }}" name="consho_vat_id" value="{{ checkout.vatId }}"{{ consho_field.attributes(vat_id ~ '_error', error) }}>
                         </p>
 
                         {% if state.has(constant('Webwerkwien\\ContaoConshoBundle\\Checkout\\CheckoutProblem::VatServiceUnavailable')) %}
@@ -199,13 +223,15 @@
                             {% set id = 'consho_shipping_' ~ field ~ '_' ~ element_id %}
                             {#- No e-mail in the delivery address (C-10): the order does not store them there, the contact details are those of the billing address. And everything here applies only when the box above is ticked — which is why the legend says so. -#}
                             {% set required = field in ['lastname', 'street', 'postal', 'city', 'country'] %}
-                            <p>
+                            {% set error = errors['shipping_' ~ field] ?? null %}
+                            <p{% if error %} class="error"{% endif %}>
                                 <label for="{{ id }}">
                                     {{- ("CONSHO.checkout.field." ~ field)|trans({}, "contao_default") -}}
                                     {%- if required %} <span class="consho-checkout__required" aria-hidden="true">*</span>{% endif -%}
                                 </label>
+                                {{ consho_field.message(id ~ '_error', error, 'span') }}
                                 {% if field == 'country' %}
-                                    <select id="{{ id }}" name="shipping_country" autocomplete="shipping country">
+                                    <select id="{{ id }}" name="shipping_country" autocomplete="shipping country"{{ consho_field.attributes(id ~ '_error', error) }}>
                                         <option value="">{{ "CONSHO.checkout.choose"|trans({}, "contao_default") }}</option>
                                         {% for code, label in countries %}
                                             <option value="{{ code }}"{% if code == checkout.shipping.country %} selected{% endif %}>{{ label }}</option>
@@ -216,7 +242,7 @@
                                            id="{{ id }}"
                                            name="shipping_{{ field }}"
                                            value="{{ attribute(checkout.shipping, field) }}"
-                                           autocomplete="shipping {{ field }}">
+                                           autocomplete="shipping {{ autofill[field] }}"{{ consho_field.attributes(id ~ '_error', error) }}>
                                 {% endif %}
                             </p>
                         {% endfor %}
@@ -258,12 +284,14 @@
                     {#- E-6 (V6): only when the chosen carrier needs it — and only then is it kept. -#}
                     {% if state.needsPhone %}
                         {% set id = 'consho_shipping_phone_' ~ element_id %}
-                        <p>
+                        {% set error = errors['shipping_phone'] ?? null %}
+                        <p{% if error %} class="error"{% endif %}>
                             <label for="{{ id }}">
                                 {{- "CONSHO.checkout.shippingPhone"|trans({}, "contao_default") -}}
                                 <span class="consho-checkout__required" aria-hidden="true">*</span>
                             </label>
-                            <input type="tel" id="{{ id }}" name="consho_shipping_phone" value="{{ checkout.shippingPhone }}" autocomplete="tel" required aria-describedby="{{ id }}_hint">
+                            {{ consho_field.message(id ~ '_error', error, 'span') }}
+                            <input type="tel" id="{{ id }}" name="consho_shipping_phone" value="{{ checkout.shippingPhone }}" autocomplete="tel" required{{ consho_field.attributes(id ~ '_error', error, id ~ '_hint') }}>
                             <span id="{{ id }}_hint">{{ "CONSHO.checkout.shippingPhoneHint"|trans({}, "contao_default") }}</span>
                         </p>
                     {% endif %}
@@ -271,12 +299,14 @@
                     {#- C19: only when the chosen method checks the age against it — and only then is it kept. -#}
                     {% if state.needsDateOfBirth %}
                         {% set id = 'consho_date_of_birth_' ~ element_id %}
-                        <p>
+                        {% set error = errors['date_of_birth'] ?? null %}
+                        <p{% if error %} class="error"{% endif %}>
                             <label for="{{ id }}">
                                 {{- "CONSHO.checkout.dateOfBirth"|trans({}, "contao_default") -}}
                                 <span class="consho-checkout__required" aria-hidden="true">*</span>
                             </label>
-                            <input type="date" id="{{ id }}" name="consho_date_of_birth" value="{{ checkout.dateOfBirth }}" autocomplete="bday" required aria-describedby="{{ id }}_hint">
+                            {{ consho_field.message(id ~ '_error', error, 'span') }}
+                            <input type="date" id="{{ id }}" name="consho_date_of_birth" value="{{ checkout.dateOfBirth }}" autocomplete="bday" required{{ consho_field.attributes(id ~ '_error', error, id ~ '_hint') }}>
                             <span id="{{ id }}_hint">{{ "CONSHO.checkout.dateOfBirthHint"|trans({}, "contao_default") }}</span>
                         </p>
                     {% endif %}
