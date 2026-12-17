@@ -51,7 +51,7 @@ use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 #[AsEventListener(ContaoCoreEvents::SITEMAP)]
 final class SitemapListener
 {
-    private const NAMESPACE = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+    private const SITEMAP_NAMESPACE ='http://www.sitemaps.org/schemas/sitemap/0.9';
 
     /**
      * @param (\Closure(): int)|null $clock
@@ -163,7 +163,7 @@ final class SitemapListener
     {
         $present = [];
 
-        foreach ($document->getElementsByTagNameNS(self::NAMESPACE, 'loc') as $loc) {
+        foreach ($document->getElementsByTagNameNS(self::SITEMAP_NAMESPACE, 'loc') as $loc) {
             $present[trim($loc->textContent)] = true;
         }
 

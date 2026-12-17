@@ -5,6 +5,18 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [Unreleased]
+
+## [0.9.21] – 2026-12-17
+
+### Changed
+
+- PHP 8.5 is listed as supported alongside 8.4; the test suite runs on both without deprecations.
+
+### Fixed
+
+- No deprecation notice on PHP 8.6 from the sitemap listener, which declared a class constant named `NAMESPACE`.
+
 ## [0.9.20] – 2026-12-16
 
 ### Changed

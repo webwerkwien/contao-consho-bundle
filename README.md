@@ -25,9 +25,10 @@ The core is free (MIT) and runs a complete shop:
 Consho does not supply legal texts. The core provides what is technically required — fields, checks, freezing at
 the time of purchase — while the operator is responsible for the content.
 
-**Paid extensions** are in preparation, the first being **Consho Connect** (product feeds, AI-readable
-catalogue, write commands for [contao-ai](https://github.com/webwerkwien/contao-ai-core-bundle)). Whatever was once
-in the free core stays there.
+**Paid extensions** are available at [consho.eu](https://consho.eu): **Consho Connect** (product feeds, AI-readable
+catalogue, write commands for [contao-ai](https://github.com/webwerkwien/contao-ai-core-bundle)), payment modules
+for **Mollie** and **PayPal**, and a **licensing** module for selling licensed software. Whatever was once in the
+free core stays there.
 
 ## Principles
 
@@ -39,7 +40,7 @@ in the free core stays there.
 
 ## Requirements
 
-- PHP 8.4 with `gd`, `sodium` and `zip`
+- PHP 8.4 or 8.5 with `gd`, `sodium` and `zip`
 - Contao 5.7
 - `contao/conflicts` in the project's `composer.json`, as in the Contao Managed Edition and in Contao's setup for a
   Symfony application. It keeps out

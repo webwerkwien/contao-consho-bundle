@@ -79,7 +79,7 @@ class OrderPlacerTest extends TestCase
             $this->transaction[] = 'rollback';
         });
         $this->connection->method('isTransactionActive')->willReturnCallback(
-            fn (): bool => 'begin' === ($this->transaction[array_key_last($this->transaction)] ?? ''),
+            fn (): bool => 'begin' === (array_slice($this->transaction, -1)[0] ?? ''),
         );
         $this->isolation = TransactionIsolationLevel::REPEATABLE_READ;
         $this->connection->method('getTransactionIsolation')->willReturnCallback(fn (): TransactionIsolationLevel => $this->isolation);

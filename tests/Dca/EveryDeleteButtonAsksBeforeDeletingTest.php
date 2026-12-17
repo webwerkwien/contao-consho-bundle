@@ -591,9 +591,7 @@ class EveryDeleteButtonAsksBeforeDeletingTest extends TestCase
                 continue;
             }
 
-            $method = $reflection->getMethod('getTable');
-            $method->setAccessible(true);
-            $tables[] = $method->invoke($voter);
+            $tables[] = $reflection->getMethod('getTable')->invoke($voter);
         }
 
         return $tables;
