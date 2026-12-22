@@ -416,7 +416,7 @@ final class WithdrawalBackendController
                 'refunded' => null !== $withdrawal['refundedAt'],
                 'refundedAt' => null === $withdrawal['refundedAt'] ? '' : $this->moment((int) $withdrawal['refundedAt'], $language),
                 'refundAmount' => null === $withdrawal['refundAmount'] ? '' : $this->money->format((string) $withdrawal['refundAmount'], $currency, $language),
-                'refundDocument' => (int) $withdrawal['refundDocument'] > 0 ? (string) $this->connection->fetchOne('SELECT documentNumber FROM tl_consho_document WHERE id = ?', [(int) $withdrawal['refundDocument']]) : '',
+                'refundDocument' => (int) $withdrawal['refundDocument'] > 0 ? (string) $this->connection->fetchOne('SELECT documentNumber FROM tl_consho_document WHERE id = ?', [(int) $withdrawal['refundDocument']]) : (null === ($withdrawal['refundLines'] ?? null) ? '' : (string) ($GLOBALS['TL_LANG']['tl_consho_withdrawal']['refundElsewhere'] ?? '')),
             ],
             'dates' => [
                 // A hint, not a judgement (spec 6.3): the operator weighs it.

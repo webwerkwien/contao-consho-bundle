@@ -382,6 +382,40 @@ class OssReportTest extends TestCase
     }
 
     /**
+     * An order the previous shop invoiced: its refund has no document here,
+     * the lines are on the withdrawal or complaint and count when booked.
+     */
+    public function testEineErstattungOhneBelegNimmtDenUmsatzZurueck(): void
+    {
+        $origin = '{"via":"import","source":"alt","reference":"1","invoiceNumber":"R-1"}';
+
+        foreach (['tl_consho_withdrawal', 'tl_consho_complaint'] as $by) {
+            $order = $this->order(1, paidAt: $this->at('2026-03-30'), items: [$this->goods('DE', 'DE', '19', '100.00')]);
+            $this->connection->update('tl_consho_order', ['origin' => $origin], ['id' => $order]);
+            $this->connection->insert($by, ['pid' => $order, 'tstamp' => 1, 'number' => 'W'.$order, 'refundedAt' => $this->at('2026-05-10'), 'refundLines' => json_encode($this->wholeTea(), JSON_THROW_ON_ERROR)]);
+
+            $ledger = new OssLedger($this->connection);
+            $sale = array_values(array_filter($ledger->entries([1], $this->at('2026-01-01'), $this->at('2026-04-01')), static fn ($e): bool => $e->orderId === $order));
+            $back = array_values(array_filter($ledger->entries([1], $this->at('2026-04-01'), $this->at('2026-07-01')), static fn ($e): bool => $e->orderId === $order));
+
+            self::assertCount(1, $sale, $by);
+            self::assertSame(['100.0000', '19.0000', false, 'R-1'], [$sale[0]->net, $sale[0]->tax, $sale[0]->correction, $sale[0]->document]);
+            self::assertCount(1, $back, $by);
+            self::assertSame(['-100.0000', '-19.0000', true, 'R-1'], [$back[0]->net, $back[0]->tax, $back[0]->correction, $back[0]->document]);
+
+            // The old invoice may be known by its file only.
+            $this->connection->update('tl_consho_order', ['origin' => '{"via":"import","source":"alt","reference":"1","invoiceFile":"files/alt/R-7.pdf"}'], ['id' => $order]);
+            $file = array_values(array_filter($ledger->entries([1], $this->at('2026-04-01'), $this->at('2026-07-01')), static fn ($e): bool => $e->orderId === $order));
+            self::assertSame('R-7.pdf', $file[0]->document);
+
+            // Cancelled afterwards: nothing is taken back a second time.
+            $this->connection->update('tl_consho_order', ['cancelledAt' => $this->at('2026-06-01')], ['id' => $order]);
+            $sum = array_reduce($ledger->entries([1], $this->at('2026-04-01'), $this->at('2026-07-01')), static fn (string $s, $e): string => $e->orderId === $order ? bcadd($s, $e->net, 4) : $s, '0');
+            self::assertSame('-100.0000', $sum, $by);
+        }
+    }
+
+    /**
      * @return list<array<string, string>> the order's 100,00 € tea at 19 % DE, taken back whole
      */
     private function wholeTea(): array

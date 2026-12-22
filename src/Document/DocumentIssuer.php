@@ -6,6 +6,7 @@ use Brick\Math\BigDecimal;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\Invoicing;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoicingPolicy;
 use Webwerkwien\ContaoConshoBundle\Order\NumberAllocatorInterface;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
 
 /**
  * Issues documents.
@@ -359,7 +360,14 @@ final class DocumentIssuer implements DocumentIssuerInterface
 
     public function hasDocument(int $orderId, DocumentType $type): bool
     {
-        return null !== $this->repository->findIdByOrderAndType($orderId, $type);
+        if (null !== $this->repository->findIdByOrderAndType($orderId, $type)) {
+            return true;
+        }
+
+        // An order brought over from a previous shop may have its invoice from
+        // there: the sale is invoiced, and a second one would state it twice.
+        return DocumentType::Invoice === $type
+            && true === OrderOrigin::fromJson($this->repository->findOrderRow($orderId)['origin'] ?? null)?->isInvoiced();
     }
 
     /**

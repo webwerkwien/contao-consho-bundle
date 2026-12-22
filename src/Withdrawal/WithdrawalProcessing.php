@@ -423,6 +423,7 @@ class WithdrawalProcessing
                 'refundedAt' => $now,
                 'refundPayment' => $booking->payment,
                 'refundDocument' => $booking->document,
+                'refundLines' => $booking->refundLines(),
                 'tstamp' => $now,
             ], ['id' => $withdrawal['id']]);
 
@@ -437,7 +438,7 @@ class WithdrawalProcessing
 
             $booked = ['order' => $order, 'number' => (string) $withdrawal['number'], 'booking' => $booking, 'kept' => (string) $kept, 'ended' => $ended];
 
-            return ProcessingResult::done('refunded', [(string) $withdrawal['number']]);
+            return ProcessingResult::done([] === $booking->undocumented ? 'refunded' : 'refundedElsewhere', [(string) $withdrawal['number']]);
         });
 
         if (null === $booked) {

@@ -1000,6 +1000,60 @@ final class WithdrawalProcessingTest extends TestCase
     }
 
     /**
+     * An imported order the previous shop invoiced: the money goes back, no
+     * document is issued, and the credited lines stay for the OSS report.
+     */
+    public function testMitEinerRechnungDesFrueherenShopsOhneBeleg(): void
+    {
+        $this->invoice = null;
+        $this->rangeMissing = true;
+        $this->connection->update('tl_consho_order', ['origin' => '{"via":"import","source":"alt","reference":"1","invoiceNumber":"R-1"}'], ['id' => self::ORDER]);
+        $this->processing()->accept(self::WITHDRAWAL, [1 => '1'], self::NOW);
+
+        $result = $this->processing()->refund(self::WITHDRAWAL, '0', self::NOW);
+
+        self::assertTrue($result->done);
+        self::assertSame('refundedElsewhere', $result->key);
+        self::assertSame([], $this->documentCalls);
+        self::assertSame(0, (int) $this->withdrawalRow()['refundDocument']);
+        self::assertSame(
+            [['productName' => 'Wanderstock', 'taxRate' => '20', 'taxAmount' => '-5.0000', 'lineTotal' => '-30.0000', 'priceSource' => 'list', 'lineType' => 'product', 'taxCountry' => '', 'kind' => 'physical']],
+            json_decode((string) $this->withdrawalRow()['refundLines'], true),
+        );
+        self::assertTrue(BigDecimal::of('-30')->isEqualTo((string) $this->connection->fetchOne('SELECT amount FROM tl_consho_payment WHERE amount < 0')));
+        self::assertTrue(BigDecimal::of('70')->isEqualTo($this->balance()->claim));
+        self::assertSame([], $this->mails[0][1][4], 'die Mail ohne Beleg');
+    }
+
+    public function testAllesWiderrufenMitEinerRechnungDesFrueherenShops(): void
+    {
+        $this->invoice = null;
+        $this->connection->update('tl_consho_order', ['origin' => '{"via":"import","source":"alt","reference":"1","invoiceNumber":"R-1"}'], ['id' => self::ORDER]);
+        $this->connection->insert('tl_consho_order_item', ['id' => 4, 'pid' => self::ORDER, 'productName' => 'Nachnahme', 'quantity' => '1.0000', 'unitPrice' => '2.5000', 'taxRate' => '20.0000', 'taxAmount' => '0.5000', 'lineTotal' => '3.0000', 'lineType' => 'paymentFee']);
+        $this->processing()->accept(self::WITHDRAWAL, [1 => '2', 2 => '1'], self::NOW);
+
+        self::assertSame('refundedElsewhere', $this->processing()->refund(self::WITHDRAWAL, '5', self::NOW)->key);
+        self::assertSame([], $this->documentCalls);
+
+        $lines = json_decode((string) $this->withdrawalRow()['refundLines'], true);
+        self::assertSame(['-60.0000', '-35.0000', '-5.0000', '-3.0000'], array_column($lines, 'lineTotal'), 'jede Zeile, auch Versand und Gebühr');
+        self::assertSame(['-10.0000', '-5.8333', '-0.8333', '-0.5000'], array_column($lines, 'taxAmount'));
+    }
+
+    /**
+     * A Consho invoice that does exist is corrected, whatever the origin says.
+     */
+    public function testEineConshoRechnungWirdAuchBeiAlterRechnungKorrigiert(): void
+    {
+        $this->connection->update('tl_consho_order', ['origin' => '{"via":"import","source":"alt","reference":"1","invoiceNumber":"R-1"}'], ['id' => self::ORDER]);
+        $this->processing()->accept(self::WITHDRAWAL, [1 => '1'], self::NOW);
+
+        self::assertSame('refunded', $this->processing()->refund(self::WITHDRAWAL, '0', self::NOW)->key);
+        self::assertSame(['correct'], array_column($this->documentCalls, 0));
+        self::assertNull($this->withdrawalRow()['refundLines']);
+    }
+
+    /**
      * F3b: Unpaid, invoice issued along with it — the mail names what is
      * still to be paid after the correction (100 − 30 = 70), because no
      * document names that amount.

@@ -18,6 +18,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderProductRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Order\OrderWriterInterface;
 use Webwerkwien\ContaoConshoBundle\Order\ProductGoneFromCatalogue;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineType;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
 use Webwerkwien\ContaoConshoBundle\Order\TotalDisagreesWithCheckout;
 use Webwerkwien\ContaoConshoBundle\Pricing\ArticlePriceResolver;
 use Webwerkwien\ContaoConshoBundle\Pricing\ArticleTaxClassesInterface;
@@ -692,6 +693,30 @@ class OrderFactoryTest extends TestCase
         // Class 2 is at 10 % here, the goods at 20 %: the fee carries
         // the class of its share, not that of the goods.
         self::assertSame('10.0000', $fee['taxRate']);
+    }
+
+    public function testDieKasseHinterlaesstKeineHerkunft(): void
+    {
+        $this->factory()->create($this->draft('AT'), [OrderLineDraft::product(1, '1')], 1_757_000_000);
+
+        self::assertNull($this->writtenOrders[0]['origin']);
+    }
+
+    public function testEineAngelegteBestellungNenntIhreHerkunft(): void
+    {
+        $draft = $this->draft('AT');
+        $connect = new OrderDraft(
+            shopId: $draft->shopId,
+            currency: $draft->currency,
+            billing: $draft->billing,
+            shipping: $draft->shipping,
+            shopCountry: $draft->shopCountry,
+            origin: OrderOrigin::connect(),
+        );
+
+        $this->factory()->create($connect, [OrderLineDraft::product(1, '1')], 1_757_000_000);
+
+        self::assertSame('{"via":"connect"}', $this->writtenOrders[0]['origin']);
     }
 
     public function testDerKopfHaeltVersandZahlungAlterUndZustimmung(): void

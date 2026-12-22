@@ -12,6 +12,7 @@ use Webwerkwien\ContaoConshoBundle\Document\DocumentRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentType;
 use Webwerkwien\ContaoConshoBundle\Order\NumberRangeNotConfigured;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherReturn;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ProcessingResult;
@@ -31,7 +32,11 @@ use Webwerkwien\ContaoConshoBundle\Withdrawal\ProcessingResult;
  *    the refund is the grand total — payment fees included, everything the
  *    customer paid;
  *  - otherwise an INVOICE CORRECTION with the occasion's lines;
- *  - no invoice yet → it is issued now, then cancelled or corrected.
+ *  - no invoice yet → it is issued now, then cancelled or corrected;
+ *  - invoiced by a previous shop (an imported order) → NO document: that
+ *    invoice is corrected where it was issued, and one of Consho's would
+ *    state the sale twice. The lines are handed back for the caller to keep
+ *    (RefundBooking::$undocumented), so the OSS report takes them back.
  *
  * The payout is what the customer actually paid over what is still owed —
  * never money that never came in. An unpaid order gets its claim lowered,
@@ -152,6 +157,8 @@ class OrderRefund
 
         $documentId = 0;
         $issuedInvoice = null;
+        $elsewhere = null === $invoiceId && true === OrderOrigin::fromJson(\is_string($order['origin'] ?? null) ? $order['origin'] : null)?->isInvoiced();
+        $undocumented = $elsewhere ? self::taxLines($everything ? $this->creditLines->whole($orderId) : $lines) : [];
 
         try {
             /*
@@ -169,12 +176,12 @@ class OrderRefund
              * Without the Giro-Code (F3b): its amount would be the whole
              * order, not what is left to pay. The mail names that.
              */
-            if (null === $invoiceId) {
+            if (null === $invoiceId && !$elsewhere) {
                 $invoiceId = $issuedInvoice = $this->documents->issueOnce($orderId, (int) $order['shop'], DocumentType::Invoice, null, false);
             }
 
             // Nothing left to credit (all of it kept back): no correction.
-            if ($everything || [] !== $lines) {
+            if (null !== $invoiceId && ($everything || [] !== $lines)) {
                 $documentId = $everything
                     ? $this->documents->cancel($invoiceId)
                     : $this->documents->correct($invoiceId, $lines, $occasion->reference, $toVouchers->isPositive() ? ($this->vouchers?->prepaidFor($orderId, (string) $toVouchers, (string) ($order['language'] ?? ''), $creditLines) ?? []) : [], $occasion->about);
@@ -212,6 +219,7 @@ class OrderRefund
             $issuedInvoice,
             $paymentId,
             $payoutRows,
+            $undocumented,
         );
     }
 
@@ -234,6 +242,18 @@ class OrderRefund
         }
 
         return $documents;
+    }
+
+    /**
+     * What the OSS report reads of a line, as it would stand on a document.
+     *
+     * @param list<array<string, string>> $lines
+     *
+     * @return list<array<string, string>>
+     */
+    private static function taxLines(array $lines): array
+    {
+        return array_map(static fn (array $line): array => array_intersect_key($line, array_flip(['productName', 'lineType', 'kind', 'taxCountry', 'taxRate', 'taxAmount', 'lineTotal', 'priceSource'])), $lines);
     }
 
     /**

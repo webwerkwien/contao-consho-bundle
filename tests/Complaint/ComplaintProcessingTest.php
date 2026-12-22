@@ -52,6 +52,8 @@ final class ComplaintProcessingTest extends TestCase
 
     private Connection $connection;
 
+    private int|null $invoice = 14;
+
     /** @var list<array{0: string, 1: mixed, 2?: string, 3?: string}> */
     private array $documentCalls = [];
 
@@ -615,6 +617,18 @@ final class ComplaintProcessingTest extends TestCase
         self::assertTrue($this->balance()->paymentSettled());
     }
 
+    public function testMitEinerRechnungDesFrueherenShopsOhneBeleg(): void
+    {
+        $this->invoice = null;
+        $this->connection->executeStatement('UPDATE tl_consho_order SET origin = ?', ['{"via":"import","source":"alt","reference":"1","invoiceNumber":"R-1"}']);
+        $this->processing()->decide(self::COMPLAINT, 'rescission', [10 => '1'], self::NOW);
+
+        self::assertSame('refundedElsewhere', $this->processing()->refund(self::COMPLAINT, '0', self::NOW)->key);
+        self::assertSame([], $this->documentCalls);
+        self::assertSame(0, (int) $this->complaint()['refundDocument']);
+        self::assertSame(['-30.0000'], array_column(json_decode((string) $this->complaint()['refundLines'], true), 'lineTotal'));
+    }
+
     public function testRuecktrittErstatten(): void
     {
         $this->processing()->decide(self::COMPLAINT, 'rescission', [10 => '1'], self::NOW);
@@ -819,7 +833,7 @@ final class ComplaintProcessingTest extends TestCase
         $orders->method('order')->willReturnCallback($row);
 
         $documentRows = $this->createStub(DocumentRepositoryInterface::class);
-        $documentRows->method('findIdByOrderAndType')->willReturn(14);
+        $documentRows->method('findIdByOrderAndType')->willReturnCallback(fn (): int|null => $this->invoice);
 
         $documents = $this->createStub(DocumentIssuerInterface::class);
         $documents->method('correct')->willReturnCallback(function (int $invoiceId, array $lines, string $reference, array $prepaid = [], string $about = 'withdrawal'): int {

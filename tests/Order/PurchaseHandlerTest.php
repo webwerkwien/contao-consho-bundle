@@ -12,6 +12,7 @@ use Webwerkwien\ContaoConshoBundle\Checkout\MethodOption;
 use Webwerkwien\ContaoConshoBundle\Checkout\ShippingShare;
 use Webwerkwien\ContaoConshoBundle\Order\OrderDraft;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineDraft;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineType;
 use Webwerkwien\ContaoConshoBundle\Order\OrderPlacerInterface;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentMethodGoneAtPurchase;
@@ -55,6 +56,22 @@ class PurchaseHandlerTest extends TestCase
 
         self::assertNotNull($this->draft);
         self::assertSame('13.90', $this->draft->expectedGrandTotal);
+    }
+
+    public function testDieKasseNenntKeineHerkunft(): void
+    {
+        $this->handler()->place(12, 5, 1, 'AT', 'de', 'en', 0, [], $this->state(), 1_757_000_000);
+
+        self::assertNotNull($this->draft);
+        self::assertNull($this->draft->origin);
+    }
+
+    public function testDieHerkunftGehtInDenEntwurf(): void
+    {
+        $this->handler()->place(12, 5, 1, 'AT', 'de', 'en', 0, [], $this->state(), 1_757_000_000, origin: OrderOrigin::connect());
+
+        self::assertNotNull($this->draft);
+        self::assertSame('{"via":"connect"}', $this->draft->origin?->toJson());
     }
 
     /**

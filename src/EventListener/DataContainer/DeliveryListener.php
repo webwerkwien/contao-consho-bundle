@@ -14,6 +14,8 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineType;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOriginVia;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 
 /**
@@ -131,7 +133,9 @@ class DeliveryListener
     /**
      * The column "Benachrichtigung": when the mail about the parcel left; red
      * where it failed; for a delivery without a recorded mail (0: before the
-     * field, or an electronic release) the moment it was reported.
+     * field, or an electronic release) the moment it was reported. Empty for
+     * a delivery brought over with its order: nobody was notified from here,
+     * and a date would claim it.
      *
      * @param array<string, mixed> $row
      */
@@ -149,7 +153,24 @@ class DeliveryListener
             return '<span class="consho-overdue">'.($lang['notNotified'] ?? 'not sent').'</span>';
         }
 
+        if (0 === (int) $notifiedAt && $this->wasImported((int) ($row['pid'] ?? 0), (int) ($row['tstamp'] ?? 0))) {
+            return '';
+        }
+
         return Date::parse(Date::getNumericDatimFormat(), (int) $notifiedAt > 0 ? (int) $notifiedAt : (int) $reportedAt);
+    }
+
+    /**
+     * Whether the delivery came with an imported order — not one Consho
+     * reported for that order later: the import stamps its rows with the
+     * moment it notes in the origin.
+     */
+    private function wasImported(int $orderId, int $tstamp): bool
+    {
+        $stored = $this->connection->fetchOne('SELECT origin FROM tl_consho_order WHERE id = ?', [$orderId]);
+        $origin = OrderOrigin::fromJson(\is_string($stored) ? $stored : null);
+
+        return OrderOriginVia::Import === $origin?->via && $origin->importedAt === $tstamp;
     }
 
     /**

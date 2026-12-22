@@ -290,6 +290,7 @@ final class OrderFactory implements OrderFactoryInterface
             'subscription' => $draft->subscriptionId,
             'servicePeriodFrom' => $draft->servicePeriodFrom,
             'servicePeriodUntil' => $draft->servicePeriodUntil,
+            'origin' => $draft->origin?->toJson(),
             ...$this->frozenAddresses($draft),
         ]);
 

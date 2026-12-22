@@ -135,6 +135,11 @@ final class DeliveryServiceListener
             "SELECT i.productName, i.kind FROM tl_consho_order_item i
              WHERE i.pid = ? AND i.lineType = 'product' AND i.kind IN (?, ?)
                AND NOT EXISTS (SELECT 1 FROM tl_consho_entitlement e WHERE e.orderItem = i.id)
+               -- Delivered without an entitlement: an order taken over from a
+               -- previous shop. Nothing is released for it any more.
+               AND i.quantity > COALESCE((SELECT SUM(di.quantity) FROM tl_consho_delivery_item di
+                                          INNER JOIN tl_consho_delivery d ON d.id = di.pid
+                                          WHERE di.orderItem = i.id AND d.reportedAt IS NOT NULL), 0)
              ORDER BY i.sorting, i.id",
             [$orderId, ProductKind::Service->value, ProductKind::Digital->value],
         );

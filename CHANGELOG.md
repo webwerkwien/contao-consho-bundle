@@ -5,6 +5,18 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.25] – 2026-12-22
+
+### Added
+
+- Orders carry their origin: empty for the checkout, otherwise placed through Consho Connect or brought over from a previous shop, with the old order's id, invoice number and status for reference. Shown read-only and in words on the order (**Import-Informationen**), and only where there is one. New column `tl_consho_order.origin` — run `contao:migrate`. `OrderDraft::$origin` sets it; existing callers are not affected. (BA-1)
+- Orders taken by phone or e-mail can be placed as a guest order by `Order\Manual\ManualOrder`, for Consho Connect: `quote()` fills a basket of its own and returns the lines, shipping, payment and total; `place()` orders that basket through the checkout's purchase if the total is still the one quoted, sends the confirmation and starts the payment. A second `place()` returns the same order. Refused, with what applies instead: shops without guest checkout, digital content, vouchers, products with an age limit, subscriptions, and payment methods with a provider — only prepayment, invoice and cash on delivery. `PurchaseHandlerInterface::place()` takes an optional origin. (BA-3)
+- Orders from a previous shop can be taken over by `Order\Import\HistoricalOrderImport`, for Consho Connect: one JSON object per order, with its old number, dates, addresses, lines and totals, written as they were — nothing is priced again, no stock is booked, no document or mail goes out. A completed order gets a locked payment and every line delivered — physical lines on the shipping date, digital lines, vouchers and services on the payment date, services also marked performed — a cancelled one its cancellation date. An order still open in the previous shop is refused and named: it is finished or cancelled there, where its payment and invoice are, and taken by a later run of the same import. Where the previous shop issued the invoice, Consho issues no second one. A refund of such an order — a withdrawal or a complaint — pays the money back and issues no document either: the old invoice is corrected where it was issued, as the page says after booking, and the OSS report takes the credited lines back when the refund is booked. New columns `tl_consho_withdrawal.refundLines` and `tl_consho_complaint.refundLines` — run `contao:migrate`. Deliveries brought over show no date under **Benachrichtigung**. Every order is checked to add up and refused on its own, with the reason; numbers inside the shop's own order range above its counter are refused, and the report says how far to raise the counter so that the shop issues no number of the previous shop again, those of open orders included. A second run leaves imported orders alone, `replace` swaps one nothing has happened to since, and `rollback` removes a source's orders under the same condition. Orders already past their retention period are skipped. The origin of an imported order also records the day of the import. The shop findings do not list imported orders as unconfirmed. (BA-4)
+
+### Changed
+
+- The help texts on the order are shown in full on a phone and on devices without hover, that of **Sprache** at any width. They were cut to one line, with the rest on hover only.
+
 ## [0.9.24] – 2026-12-17
 
 ### Added

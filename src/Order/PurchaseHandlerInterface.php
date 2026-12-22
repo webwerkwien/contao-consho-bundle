@@ -36,5 +36,7 @@ interface PurchaseHandlerInterface
         bool $businessCustomer = false,
         // The buyer was shown net prices; the order keeps it for its documents.
         bool $pricesNet = false,
+        // Null for the checkout; an order taken by phone says so (OrderOrigin).
+        OrderOrigin|null $origin = null,
     ): PlacedOrder;
 }

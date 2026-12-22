@@ -307,6 +307,21 @@ class CreditLines
     }
 
     /**
+     * Every line of the order given back whole, fees and reductions included —
+     * what a cancellation of its invoice would state.
+     *
+     * @return list<array<string, string>>
+     */
+    public function whole(int $orderId): array
+    {
+        return array_values(array_map(static fn (array $item): array => self::line($item, $item['quantity'], [
+            'unitPrice' => $item['unitPrice'],
+            'taxAmount' => $item['taxAmount'],
+            'lineTotal' => $item['lineTotal'],
+        ]), $this->items($orderId)));
+    }
+
+    /**
      * The grand total of these lines exactly as the document will state it:
      * the tax summary's gross, rounded to the currency per rate.
      *

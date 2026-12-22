@@ -172,6 +172,22 @@ final class DeliveryListenerTest extends TestCase
         self::assertSame('<span class="consho-overdue">nicht versendet</span>', $this->listener()->notification(['reportedAt' => 100, 'notifiedAt' => null]));
     }
 
+    public function testEineMitDerBestellungUebernommeneLieferungNenntKeineBenachrichtigung(): void
+    {
+        $GLOBALS['TL_CONFIG']['datimFormat'] = 'd.m.Y H:i';
+        $this->connection->update('tl_consho_order', ['origin' => '{"via":"import","source":"alt","reference":"7","importedAt":500}'], ['id' => 7]);
+        $row = ['pid' => 7, 'tstamp' => 500, 'reportedAt' => 100, 'notifiedAt' => 0];
+
+        try {
+            self::assertSame('', $this->listener()->notification($row));
+            self::assertNotSame('', $this->listener()->notification(['tstamp' => 600] + $row), 'später in Consho gemeldet');
+            self::assertNotSame('', $this->listener()->notification(['pid' => 8] + $row), 'keine übernommene Bestellung');
+            self::assertNotSame('', $this->listener()->notification(['notifiedAt' => 700] + $row), 'eine Mail ging hinaus');
+        } finally {
+            unset($GLOBALS['TL_CONFIG']['datimFormat']);
+        }
+    }
+
     /**
      * "Benachrichtigung erneut senden": on a reported parcel, not on a draft
      * and not where the order is anonymised (no address left).

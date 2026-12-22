@@ -53,6 +53,7 @@ final class PurchaseHandler implements PurchaseHandlerInterface
         string $shopVatId = '',
         bool $businessCustomer = false,
         bool $pricesNet = false,
+        OrderOrigin|null $origin = null,
     ): PlacedOrder {
         if (null === $state->payment) {
             throw PaymentMethodGoneAtPurchase::withId($state->data->paymentMethod);
@@ -118,6 +119,7 @@ final class PurchaseHandler implements PurchaseHandlerInterface
             // Block R (O1): as the review page was priced.
             taxAtDestination: $state->taxAtDestination,
             pricesNet: $pricesNet,
+            origin: $origin,
         );
 
         return $this->placer->place($cartId, $rootId, $draft, $this->linesOf($state), $method, $now);

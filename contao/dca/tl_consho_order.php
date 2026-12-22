@@ -30,8 +30,10 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
          * Orders come from the checkout. "Neu" saved a bare record: no order
          * number, no lines (tl_consho_order_item is notCreatable), no amounts,
          * no confirmation or legal texts — and, being notDeletable, it stayed.
-         * Recording an order taken by phone needs a page of its own that
-         * prices, numbers and confirms it like the checkout does.
+         * An order taken by phone goes through the checkout's purchase as well
+         * (Order\Manual\ManualOrder, a guest order), and orders from a previous
+         * shop through Order\Import\HistoricalOrderImport — neither through
+         * this mask.
          */
         'notCreatable' => true,
 
@@ -197,7 +199,7 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
     ],
 
     'palettes' => [
-        'default' => '{order_legend},orderNumber,orderStatus,createdAt,language,subscription,servicePeriodFrom,servicePeriodUntil;{customer_legend},member,firstname,lastname,email,phone,company;{billing_legend},billingStreet,billingPostal,billingCity,billingState,billingCountry;{shipping_legend},shippingCompany,shippingFirstname,shippingLastname,shippingStreet,shippingPostal,shippingCity,shippingState,shippingCountry,shippingPhone;{method_legend},shippingMethodTitle,paymentMethodTitle,remainderDeliveryDays;{consent_legend},termsAcceptedAt,digitalConsentAt,businessCustomer,pricesNet,minimumAge,dateOfBirth,customerType,withdrawalDays,withdrawalGraceDays;{tax_legend},vatId,vatIdStatus,vatIdRequestIdentifier,vatIdName;{total_legend},currency,netTotal,taxTotal,grandTotal',
+        'default' => '{order_legend},orderNumber,orderStatus,createdAt,language,subscription,servicePeriodFrom,servicePeriodUntil,origin;{customer_legend},member,firstname,lastname,email,phone,company;{billing_legend},billingStreet,billingPostal,billingCity,billingState,billingCountry;{shipping_legend},shippingCompany,shippingFirstname,shippingLastname,shippingStreet,shippingPostal,shippingCity,shippingState,shippingCountry,shippingPhone;{method_legend},shippingMethodTitle,paymentMethodTitle,remainderDeliveryDays;{consent_legend},termsAcceptedAt,digitalConsentAt,businessCustomer,pricesNet,minimumAge,dateOfBirth,customerType,withdrawalDays,withdrawalGraceDays;{tax_legend},vatId,vatIdStatus,vatIdRequestIdentifier,vatIdName;{total_legend},currency,netTotal,taxTotal,grandTotal',
     ],
 
     'fields' => [
@@ -243,7 +245,7 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
          */
         'language' => [
             'inputType' => 'text',
-            'eval' => ['readonly' => true, 'tl_class' => 'w50'],
+            'eval' => ['readonly' => true, 'tl_class' => 'w50 consho-help-wrap'],
             'sql' => ['type' => 'string', 'length' => 8, 'default' => ''],
         ],
         'shop' => [
@@ -489,6 +491,20 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
             'inputType' => 'text',
             'eval' => ['readonly' => true, 'rgxp' => 'datim', 'tl_class' => 'w50'],
             'sql' => ['type' => 'integer', 'unsigned' => true, 'notnull' => false],
+        ],
+
+        /*
+         * Where an order came from when not from the checkout, as JSON
+         * (OrderOrigin): placed for a customer who phoned, or brought over
+         * from a previous shop with the old id and invoice number. NULL for
+         * the checkout. Written once, shown in words
+         * (OrderFormListener::origin()), and left out of the mask
+         * where it is empty.
+         */
+        'origin' => [
+            'inputType' => 'text',
+            'eval' => ['readonly' => true, 'tl_class' => 'clr long consho-help-wrap'],
+            'sql' => ['type' => 'text', 'notnull' => false],
         ],
 
         /*

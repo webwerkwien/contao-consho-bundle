@@ -18,6 +18,8 @@ final class RefundBooking
      * @param int|null   $invoice    the invoice issued with this refund, null if there was one already
      * @param int        $payment    the first payment row booked, 0 without one
      * @param list<int>  $payoutRows the rows the payment method pays out after the commit
+     * @param list<array<string, string>> $undocumented the credited lines, negative, where a previous shop issued
+     *                                                  the invoice and no document states them; else empty
      */
     public function __construct(
         public readonly string $amount,
@@ -29,6 +31,15 @@ final class RefundBooking
         public readonly int|null $invoice,
         public readonly int $payment,
         public readonly array $payoutRows,
+        public readonly array $undocumented = [],
     ) {
+    }
+
+    /**
+     * The undocumented lines for the column `refundLines`, null without any.
+     */
+    public function refundLines(): string|null
+    {
+        return [] === $this->undocumented ? null : json_encode($this->undocumented, \JSON_THROW_ON_ERROR | \JSON_UNESCAPED_UNICODE);
     }
 }

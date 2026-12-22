@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentType;
+use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
 use Webwerkwien\ContaoConshoBundle\Pricing\PriceSource;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxPlace;
 
@@ -29,6 +30,8 @@ use Webwerkwien\ContaoConshoBundle\Tax\TaxPlace;
  *  - a withdrawal takes back what its refund document states — a credit
  *    note for a part, a cancellation for the whole —, at its issue, but not
  *    before the supply it corrects;
+ *    An order a previous shop invoiced has no such document; the refund
+ *    keeps its lines on the row and counts when it was booked;
  *  - a cancellation of the order after the supply takes back what no
  *    withdrawal took back before it, at the time of the cancellation.
  *
@@ -106,6 +109,30 @@ class OssLedger
             [ArrayParameterType::INTEGER, ArrayParameterType::STRING, ParameterType::INTEGER, ParameterType::INTEGER, ArrayParameterType::INTEGER],
         );
 
+        /*
+         * The same for an order a previous shop invoiced: its refund has no
+         * document here and keeps the credited lines on its own row
+         * (OrderRefund). It counts when it was booked.
+         */
+        foreach (['tl_consho_withdrawal', 'tl_consho_complaint'] as $table) {
+            foreach ($this->connection->fetchAllAssociative(
+                'SELECT r.pid, r.refundedAt, r.refundLines FROM '.$table.' r
+                   JOIN tl_consho_order o ON o.id = r.pid
+                  WHERE o.shop IN (?) AND r.refundLines IS NOT NULL AND r.refundedAt IS NOT NULL
+                    AND ((r.refundedAt >= ? AND r.refundedAt < ?) OR r.pid IN (?))
+                  ORDER BY r.refundedAt, r.id',
+                [$shopIds, $from, $until, [] !== $candidateIds ? $candidateIds : [0]],
+                [ArrayParameterType::INTEGER, ParameterType::INTEGER, ParameterType::INTEGER, ArrayParameterType::INTEGER],
+            ) as $refund) {
+                $credits[] = [
+                    'pid' => $refund['pid'],
+                    'documentNumber' => null,
+                    'issuedAt' => $refund['refundedAt'],
+                    'payload' => '{"items":'.$refund['refundLines'].'}',
+                ];
+            }
+        }
+
         $creditsByOrder = [];
 
         foreach ($credits as $credit) {
@@ -146,7 +173,7 @@ class OssLedger
                 }
 
                 if ($within($at)) {
-                    $this->add($entries, $order, $this->creditLines($order, $credit), $shopCountry, true, $at, (string) $credit['documentNumber'], 1);
+                    $this->add($entries, $order, $this->creditLines($order, $credit), $shopCountry, true, $at, (string) ($credit['documentNumber'] ?? $order['invoice']), 1);
                 }
             }
 
@@ -280,7 +307,7 @@ class OssLedger
 
         foreach (array_chunk($orderIds, self::CHUNK) as $chunk) {
             $rows = $this->connection->fetchAllAssociative(
-                'SELECT o.id, o.orderNumber, o.shop, o.currency, o.paymentSettledAt, o.cancelledAt,
+                'SELECT o.id, o.orderNumber, o.shop, o.currency, o.origin, o.paymentSettledAt, o.cancelledAt,
                         (SELECT MIN(CASE WHEN d.shippedAt > 0 THEN d.shippedAt ELSE d.reportedAt END) FROM tl_consho_delivery d
                           WHERE d.pid = o.id AND d.reportedAt IS NOT NULL AND d.complaint = 0) AS deliveredAt,
                         (SELECT MIN(i.documentNumber) FROM tl_consho_document i WHERE i.pid = o.id AND i.type = ?) AS invoice
@@ -304,7 +331,8 @@ class OssLedger
                     'supplyAt' => [] === $known ? null : min($known),
                     'cancelledAt' => null === $row['cancelledAt'] ? null : (int) $row['cancelledAt'],
                     'destination' => '',
-                    'invoice' => (string) ($row['invoice'] ?? ''),
+                    // An imported order's invoice is the previous shop's.
+                    'invoice' => (string) ($row['invoice'] ?? OrderOrigin::fromJson(\is_string($row['origin']) ? $row['origin'] : null)?->invoiceReference() ?? ''),
                     'items' => [],
                 ];
             }

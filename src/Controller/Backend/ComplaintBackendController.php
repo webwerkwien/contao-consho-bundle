@@ -290,7 +290,7 @@ final class ComplaintBackendController
                 'refunded' => $refunded,
                 'refundedAt' => $refunded ? $this->moment((int) $complaint['refundedAt'], $language) : '',
                 'refundAmount' => null === $complaint['refundAmount'] ? '' : $this->money->format((string) $complaint['refundAmount'], $currency, $language),
-                'refundDocument' => (int) $complaint['refundDocument'] > 0 ? (string) $this->connection->fetchOne('SELECT documentNumber FROM tl_consho_document WHERE id = ?', [(int) $complaint['refundDocument']]) : '',
+                'refundDocument' => (int) $complaint['refundDocument'] > 0 ? (string) $this->connection->fetchOne('SELECT documentNumber FROM tl_consho_document WHERE id = ?', [(int) $complaint['refundDocument']]) : (null === ($complaint['refundLines'] ?? null) ? '' : (string) ($GLOBALS['TL_LANG']['tl_consho_complaint']['refundElsewhere'] ?? '')),
             ],
             'orderUrl' => $this->router->generate('contao_backend', ['do' => 'consho_order', 'act' => 'edit', 'id' => (int) $order['id']]),
             // Where the shipping dates of the column "Lieferinformationen" come from.

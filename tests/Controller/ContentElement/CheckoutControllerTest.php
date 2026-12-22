@@ -23,6 +23,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentStart;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderRedirect;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentStarter;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderConfirmationInterface;
+use Webwerkwien\ContaoConshoBundle\Order\AfterPurchase;
 use Webwerkwien\ContaoConshoBundle\Order\PlacedOrder;
 use Webwerkwien\ContaoConshoBundle\Order\PurchaseHandlerInterface;
 use Symfony\Component\DependencyInjection\Container;
@@ -2089,7 +2090,7 @@ class CheckoutControllerTest extends TestCase
                 // prefill would be the one path onto the invoice that bypasses it.
                 new AddressNormalizer($this->countries(), new PhoneNormalizer()),
             ),
-            $this->confirmations,
+            new AfterPurchase($this->confirmations),
             $this->payments,
             new ProviderRedirect(new Environment(new ArrayLoader([ProviderRedirect::TEMPLATE => '{{ language }} {{ url }}']))),
             $this->logger,

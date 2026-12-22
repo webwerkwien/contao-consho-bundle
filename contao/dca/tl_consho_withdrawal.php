@@ -262,5 +262,8 @@ $GLOBALS['TL_DCA']['tl_consho_withdrawal'] = [
         ],
         'refundPayment' => ['sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0]],
         'refundDocument' => ['sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0]],
+        // The credited lines (JSON) where a previous shop issued the invoice
+        // and no document states them; the OSS report reads them.
+        'refundLines' => ['sql' => ['type' => 'text', 'notnull' => false]],
     ],
 ];

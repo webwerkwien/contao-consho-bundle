@@ -50,6 +50,20 @@ final class OrderFormListenerTest extends TestCase
         self::assertSame('nicht mehr vorhanden (ID 9)', $this->listener()->member(9));
     }
 
+    public function testDieHerkunftInWorten(): void
+    {
+        require __DIR__.'/../../../contao/languages/de/tl_consho_order.php';
+
+        self::assertSame('', $this->listener()->origin(null));
+        self::assertSame('Über Consho Connect angelegt', $this->listener()->origin('{"via":"connect"}'));
+        self::assertSame('Übernommen aus „alt“, Kennung dort 7', $this->listener()->origin('{"via":"import","source":"alt","reference":"7"}'));
+        self::assertSame(
+            'Übernommen aus „alt“, Kennung dort 7; alte Rechnung R-7, files/r7.pdf; alter Status „versendet“',
+            $this->listener()->origin('{"via":"import","source":"alt","reference":"7","invoiceNumber":"R-7","invoiceFile":"files/r7.pdf","status":"versendet"}'),
+        );
+        self::assertSame('{"via":"anders"}', $this->listener()->origin('{"via":"anders"}'), 'Unbekanntes bleibt sichtbar');
+    }
+
     public function testDieLaenderMitNamenUndGrossbuchstaben(): void
     {
         $GLOBALS['TL_LANGUAGE'] = 'de';
@@ -107,6 +121,20 @@ final class OrderFormListenerTest extends TestCase
         self::assertTrue($GLOBALS['TL_DCA']['tl_consho_order']['fields']['orderStatus']['eval']['includeBlankOption']);
     }
 
+    public function testOhneHerkunftFehltDasFeld(): void
+    {
+        $palette = '{order_legend},orderNumber,origin;{customer_legend},member';
+        $this->connection->insert('tl_consho_order', ['id' => 5, 'orderNumber' => 'A-1', 'origin' => null]);
+        $this->connection->insert('tl_consho_order', ['id' => 6, 'orderNumber' => 'A-2', 'origin' => '{"via":"connect"}']);
+
+        foreach ([['edit', 5, false], ['edit', 6, true], ['editAll', 5, true]] as [$act, $id, $shown]) {
+            $GLOBALS['TL_DCA']['tl_consho_order']['palettes']['default'] = $palette;
+            $this->listener($act)->hideEmptyOrigin($this->dc($id));
+
+            self::assertSame($shown ? $palette : '{order_legend},orderNumber;{customer_legend},member', $GLOBALS['TL_DCA']['tl_consho_order']['palettes']['default'], $act.' '.$id);
+        }
+    }
+
     public function testDieCallbacksSindAngemeldet(): void
     {
         $targets = [];
@@ -118,10 +146,10 @@ final class OrderFormListenerTest extends TestCase
         }
 
         self::assertSame([
-            'fields.member.load member',
+            'fields.member.load member', 'fields.origin.load origin',
             'fields.billingCountry.options countries',
             'fields.shippingCountry.options countries',
-            'config.onload statusBlank',
+            'config.onload statusBlank', 'config.onload hideEmptyOrigin',
         ], $targets);
     }
 

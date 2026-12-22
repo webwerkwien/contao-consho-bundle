@@ -51,6 +51,20 @@ class OrderPageLink
     }
 
     /**
+     * The start point of a shop in a language, where it has an order page —
+     * an order placed without that page could send no link to it.
+     */
+    public function rootWithOrderPage(int $shopId, string $language): int|null
+    {
+        $this->framework->initialize();
+
+        $rootId = $this->source->rootOf($shopId, $language);
+        $root = null === $rootId ? null : $this->framework->getAdapter(PageModel::class)->findById($rootId);
+
+        return $root instanceof PageModel && null !== $this->pageUrls->orderOfRoot($root) ? $rootId : null;
+    }
+
+    /**
      * The "Lost password" page of the order's start point (K1), without a
      * token — null where the start point names none.
      *

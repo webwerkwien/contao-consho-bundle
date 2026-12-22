@@ -663,6 +663,7 @@ class ComplaintProcessing
                 'refundedAt' => $now,
                 'refundPayment' => $booking->payment,
                 'refundDocument' => $booking->document,
+                'refundLines' => $booking->refundLines(),
                 'state' => 'resolved',
                 'resolvedAt' => $now,
                 'tstamp' => $now,
@@ -670,7 +671,7 @@ class ComplaintProcessing
 
             $booked = ['order' => $order, 'number' => (string) $complaint['number'], 'booking' => $booking, 'remedy' => (string) $complaint['remedy']];
 
-            return ProcessingResult::done('refunded', [(string) $complaint['number']]);
+            return ProcessingResult::done([] === $booking->undocumented ? 'refunded' : 'refundedElsewhere', [(string) $complaint['number']]);
         });
 
         if (null === $booked) {

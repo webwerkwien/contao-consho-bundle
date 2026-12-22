@@ -59,8 +59,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentStartOutcome;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderRedirect;
 use Webwerkwien\ContaoConshoBundle\Order\ProductGoneFromCatalogue;
 use Webwerkwien\ContaoConshoBundle\Order\StockShortAtPurchase;
-use Webwerkwien\ContaoConshoBundle\Digital\DigitalRelease;
-use Webwerkwien\ContaoConshoBundle\Notification\OrderConfirmationInterface;
+use Webwerkwien\ContaoConshoBundle\Order\AfterPurchase;
 use Webwerkwien\ContaoConshoBundle\Order\PurchaseHandlerInterface;
 use Webwerkwien\ContaoConshoBundle\Order\TotalDisagreesWithCheckout;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
@@ -159,7 +158,7 @@ class CheckoutController extends AbstractContentElementController
         private readonly CartTitles $titles,
         private readonly PurchaseHandlerInterface $orders,
         private readonly MemberCheckoutDefaults $memberDefaults,
-        private readonly OrderConfirmationInterface $confirmations,
+        private readonly AfterPurchase $afterPurchase,
         private readonly PaymentStarter $payments,
         private readonly ProviderRedirect $provider,
         #[Autowire(service: 'monolog.logger.contao.error')]
@@ -167,8 +166,6 @@ class CheckoutController extends AbstractContentElementController
         // Optional for the tests that build the controller by hand (E-5).
         private readonly ShippingCountryCoverage|null $shippingCountries = null,
         private readonly PhoneNormalizer $phones = new PhoneNormalizer(),
-        // Optional for the tests that build the controller by hand (F-4).
-        private readonly DigitalRelease|null $releases = null,
         // The conditions of a subscription line on the review (Abo-2, A10).
         private readonly SubscriptionLineTerms|null $lineTerms = null,
         // "Lizenz verlängern" (Abo-7b, P70): asked before the button.
@@ -1266,20 +1263,9 @@ class CheckoutController extends AbstractContentElementController
         }
 
         // The MAIL's token, not the redirect's (C-10): only a click that
-        // came through the mail proves the address.
-        $this->confirmations->send($placed->orderId, (int) $page->rootId, \sprintf('%s?consho_order=%s', $orderPage, $placed->mailToken), $now);
-
-        /*
-         * Digital lines due at once (F-4) — after the confirmation, which
-         * records the consent on a durable medium before anything is supplied
-         * (§ 7 Abs. 3 FAGG, § 312f Abs. 2 BGB). A failure here costs the
-         * customer nothing but time: the cron releases what is due.
-         */
-        try {
-            $this->releases?->releaseDue($placed->orderId, $now);
-        } catch (\Throwable $e) {
-            $this->logger->error(\sprintf('Digital lines of order %d could not be released: %s', $placed->orderId, $e->getMessage()), ['exception' => $e]);
-        }
+        // came through the mail proves the address. The digital lines due at
+        // once follow the confirmation (F-4).
+        $this->afterPurchase->complete($placed->orderId, (int) $page->rootId, \sprintf('%s?consho_order=%s', $orderPage, $placed->mailToken), $now);
 
         /*
          * start() of the handler, last (7.3 step 4, C-11) — after the mail,

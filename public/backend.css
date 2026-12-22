@@ -330,6 +330,21 @@ fieldset.consho-translation-panel > legend {
     margin-top: 18px;
 }
 
+/* Contao cuts a help text to one line and shows the rest on hover, which a
+   touch screen does not have. */
+.consho-help-wrap .tl_help {
+    height: auto;
+    white-space: normal;
+}
+
+/* On a phone, and wherever there is no hover, every help text of the order. */
+@media (max-width: 767px), (hover: none) {
+    #tl_consho_order .tl_help {
+        height: auto;
+        white-space: normal;
+    }
+}
+
 .consho-withdrawal-box .tl_help {
     margin-top: 10px;
 }

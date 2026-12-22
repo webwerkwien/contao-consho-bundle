@@ -117,6 +117,12 @@ final class OrderDraft
          * shop's setting change later.
          */
         public readonly bool $pricesNet = false,
+        /*
+         * Where the order came from when not from the checkout — an order
+         * taken by phone is placed through the checkout's rules but says so.
+         * Null for the checkout and for follow-up orders.
+         */
+        public readonly OrderOrigin|null $origin = null,
     ) {
     }
 }

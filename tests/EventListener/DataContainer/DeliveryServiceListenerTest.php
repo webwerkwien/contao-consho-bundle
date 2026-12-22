@@ -85,6 +85,22 @@ final class DeliveryServiceListenerTest extends TestCase
         self::assertSame([], $this->listener(mktime(12, 0, 0, 11, 26, 2099))->notes(4));
     }
 
+    public function testEineUebernommeneLieferungOhneFreischaltungKeinHinweis(): void
+    {
+        $this->connection->insert('tl_consho_delivery', ['id' => 3, 'pid' => 4, 'reportedAt' => 100]);
+        $this->connection->insert('tl_consho_delivery_item', ['pid' => 3, 'orderItem' => 9, 'quantity' => '1']);
+
+        self::assertSame([], $this->listener(mktime(12, 0, 0, 11, 26, 2099))->notes(4));
+    }
+
+    public function testEineUngemeldeteLieferungZaehltNicht(): void
+    {
+        $this->connection->insert('tl_consho_delivery', ['id' => 3, 'pid' => 4]);
+        $this->connection->insert('tl_consho_delivery_item', ['pid' => 3, 'orderItem' => 9, 'quantity' => '1']);
+
+        self::assertCount(1, $this->listener(mktime(12, 0, 0, 11, 26, 2099))->notes(4));
+    }
+
     /**
      * The release as DigitalRelease leaves it: an entitlement and a reported
      * electronic delivery of the line.
