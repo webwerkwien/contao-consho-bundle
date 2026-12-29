@@ -13,6 +13,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\VisibilityProjector;
 use Webwerkwien\ContaoConshoBundle\Catalog\VisibilityRows;
 use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 
 /**
@@ -407,8 +408,8 @@ class DbalProductTileRepositoryTest extends TestCase
 
         $this->connection->update('tl_consho_product', ['stockTracked' => 1], ['id' => 1]);
         $this->connection->update('tl_consho_product', ['stockTracked' => 1], ['id' => 5]);
-        (new StockRows($this->connection))->sync(1, self::NOW);
-        (new StockRows($this->connection))->sync(5, self::NOW);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, self::NOW);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(5, self::NOW);
         $this->connection->update('tl_consho_stock', ['quantity' => '9.0000'], ['article' => 7]);
 
         // Builds the projection; the tiles come from a repository that knows the stock.

@@ -26,6 +26,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
@@ -300,7 +301,7 @@ final class WithdrawalCaptureBackendControllerTest extends TestCase
             $security,
             $framework,
             $requests,
-            new WithdrawalRecorder($this->connection, $windows, $withdrawals, $mail, $this->createStub(OrderPageLink::class)),
+            new WithdrawalRecorder($this->connection, TrackedWritesFactory::create($this->connection), $windows, $withdrawals, $mail, $this->createStub(OrderPageLink::class)),
             $withdrawals,
             $windows,
             new MoneyFormatter(),

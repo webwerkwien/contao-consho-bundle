@@ -48,6 +48,7 @@ use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeBlock;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentRecorded;
 use Webwerkwien\ContaoConshoBundle\Order\WithdrawalCredit;
 use Webwerkwien\ContaoConshoBundle\Checkout\ShippingTaxSplitter;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\StatusFlags;
 use Webwerkwien\ContaoConshoBundle\Payment\DbalPaymentMethodRepository;
@@ -69,6 +70,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquencyRun;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxRateRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxResolver;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -478,12 +480,12 @@ final class SubscriptionBillingEndToEndTest extends TestCase
     {
         return new PaymentChange(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new DbalPaymentMethodRepository($this->connection),
             $this->handlers(),
             new ShippingTaxSplitter(),
             new PaymentStateCalculator(),
-            new DbalDocumentRepository($this->connection),
+            new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $this->issuer(),
             $this->createStub(DocumentArchiverInterface::class),
             new WithdrawalCredit($this->connection),
@@ -527,7 +529,8 @@ final class SubscriptionBillingEndToEndTest extends TestCase
 
         return new PaymentRecorded(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            TrackedWritesFactory::create($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $this->balances(),
             $methods,
             $this->handlers(),
@@ -553,10 +556,10 @@ final class SubscriptionBillingEndToEndTest extends TestCase
     private function issuer(): DocumentIssuer
     {
         return new DocumentIssuer(
-            new DbalDocumentRepository($this->connection),
+            new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new NumberRangeAllocator($this->connection),
             new DocumentPayloadBuilder(),
-            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances()),
+            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances()),
         );
     }
 
@@ -597,7 +600,7 @@ final class SubscriptionBillingEndToEndTest extends TestCase
         $products = $this->createMock(OrderProductRepositoryInterface::class);
         $products->expects(self::never())->method(self::anything());
 
-        $factory = new OrderFactory(new NumberRangeAllocator($this->connection), $prices, new TaxResolver($rates, new CountryProvider($countries)), $products, new DbalOrderWriter($this->connection));
+        $factory = new OrderFactory(new NumberRangeAllocator($this->connection), $prices, new TaxResolver($rates, new CountryProvider($countries)), $products, new DbalOrderWriter($this->connection, TrackedWritesFactory::create($this->connection)));
 
         $issuer = $this->issuer();
 
@@ -620,7 +623,8 @@ final class SubscriptionBillingEndToEndTest extends TestCase
 
         $deliveries = new DeliveryReported(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            TrackedWritesFactory::create($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $balances,
             $methods,
             $handlers,
@@ -638,6 +642,7 @@ final class SubscriptionBillingEndToEndTest extends TestCase
             $factory,
             new SubscriptionBillingMethod($methods),
             $deliveries,
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), $balances),
             new SubscriptionCalendar(self::ZONE),
             $archiver,
         );

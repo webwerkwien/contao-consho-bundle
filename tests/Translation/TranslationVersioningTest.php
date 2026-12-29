@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\Tests\Translation;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationVersioning;
@@ -26,6 +27,7 @@ class TranslationVersioningTest extends TestCase
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
 
         DcaSchema::createCore($this->connection, 'tl_page');
+        DcaSchema::create($this->connection, 'tl_consho_product');
         DcaSchema::create($this->connection, 'tl_consho_shop');
 
         // As strict as the real table — both unique indexes.
@@ -330,7 +332,7 @@ class TranslationVersioningTest extends TestCase
 
     private function storage(): TranslationStorage
     {
-        return new TranslationStorage($this->connection);
+        return new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     private function translate(string $ptable, int $pid, string $language, string $title, string|null $alias): void

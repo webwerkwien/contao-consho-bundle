@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
 use Webwerkwien\ContaoConshoBundle\Order\CancellationInvoice;
 use Webwerkwien\ContaoConshoBundle\Order\CancellationInvoiceRefusal;
 use Webwerkwien\ContaoConshoBundle\Order\OrderCancellation;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -109,7 +110,7 @@ final class CancellationInvoiceTest extends TestCase
         $archiver->expects(self::once())->method('archive')->with(31)
             ->willReturnCallback(fn () => self::assertSame(0, $this->connection->getTransactionNestingLevel(), 'erst nach dem Commit'));
 
-        $cancellation = new OrderCancellation($this->connection, invoice: $this->invoice($issuer), archive: new DeferredArchive($this->connection, static fn () => $archiver));
+        $cancellation = new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), invoice: $this->invoice($issuer), archive: new DeferredArchive($this->connection, static fn () => $archiver));
 
         self::assertTrue($cancellation->record(7, 1000));
         self::assertFalse($cancellation->record(7, 2000), 'ein zweiter Storno stellt nichts mehr aus');
@@ -134,7 +135,7 @@ final class CancellationInvoiceTest extends TestCase
         $deferred = new DeferredArchive($this->connection, static fn () => $archiver);
 
         $this->connection->beginTransaction();
-        (new OrderCancellation($this->connection, invoice: $this->invoice($issuer), archive: $deferred))->record(7, 1000);
+        (new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), invoice: $this->invoice($issuer), archive: $deferred))->record(7, 1000);
         $deferred->archivePending();
         self::assertSame([], $this->archived, 'solange die Transaktion offen ist, nichts');
 
@@ -160,7 +161,7 @@ final class CancellationInvoiceTest extends TestCase
         $issuer->method('cancel')->willThrowException(new \RuntimeException('kaputt'));
 
         try {
-            (new OrderCancellation($this->connection, invoice: $this->invoice($issuer)))->record(7, 1000);
+            (new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), invoice: $this->invoice($issuer)))->record(7, 1000);
             self::fail('erwartet: Ausnahme');
         } catch (\RuntimeException) {
         }
@@ -170,7 +171,7 @@ final class CancellationInvoiceTest extends TestCase
 
     private function invoice(DocumentIssuerInterface $issuer): CancellationInvoice
     {
-        return new CancellationInvoice($this->connection, new DbalDocumentRepository($this->connection), $issuer);
+        return new CancellationInvoice($this->connection, new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)), $issuer);
     }
 
     private function document(int $id, string $type, int $related = 0): void

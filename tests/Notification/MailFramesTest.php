@@ -9,6 +9,7 @@ use Symfony\Component\Mime\Email;
 use Webwerkwien\ContaoConshoBundle\Notification\MailFrame;
 use Webwerkwien\ContaoConshoBundle\Notification\MailFrames;
 use Webwerkwien\ContaoConshoBundle\Notification\MailImageFile;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -96,6 +97,6 @@ class MailFramesTest extends TestCase
 
     private function frames(MailImageFile|null $images = null): MailFrames
     {
-        return new MailFrames($this->connection, new TranslationStorage($this->connection), new ShopLanguages($this->connection), $images ?? $this->createStub(MailImageFile::class));
+        return new MailFrames($this->connection, new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), new ShopLanguages($this->connection), $images ?? $this->createStub(MailImageFile::class));
     }
 }

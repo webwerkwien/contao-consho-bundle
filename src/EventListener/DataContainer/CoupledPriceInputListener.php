@@ -328,7 +328,7 @@ abstract class CoupledPriceInputListener
         $sourceStamp = $this->connection->fetchOne('SELECT tstamp FROM '.$this->table().' WHERE id = ?', [(int) $dc->id]);
 
         if ((int) $copyStamp > 0 && false !== $sourceStamp && 0 === (int) $sourceStamp) {
-            $this->connection->update($this->table(), ['tstamp' => 0], ['id' => (int) $insertId]);
+            $this->markDraft((int) $insertId);
 
             return;
         }
@@ -340,6 +340,12 @@ abstract class CoupledPriceInputListener
      * The table whose mask this couples.
      */
     abstract protected function table(): string;
+
+    /**
+     * Sets the row's tstamp to 0. Per table, because a price counts as a change
+     * of its product and a shipping price of nothing.
+     */
+    abstract protected function markDraft(int $id): void;
 
     /**
      * The tax class a gross amount of this row is converted with: the product's

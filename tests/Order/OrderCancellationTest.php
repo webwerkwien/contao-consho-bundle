@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Order\OrderCancellation;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherReturn;
@@ -33,11 +34,29 @@ final class OrderCancellationTest extends TestCase
         $vouchers = $this->createMock(VoucherReturn::class);
         $vouchers->expects(self::once())->method('afterCancellation')->with(7, 1000);
 
-        $cancellation = new OrderCancellation($this->connection, stock: $stock, vouchers: $vouchers);
+        $cancellation = new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), stock: $stock, vouchers: $vouchers);
 
         self::assertTrue($cancellation->record(7, 1000, 3));
         self::assertFalse($cancellation->record(7, 2000, 3), 'schon storniert');
         self::assertSame(1000, (int) $this->connection->fetchOne('SELECT cancelledAt FROM tl_consho_order WHERE id = 7'));
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
+    }
+
+    /** Neither the cancellation nor its entry without what it gives back. */
+    public function testAFailedRollbackTakesTheEntryWithIt(): void
+    {
+        $stock = $this->createStub(StockReturn::class);
+        $stock->method('afterCancellation')->willThrowException(new \RuntimeException('stock'));
+
+        try {
+            (new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), stock: $stock))->record(7, 1000);
+            self::fail('The exception goes on.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('stock', $e->getMessage());
+        }
+
+        self::assertNull($this->connection->fetchOne('SELECT cancelledAt FROM tl_consho_order WHERE id = 7'));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     /**

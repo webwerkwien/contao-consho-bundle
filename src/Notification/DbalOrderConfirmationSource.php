@@ -3,6 +3,7 @@
 namespace Webwerkwien\ContaoConshoBundle\Notification;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Voucher\PrepaidTax;
 
 /**
@@ -15,8 +16,10 @@ use Webwerkwien\ContaoConshoBundle\Voucher\PrepaidTax;
  */
 final class DbalOrderConfirmationSource implements OrderConfirmationSourceInterface
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     public function order(int $orderId): array|null
@@ -155,7 +158,7 @@ final class DbalOrderConfirmationSource implements OrderConfirmationSourceInterf
 
     public function markSent(int $orderId, int $now): void
     {
-        $this->connection->update('tl_consho_order', ['confirmationSentAt' => $now, 'tstamp' => $now], ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', ['confirmationSentAt' => $now, 'tstamp' => $now], ['id' => $orderId]);
     }
 
     public function rootOf(int $shopId, string $language): int|null

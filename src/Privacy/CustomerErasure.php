@@ -4,7 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Privacy;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
-use Doctrine\DBAL\ParameterType;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Customer\CustomerDirectory;
 
 /**
@@ -46,6 +46,7 @@ class CustomerErasure
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly CustomerDirectory $directory,
         private readonly RetentionPolicy $policy,
         private readonly OrderAnonymizer $anonymizer,
@@ -128,27 +129,24 @@ class CustomerErasure
                 continue;
             }
 
-            $this->connection->executeStatement(
-                'UPDATE tl_consho_order SET erasureRequestedAt = ?, tstamp = ? WHERE id = ? AND erasureRequestedAt IS NULL',
-                [$now, $now, $order['id']],
-            );
+            $this->writes->update('tl_consho_order', ['erasureRequestedAt' => $now, 'tstamp' => $now], ['id' => $order['id'], 'erasureRequestedAt' => null]);
             $pending[] = ['number' => $order['orderNumber'], 'end' => $end];
         }
 
-        $orderIds = array_column($orders, 'id');
+        foreach (array_column($orders, 'id') as $orderId) {
+            $this->writes->update('tl_consho_complaint', ['note' => null, 'rejectReason' => null, 'tstamp' => $now], ['pid' => $orderId]);
 
-        if ([] !== $orderIds) {
-            $this->connection->executeStatement(
-                'UPDATE tl_consho_complaint SET note = NULL, rejectReason = NULL, tstamp = ? WHERE pid IN (?)',
-                [$now, $orderIds],
-                [ParameterType::INTEGER, ArrayParameterType::INTEGER],
-            );
             // Block Reklamation: what the customer said about the defect.
-            $this->connection->executeStatement(
-                'UPDATE tl_consho_complaint_item SET defect = NULL, tstamp = ? WHERE pid IN (SELECT id FROM tl_consho_complaint WHERE pid IN (?))',
-                [$now, $orderIds],
-                [ParameterType::INTEGER, ArrayParameterType::INTEGER],
-            );
+            foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_complaint WHERE pid = ?', [$orderId]) as $complaint) {
+                $this->writes->update('tl_consho_complaint_item', ['defect' => null, 'tstamp' => $now], ['pid' => (int) $complaint]);
+
+                // The versions keep the whole row, the texts included.
+                foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_complaint_item WHERE pid = ?', [(int) $complaint]) as $item) {
+                    $this->connection->delete('tl_version', ['fromTable' => 'tl_consho_complaint_item', 'pid' => (int) $item]);
+                }
+
+                $this->connection->delete('tl_version', ['fromTable' => 'tl_consho_complaint', 'pid' => (int) $complaint]);
+            }
         }
 
         $this->eraseAround($memberId, $email, $now);

@@ -37,6 +37,9 @@ $GLOBALS['TL_DCA']['tl_consho_product'] = [
         // VariantDeleteListener takes the variants along instead.
         'ctable' => ['tl_consho_price', 'tl_consho_translation', 'tl_consho_product_shop', 'tl_consho_product_property', 'tl_consho_product_option'],
         'enableVersioning' => true,
+        // The parent is a field of the mask. Contao's own move (act=cut) would
+        // skip its check and make a variant of a product that has variants.
+        'notSortable' => true,
         'sql' => [
             'keys' => [
                 'id' => 'primary',

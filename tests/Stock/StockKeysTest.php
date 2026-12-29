@@ -15,6 +15,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\StockIssueSource;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 use Webwerkwien\ContaoConshoBundle\Stock\StockState;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -43,8 +44,8 @@ class StockKeysTest extends TestCase
         $this->connection->insert('tl_consho_product_type', ['id' => 1, 'kind' => 'digital']);
         $this->connection->insert('tl_consho_product', ['id' => 1, 'title' => 'Spiel', 'productType' => 1, 'digitalDelivery' => 'key', 'stockWarning' => '1.0000', 'published' => 1]);
         $this->connection->insert('tl_consho_product', ['id' => 2, 'title' => 'E-Book', 'productType' => 1, 'digitalDelivery' => 'file', 'published' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
-        (new StockRows($this->connection))->sync(2, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(2, 100);
         $this->codes(3);
     }
 
@@ -187,11 +188,11 @@ class StockKeysTest extends TestCase
         $marks = new SoldOutMarks($this->connection, $this->availability());
 
         $this->order(7, '3');
-        (new StockAllocation($this->connection, $this->availability(), new StockBooking($this->connection), null, $marks))->bookOrder(7, 1000);
+        (new StockAllocation($this->connection, TrackedWritesFactory::create($this->connection), $this->availability(), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)), null, $marks))->bookOrder(7, 1000);
         self::assertSame([1], array_map(intval(...), $this->connection->fetchFirstColumn('SELECT article FROM tl_consho_sold_out')));
 
         $this->connection->update('tl_consho_order', ['cancelledAt' => 600], ['id' => 7]);
-        (new StockReturn($this->connection, new StockBooking($this->connection), null, $marks))->afterCancellation(7, 600);
+        (new StockReturn($this->connection, TrackedWritesFactory::create($this->connection), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)), null, $marks))->afterCancellation(7, 600);
         self::assertSame([], $this->connection->fetchFirstColumn('SELECT article FROM tl_consho_sold_out'));
     }
 
@@ -205,7 +206,7 @@ class StockKeysTest extends TestCase
         $tags->expects(self::once())->method('invalidate')->with(['product.1']);
 
         $this->connection->update('tl_consho_order', ['cancelledAt' => 600], ['id' => 7]);
-        (new StockReturn($this->connection, new StockBooking($this->connection), $tags))->afterCancellation(7, 600);
+        (new StockReturn($this->connection, TrackedWritesFactory::create($this->connection), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)), $tags))->afterCancellation(7, 600);
 
         self::assertSame(StockState::Available, $this->availability()->for(1)->state);
     }
@@ -230,7 +231,7 @@ class StockKeysTest extends TestCase
     public function testWechseltDieAuslieferungWirdDieZeileStillgelegt(): void
     {
         $this->connection->update('tl_consho_product', ['digitalDelivery' => 'file'], ['id' => 1]);
-        (new StockRows($this->connection))->sync(1, 200);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 200);
 
         self::assertNull($this->availability()->for(1)->available);
     }
@@ -239,7 +240,7 @@ class StockKeysTest extends TestCase
     {
         $this->connection->insert('tl_consho_product', ['id' => 3, 'pid' => 2, 'title' => 'Lizenz', 'digitalDelivery' => 'key', 'published' => 1]);
         $this->connection->insert('tl_consho_product', ['id' => 4, 'pid' => 2, 'title' => 'PDF', 'published' => 1]);
-        (new StockRows($this->connection))->sync(3, 200);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(3, 200);
 
         self::assertSame('0.0000', $this->availability()->for(3)->available);
         self::assertNull($this->availability()->for(4)->available, 'erbt „Datei" vom Hauptprodukt');
@@ -265,6 +266,6 @@ class StockKeysTest extends TestCase
 
     private function allocation(CatalogCacheTags|null $tags = null): StockAllocation
     {
-        return new StockAllocation($this->connection, $this->availability(), new StockBooking($this->connection), $tags);
+        return new StockAllocation($this->connection, TrackedWritesFactory::create($this->connection), $this->availability(), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)), $tags);
     }
 }

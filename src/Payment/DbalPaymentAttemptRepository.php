@@ -4,13 +4,16 @@ namespace Webwerkwien\ContaoConshoBundle\Payment;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 final class DbalPaymentAttemptRepository implements PaymentAttemptRepositoryInterface
 {
     private const COLUMNS = 'id, pid, method, methodType, state, amount, currency, providerReference, returnState, createdAt, charge';
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     public function open(int $orderId, PaymentMethod $method, string $amount, string $currency, string $tokenHash, int $now, bool $charge = false): int
@@ -143,7 +146,7 @@ final class DbalPaymentAttemptRepository implements PaymentAttemptRepositoryInte
 
     public function recordPayment(PaymentAttempt $attempt, string $amount, string $reference, string $methodTitle, int $now, string $instrument = ''): void
     {
-        $this->connection->insert('tl_consho_payment', [
+        $this->writes->insert('tl_consho_payment', [
             'pid' => $attempt->orderId,
             'tstamp' => $now,
             'receivedAt' => $now,

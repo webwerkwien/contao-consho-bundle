@@ -15,6 +15,8 @@ $GLOBALS['TL_DCA']['tl_consho_delivery_item'] = [
         // See tl_consho_delivery (D-1).
         'notCopyable' => true,
         'doNotCopyRecords' => true,
+        // What was sent stays with its delivery.
+        'notSortable' => true,
         'sql' => ['keys' => ['id' => 'primary', 'pid' => 'index', 'orderItem' => 'index']],
     ],
 

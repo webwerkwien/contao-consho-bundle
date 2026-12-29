@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\PurchaseLists;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -38,8 +39,8 @@ class StockListListenerTest extends TestCase
         $this->connection->insert('tl_consho_product', ['id' => 1, 'title' => 'Wanderstock', 'stockTracked' => 1, 'stockWarning' => '5.0000', 'supplier' => 'Bergsport KG']);
         $this->connection->insert('tl_consho_product', ['id' => 2, 'pid' => 1, 'title' => 'rot', 'sku' => 'WS-R']);
         $this->connection->insert('tl_consho_product', ['id' => 3, 'title' => 'Lizenz', 'productType' => 2, 'digitalDelivery' => 'key']);
-        (new StockRows($this->connection))->sync(1, 100);
-        (new StockRows($this->connection))->sync(3, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(3, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '3.0000'], ['article' => 2]);
         $this->connection->insert('tl_consho_key', ['pid' => 3, 'code' => 'A']);
         $this->connection->insert('tl_consho_key', ['pid' => 3, 'code' => 'B']);
@@ -56,7 +57,7 @@ class StockListListenerTest extends TestCase
 
     public function testDieSpalten(): void
     {
-        (new PurchaseLists($this->connection, new StockBooking($this->connection)))->create([2 => '10'], 7, 1000);
+        (new PurchaseLists($this->connection, new StockBooking($this->connection, TrackedWritesFactory::create($this->connection))))->create([2 => '10'], 7, 1000);
 
         self::assertSame(
             ['Wanderstock › rot', 'WS-R', '3', '10', 'nur noch wenige', '', '1', 'Bergsport KG'],
@@ -100,7 +101,7 @@ class StockListListenerTest extends TestCase
         return new StockListListener(
             $this->connection,
             new Availability($this->connection),
-            new PurchaseLists($this->connection, new StockBooking($this->connection)),
+            new PurchaseLists($this->connection, new StockBooking($this->connection, TrackedWritesFactory::create($this->connection))),
             $this->createStub(UrlGeneratorInterface::class),
         );
     }

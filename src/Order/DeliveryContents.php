@@ -6,6 +6,7 @@ use Brick\Math\BigDecimal;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * What a delivery not reported yet can carry, and what it carries (D-1).
@@ -20,6 +21,7 @@ final class DeliveryContents
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly OrderBalanceReaderInterface $balances,
     ) {
     }
@@ -236,14 +238,46 @@ final class DeliveryContents
      */
     public function replace(int $deliveryId, array $items, int $now): void
     {
-        $this->connection->delete('tl_consho_delivery_item', ['pid' => $deliveryId]);
+        $this->writes->delete('tl_consho_delivery_item', ['pid' => $deliveryId]);
+        $this->add($deliveryId, $items, $now);
+    }
 
+    /**
+     * A new delivery of the order with these items, shipped "now" until
+     * somebody says otherwise. For a complaint it is a replacement (RK-5).
+     *
+     * @param array<int, string> $items order item id => quantity
+     *
+     * @return int the delivery's id
+     */
+    public function create(int $orderId, array $items, int $now, int $complaintId = 0): int
+    {
+        $this->writes->insert('tl_consho_delivery', [
+            'pid' => $orderId,
+            'tstamp' => $now,
+            'shippedAt' => $now,
+            'carrier' => '',
+            'trackingNumber' => '',
+            'complaint' => $complaintId,
+        ]);
+
+        $deliveryId = $this->writes->lastInsertId();
+        $this->add($deliveryId, $items, $now);
+
+        return $deliveryId;
+    }
+
+    /**
+     * @param array<int, string> $items
+     */
+    private function add(int $deliveryId, array $items, int $now): void
+    {
         foreach ($items as $itemId => $quantity) {
             if (!BigDecimal::of($quantity)->isPositive()) {
                 continue;
             }
 
-            $this->connection->insert('tl_consho_delivery_item', [
+            $this->writes->insert('tl_consho_delivery_item', [
                 'pid' => $deliveryId,
                 'tstamp' => $now,
                 'orderItem' => $itemId,

@@ -20,6 +20,7 @@ use Webwerkwien\ContaoConshoBundle\Document\InvoiceRenderer;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\ExternalInvoicing;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoiceProviders;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\LateDocumentMail;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Document\Invoicing\FakeInvoiceProvider;
 
@@ -88,6 +89,7 @@ class DocumentVerifyCommandTest extends TestCase
 
         $this->verify(true, $this->createMock(DocumentArchiverInterface::class), new ExternalInvoicing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider])),
             new NullLogger(),
         ));
@@ -107,6 +109,7 @@ class DocumentVerifyCommandTest extends TestCase
 
         $this->verify(true, $this->createMock(DocumentArchiverInterface::class), new ExternalInvoicing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider])),
             new NullLogger(),
         ), $late);
@@ -121,6 +124,7 @@ class DocumentVerifyCommandTest extends TestCase
 
         $this->verify(true, $this->createMock(DocumentArchiverInterface::class), new ExternalInvoicing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider])),
             new NullLogger(),
         ));
@@ -135,6 +139,7 @@ class DocumentVerifyCommandTest extends TestCase
 
         $this->verify(false, $this->createMock(DocumentArchiverInterface::class), new ExternalInvoicing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider])),
             new NullLogger(),
         ));
@@ -147,7 +152,7 @@ class DocumentVerifyCommandTest extends TestCase
         $files = $this->createMock(VirtualFilesystemInterface::class);
         $files->method('read')->willReturnCallback(fn (string $path): string => $this->files[$path] ?? throw VirtualFilesystemException::unableToRead($path));
 
-        $store = new DbalDocumentStore($this->connection);
+        $store = new DbalDocumentStore($this->connection, TrackedWritesFactory::create($this->connection));
         $tester = new CommandTester(new DocumentVerifyCommand(
             $store,
             new DocumentDelivery($store, $this->createMock(InvoiceRenderer::class), $files),

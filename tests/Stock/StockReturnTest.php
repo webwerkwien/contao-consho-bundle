@@ -6,11 +6,13 @@ use Brick\Math\BigDecimal;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Stock\Availability;
+use Webwerkwien\ContaoConshoBundle\Stock\SoldOutMarks;
 use Webwerkwien\ContaoConshoBundle\Stock\StockAllocation;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReason;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -29,20 +31,22 @@ class StockReturnTest extends TestCase
     {
         $this->connection = SqliteWithoutRowLocks::connection();
 
-        foreach (['tl_consho_product', 'tl_consho_product_type', 'tl_consho_stock', 'tl_consho_stock_movement', 'tl_consho_order', 'tl_consho_order_item', 'tl_consho_withdrawal_item', 'tl_consho_complaint_item', 'tl_consho_price_reduction', 'tl_consho_delivery_item'] as $table) {
+        foreach (['tl_consho_product', 'tl_consho_product_type', 'tl_consho_stock', 'tl_consho_stock_movement', 'tl_consho_order', 'tl_consho_order_item', 'tl_consho_withdrawal', 'tl_consho_withdrawal_item', 'tl_consho_complaint', 'tl_consho_complaint_item', 'tl_consho_price_reduction', 'tl_consho_delivery_item'] as $table) {
             DcaSchema::create($this->connection, $table);
         }
 
         $this->connection->insert('tl_consho_product', ['id' => 1, 'stockTracked' => 1]);
         $this->connection->insert('tl_consho_product', ['id' => 2]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '10.0000'], ['article' => 1]);
 
         $this->connection->insert('tl_consho_order', ['id' => 7, 'orderNumber' => 'WEB-7']);
         $this->connection->insert('tl_consho_order', ['id' => 8, 'orderNumber' => 'WEB-8']);
+        $this->connection->insert('tl_consho_withdrawal', ['id' => 99, 'pid' => 7]);
+        $this->connection->insert('tl_consho_complaint', ['id' => 98, 'pid' => 7]);
         $this->connection->insert('tl_consho_order_item', ['id' => 10, 'pid' => 7, 'lineType' => 'product', 'product' => 1, 'quantity' => '3.0000']);
         $this->connection->insert('tl_consho_order_item', ['id' => 11, 'pid' => 7, 'lineType' => 'product', 'product' => 2, 'quantity' => '1.0000']);
-        (new StockAllocation($this->connection, new Availability($this->connection), $this->booking()))->bookOrder(7, 1000);
+        (new StockAllocation($this->connection, TrackedWritesFactory::create($this->connection), new Availability($this->connection), $this->booking()))->bookOrder(7, 1000);
     }
 
     public function testDasStornoBringtDieWareZurueckGenauEinmal(): void
@@ -59,6 +63,64 @@ class StockReturnTest extends TestCase
     }
 
     /**
+     * All rows locked at once, like the purchase: line by line, the two could
+     * each hold what the other waits for. What the lock does, SQLite cannot
+     * show; that it is asked for before anything is booked, it can.
+     */
+    public function testACancellationLocksAllItsStockBeforeItBooks(): void
+    {
+        $this->connection->insert('tl_consho_product', ['id' => 3, 'stockTracked' => 1]);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(3, 100);
+        $this->connection->insert('tl_consho_order_item', ['id' => 12, 'pid' => 7, 'lineType' => 'product', 'product' => 3, 'quantity' => '1.0000', 'stockBooked' => '1.0000']);
+        SqliteWithoutRowLocks::takeLocked();
+
+        $booking = $this->createMock(StockBooking::class);
+        $lockedAtBooking = [];
+        $booking->method('book')->willReturnCallback(static function () use (&$lockedAtBooking): string {
+            $lockedAtBooking[] = SqliteWithoutRowLocks::$locked;
+
+            return '0.0000';
+        });
+        (new StockReturn($this->connection, TrackedWritesFactory::create($this->connection), $booking))->afterCancellation(7, 2000);
+
+        $lock = 'SELECT id FROM tl_consho_stock WHERE article IN (?, ?, ?) ORDER BY id FOR UPDATE';
+        self::assertSame([[$lock], [$lock]], $lockedAtBooking);
+    }
+
+    /**
+     * A return books line by line too: inside together() all the order's rows
+     * are locked before the first line.
+     */
+    public function testLinesBookedTogetherLockAllTheirStockFirst(): void
+    {
+        SqliteWithoutRowLocks::takeLocked();
+        $lockedAtStart = null;
+        $this->returns()->together(7, static function () use (&$lockedAtStart): void {
+            $lockedAtStart = SqliteWithoutRowLocks::$locked;
+        });
+
+        self::assertSame(['SELECT id FROM tl_consho_stock WHERE article IN (?, ?) ORDER BY id FOR UPDATE'], $lockedAtStart);
+    }
+
+    public function testNothingBookedLocksNothing(): void
+    {
+        SqliteWithoutRowLocks::takeLocked();
+        $this->returns()->afterCancellation(8, 2000);
+
+        self::assertSame([], SqliteWithoutRowLocks::takeLocked());
+    }
+
+    /** Marked once at the end, as at the purchase, not line by line. */
+    public function testTheSoldOutMarksComeAtTheEnd(): void
+    {
+        $marks = $this->createMock(SoldOutMarks::class);
+        $marks->expects(self::once())->method('deferred')->willReturnCallback(static fn (callable $work): mixed => $work());
+        (new StockReturn($this->connection, TrackedWritesFactory::create($this->connection), $this->booking(), soldOut: $marks))->afterCancellation(7, 2000);
+
+        self::assertSame('10.0000', $this->stock());
+    }
+
+    /**
      * G-8: The cancellation from the back end was logged with user 0 ("Consho"),
      * although a back-end user had set it.
      */
@@ -67,6 +129,27 @@ class StockReturnTest extends TestCase
         $this->returns()->afterCancellation(7, 2000, 5);
 
         self::assertSame(5, (int) $this->connection->fetchOne("SELECT user FROM tl_consho_stock_movement WHERE reason = 'cancellation'"));
+    }
+
+    /** Whatever books goods back changes the order too, its line says so. */
+    public function testEveryReturnIsLoggedForTheOrder(): void
+    {
+        $this->withdrawalItem(30, returned: '1');
+        $this->complaintItem(40, returned: '1');
+
+        foreach ([
+            fn () => $this->returns()->forWithdrawalItem(30, true, 2000),
+            fn () => $this->returns()->forComplaintItem(40, true, 2000),
+            fn () => $this->returns()->forComplaintItem(40, false, 2001),
+            // Nothing left to book, only the tick is written.
+            fn () => $this->returns()->forComplaintItem(40, false, 2001),
+            fn () => $this->returns()->forComplaintItem(40, true, 2002),
+            fn () => $this->returns()->afterCancellation(7, 2003),
+        ] as $step => $return) {
+            $this->connection->executeStatement('DELETE FROM tl_consho_change');
+            $return();
+            self::assertSame(['order 7 change'], array_values(array_filter(TrackedWritesFactory::entries($this->connection), static fn (string $entry): bool => str_starts_with($entry, 'order '))), 'step '.$step);
+        }
     }
 
     public function testEineBestellungVonVorDemBestandBringtNichtsZurueck(): void
@@ -243,12 +326,12 @@ class StockReturnTest extends TestCase
 
     private function returns(): StockReturn
     {
-        return new StockReturn($this->connection, $this->booking());
+        return new StockReturn($this->connection, TrackedWritesFactory::create($this->connection), $this->booking());
     }
 
     private function booking(): StockBooking
     {
-        return new StockBooking($this->connection);
+        return new StockBooking($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     private function stock(): string

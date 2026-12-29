@@ -22,6 +22,7 @@ use Webwerkwien\ContaoConshoBundle\Notification\OrderConfirmationInterface;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderConfirmationSourceInterface;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 use Webwerkwien\ContaoConshoBundle\Order\OrderEmailCorrection;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -243,7 +244,7 @@ final class OrderEmailBackendControllerTest extends TestCase
         $twig = new Environment($loader, ['strict_variables' => true]);
         $twig->addGlobal('contao', ['request_token' => 'tok']);
 
-        return new OrderEmailBackendController($this->connection, $security, $framework, $requests, $twig, new OrderEmailCorrection($this->connection), $confirmations, $source, $links);
+        return new OrderEmailBackendController($this->connection, $security, $framework, $requests, $twig, new OrderEmailCorrection($this->connection, TrackedWritesFactory::create($this->connection)), $confirmations, $source, $links);
     }
 
     private function dc(): DataContainer

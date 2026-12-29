@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\CustomFieldCodec;
 use Webwerkwien\ContaoConshoBundle\Catalog\CustomFieldValues;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\CustomFieldTranslations;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -145,7 +146,7 @@ class CustomFieldTranslationsTest extends TestCase
 
     private function writer(): TranslationWriter
     {
-        $storage = new TranslationStorage($this->connection);
+        $storage = new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
         $languages = new ShopLanguages($this->connection);
 
         return new TranslationWriter($storage, new AliasFactory($this->createMock(Slug::class), $this->connection), new RedirectRecorder($this->connection, new DbalProductPageRepository($this->connection), $languages), $languages);
@@ -153,6 +154,6 @@ class CustomFieldTranslationsTest extends TestCase
 
     private function translations(): CustomFieldTranslations
     {
-        return new CustomFieldTranslations(new TranslationStorage($this->connection), $this->writer(), new CustomFieldValues($this->connection, new CustomFieldCodec()), new CustomFieldCodec());
+        return new CustomFieldTranslations(new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), $this->writer(), new CustomFieldValues($this->connection, new CustomFieldCodec()), new CustomFieldCodec());
     }
 }

@@ -4,20 +4,31 @@ namespace Webwerkwien\ContaoConshoBundle\Tests\EventListener\DataContainer;
 
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Doctrine\DBAL\Connection;
+use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\PaymentListToMoneyFlowsListener;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
+use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 class PaymentListToMoneyFlowsListenerTest extends TestCase
 {
+    private Connection $connection;
+
+    protected function setUp(): void
+    {
+        $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        DcaSchema::create($this->connection, 'tl_consho_payment');
+        $this->connection->insert('tl_consho_payment', ['id' => 65, 'pid' => 91, 'tstamp' => 1]);
+        $this->connection->insert('tl_consho_payment', ['id' => 66, 'pid' => 91, 'tstamp' => 0]);
+        $this->connection->insert('tl_consho_payment', ['id' => 67, 'pid' => 92, 'tstamp' => 0]);
+    }
+
     public function testDieListeFuehrtZuDenGeldfluessen(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects(self::never())->method('executeStatement');
-
-        $redirect = $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91', $connection));
+        $redirect = $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91'));
 
         self::assertSame('/contao?do=consho_order&key=moneyFlows&id=91', $redirect);
     }
@@ -28,19 +39,28 @@ class PaymentListToMoneyFlowsListenerTest extends TestCase
      */
     public function testEinVerlassenerEntwurfWirdEntfernt(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects(self::once())->method('executeStatement')
-            ->with('DELETE FROM tl_consho_payment WHERE id = ? AND pid = ? AND tstamp = 0', [66, 91]);
+        $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91&revise=tl_consho_payment.66'));
 
-        $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91&revise=tl_consho_payment.66', $connection));
+        self::assertSame([65, 67], $this->left());
+        self::assertSame(['order 91 change'], TrackedWritesFactory::entries($this->connection));
+    }
+
+    /** Only a draft, and only one of this order. */
+    public function testEineGespeicherteOderFremdeZahlungBleibt(): void
+    {
+        foreach ([65, 67] as $id) {
+            $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91&revise=tl_consho_payment.'.$id));
+        }
+
+        self::assertSame([65, 66, 67], $this->left());
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testEinFremderReviseBleibtUnberuehrt(): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects(self::never())->method('executeStatement');
+        $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91&revise=tl_consho_order.66'));
 
-        $this->redirect($this->listener('/contao?do=consho_order&table=tl_consho_payment&id=91&revise=tl_consho_order.66', $connection));
+        self::assertSame([65, 66, 67], $this->left());
     }
 
     /**
@@ -60,15 +80,12 @@ class PaymentListToMoneyFlowsListenerTest extends TestCase
      */
     public function testNurDieListeEinerBestellung(string $uri, string $method): void
     {
-        $connection = $this->createMock(Connection::class);
-        $connection->expects(self::never())->method('executeStatement');
-
         // No redirect: returns.
-        $this->listener($uri, $connection, $method)();
-        $this->addToAssertionCount(1);
+        $this->listener($uri, $method)();
+        self::assertSame([65, 66, 67], $this->left());
     }
 
-    private function listener(string $uri, Connection $connection, string $method = 'GET'): PaymentListToMoneyFlowsListener
+    private function listener(string $uri, string $method = 'GET'): PaymentListToMoneyFlowsListener
     {
         $requests = new RequestStack();
         $requests->push(Request::create($uri, $method));
@@ -76,7 +93,15 @@ class PaymentListToMoneyFlowsListenerTest extends TestCase
         $router = $this->createMock(UrlGeneratorInterface::class);
         $router->method('generate')->willReturnCallback(static fn (string $route, array $query): string => '/contao?'.http_build_query($query));
 
-        return new PaymentListToMoneyFlowsListener($requests, $connection, $router);
+        return new PaymentListToMoneyFlowsListener($requests, TrackedWritesFactory::create($this->connection), $router);
+    }
+
+    /**
+     * @return list<int>
+     */
+    private function left(): array
+    {
+        return array_map('intval', $this->connection->fetchFirstColumn('SELECT id FROM tl_consho_payment ORDER BY id'));
     }
 
     private function redirect(PaymentListToMoneyFlowsListener $listener): string

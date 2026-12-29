@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\Exception\UniqueConstraintViolationException;
 use Psr\Log\LoggerInterface;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentType;
 
 /**
@@ -50,6 +51,7 @@ class ExternalInvoicing
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly InvoiceProviders $providers,
         #[Autowire(service: 'monolog.logger.contao.error')]
         private readonly LoggerInterface $logger,
@@ -87,7 +89,9 @@ class ExternalInvoicing
             }
         }
 
-        $claimed = $this->connection->executeStatement(
+        $claimed = $this->writes->statement(
+            'tl_consho_document',
+            $documentId,
             'UPDATE tl_consho_document SET externalState = ? WHERE id = ? AND externalState IN (?, ?)',
             [self::SUBMITTING, $documentId, self::PENDING, self::FAILED],
         );
@@ -108,14 +112,14 @@ class ExternalInvoicing
                 $related,
             ));
         } catch (\Throwable $e) {
-            $this->connection->update('tl_consho_document', ['externalState' => self::FAILED], ['id' => $documentId]);
+            $this->writes->update('tl_consho_document', ['externalState' => self::FAILED], ['id' => $documentId]);
             $this->logger->error(\sprintf('%s could not issue document %d: %s', $provider::class, $documentId, $e->getMessage()), ['exception' => $e]);
 
             return false;
         }
 
         try {
-            $this->connection->update('tl_consho_document', [
+            $this->writes->update('tl_consho_document', [
                 'documentNumber' => $external->number,
                 'issuedAt' => $external->issuedAt,
                 'externalId' => $external->externalId,
@@ -123,7 +127,7 @@ class ExternalInvoicing
                 'tstamp' => time(),
             ], ['id' => $documentId]);
         } catch (UniqueConstraintViolationException $e) {
-            $this->connection->update('tl_consho_document', ['externalId' => $external->externalId, 'externalState' => self::FAILED], ['id' => $documentId]);
+            $this->writes->update('tl_consho_document', ['externalId' => $external->externalId, 'externalState' => self::FAILED], ['id' => $documentId]);
             $this->logger->error(\sprintf('%s issued document %d as %s, a number the shop already has for this type; the module has the document, check it there before anything else.', $provider::class, $documentId, $external->number), ['exception' => $e]);
 
             return false;

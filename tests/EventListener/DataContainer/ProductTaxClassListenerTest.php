@@ -21,6 +21,7 @@ use Webwerkwien\ContaoConshoBundle\Pricing\PriceEntry;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxRateRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxResolver;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -44,6 +45,7 @@ final class ProductTaxClassListenerTest extends TestCase
         $GLOBALS['TL_LANG']['CONSHO']['taxClassChange'] = ['converted' => 'umgerechnet: %s', 'unconverted' => 'nicht umgerechnet: %s', 'net' => '%s netto'];
 
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
+        DcaSchema::create($this->connection, 'tl_consho_product');
         DcaSchema::create($this->connection, 'tl_consho_price');
 
         // 12,00 € gross at 20 %, typed as gross; 10,00 € net, typed as net.
@@ -64,6 +66,18 @@ final class ProductTaxClassListenerTest extends TestCase
         self::assertSame('10.9091', $this->net(1));
         self::assertSame('10.0000', $this->net(2));
         self::assertSame([['addInfo', "umgerechnet: 12,00\u{a0}€ (AT)"]], $this->messages);
+    }
+
+    public function testTheConvertedPriceIsLogged(): void
+    {
+        $product = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_price WHERE id = 1');
+        $this->connection->insert('tl_consho_product', ['id' => $product, 'pid' => 77]);
+        // The neighbouring row belongs to another product.
+        $this->connection->update('tl_consho_price', ['pid' => 88], ['id' => 2]);
+
+        $this->save(from: 1, to: 2);
+
+        self::assertSame(['product 77 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testOhneWechselNichts(): void
@@ -179,6 +193,7 @@ final class ProductTaxClassListenerTest extends TestCase
 
         return new ProductTaxClassListener(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new HomeCountries($markets),
             new PriceEntry(new GrossCalculator(new TaxResolver($rates, new CountryProvider($countries)))),
             new MoneyFormatter(),

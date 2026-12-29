@@ -10,6 +10,7 @@ use Webwerkwien\ContaoConshoBundle\Customer\CustomerDirectory;
 use Webwerkwien\ContaoConshoBundle\Privacy\CustomerErasure;
 use Webwerkwien\ContaoConshoBundle\Privacy\OrderAnonymizer;
 use Webwerkwien\ContaoConshoBundle\Privacy\RetentionPolicy;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 
 /**
  * D-5, L3/L5/L7 — an erasure request: expired orders anonymised
@@ -197,7 +198,7 @@ final class CustomerErasureTest extends TestCase
         });
 
         try {
-            (new CustomerErasure($this->connection, new CustomerDirectory($this->connection), new RetentionPolicy($this->connection), new OrderAnonymizer($this->connection, $files)))
+            (new CustomerErasure($this->connection, TrackedWritesFactory::create($this->connection), new CustomerDirectory($this->connection), new RetentionPolicy($this->connection), new OrderAnonymizer($this->connection, TrackedWritesFactory::create($this->connection), $files)))
                 ->erase(1, 'm:5', strtotime('2026-09-28'));
             self::fail('Der Fehler muss durchschlagen.');
         } catch (\Throwable) {
@@ -206,7 +207,43 @@ final class CustomerErasureTest extends TestCase
         self::assertNull($this->connection->fetchOne('SELECT anonymizedAt FROM tl_consho_order WHERE id = 1'));
         self::assertNull($this->connection->fetchOne('SELECT erasureRequestedAt FROM tl_consho_order WHERE id = 2'));
         self::assertSame('rechnungen/RE-1.pdf', $this->connection->fetchOne('SELECT archivedPath FROM tl_consho_document WHERE pid = 1'));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
         self::assertSame([], $deleted, 'keine Datei weg, deren Zeile zurückgerollt wurde');
+    }
+
+    public function testDieVersionenDerReklamationBehaltenDieTexteNicht(): void
+    {
+        $item = (int) $this->connection->fetchOne('SELECT id FROM tl_consho_complaint_item WHERE pid = 30');
+        $foreign = (int) $this->connection->fetchOne('SELECT id FROM tl_consho_complaint_item WHERE pid = 31');
+
+        // More than one complaint, more than one line.
+        $this->connection->insert('tl_consho_complaint', ['id' => 32, 'pid' => 2, 'number' => 'WEB-2-R2', 'note' => 'Erika']);
+        $this->connection->insert('tl_consho_complaint_item', ['id' => 90, 'pid' => 32, 'defect' => 'Erika']);
+        $this->connection->insert('tl_consho_complaint_item', ['id' => 91, 'pid' => 32, 'defect' => 'Erika']);
+
+        foreach ([['tl_consho_complaint', 30], ['tl_consho_complaint', 32], ['tl_consho_complaint', 31], ['tl_consho_complaint_item', 90], ['tl_consho_complaint_item', 91], ['tl_consho_complaint_item', $item], ['tl_consho_complaint_item', $foreign], ['tl_consho_order', 2]] as [$table, $id]) {
+            $this->connection->insert('tl_version', ['fromTable' => $table, 'pid' => $id, 'data' => 'Erika']);
+        }
+
+        $this->erasure()->erase(1, 'm:5', strtotime('2026-09-28'));
+
+        self::assertSame(
+            ['tl_consho_complaint:31', 'tl_consho_complaint_item:'.$foreign, 'tl_consho_order:2'],
+            $this->connection->fetchFirstColumn("SELECT fromTable || ':' || pid FROM tl_version WHERE fromTable <> 'tl_member' ORDER BY fromTable, pid"),
+            'the order within its period keeps its versions',
+        );
+    }
+
+    /** Order 1 anonymised, order 2 noted and its complaint emptied; nobody else's. */
+    public function testDerAntragAendertDieBestellungen(): void
+    {
+        $this->erasure()->erase(1, 'm:5', strtotime('2026-09-28'));
+        $entries = TrackedWritesFactory::entries($this->connection);
+        self::assertSame(['order 2 change' => 3, 'order 1 change' => 1], array_count_values($entries));
+
+        // Without the confirmed address of the account the rest is a guest's.
+        self::assertSame(['WEB-2'], array_column($this->erasure()->erase(1, 'g:erika@example.org', strtotime('2026-09-29'))['pending'] ?? [], 'number'));
+        self::assertSame(strtotime('2026-09-28'), (int) $this->connection->fetchOne('SELECT erasureRequestedAt FROM tl_consho_order WHERE id = 2'), 'the first request counts');
     }
 
     /** `_` and `%` in the address are not wildcards in the LIKE. */
@@ -233,12 +270,12 @@ final class CustomerErasureTest extends TestCase
 
     private function anonymizer(): OrderAnonymizer
     {
-        return new OrderAnonymizer($this->connection, $this->createStub(VirtualFilesystemInterface::class));
+        return new OrderAnonymizer($this->connection, TrackedWritesFactory::create($this->connection), $this->createStub(VirtualFilesystemInterface::class));
     }
 
     private function erasure(): CustomerErasure
     {
-        return new CustomerErasure($this->connection, new CustomerDirectory($this->connection), new RetentionPolicy($this->connection), $this->anonymizer());
+        return new CustomerErasure($this->connection, TrackedWritesFactory::create($this->connection), new CustomerDirectory($this->connection), new RetentionPolicy($this->connection), $this->anonymizer());
     }
 
     private function cron(int $now): RetentionCron

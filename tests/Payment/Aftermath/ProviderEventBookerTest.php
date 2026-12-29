@@ -10,6 +10,7 @@ use Psr\Log\AbstractLogger;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\Aftermath\ProviderEventBooker;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -58,6 +59,19 @@ final class ProviderEventBookerTest extends TestCase
         self::assertSame('open', $event['state']);
         self::assertSame(70, (int) $event['payment']);
         self::assertSame('MD06 Return of funds requested', $event['reason']);
+    }
+
+    /** The row booked changes the order, a refund only reported does not. */
+    public function testOnlyABookedRowChangesTheOrder(): void
+    {
+        $this->book([ProviderEvent::refund('re_x', '20', 'EUR', 'refunded', self::NOW)]);
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        $this->book([ProviderEvent::chargeback('chb_1', '30', 'EUR', '', self::NOW)]);
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
+
+        $this->book([ProviderEvent::chargeback('chb_1', '30', 'EUR', '', self::NOW, self::NOW)]);
+        self::assertSame(['order 7 change', 'order 7 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testTheSameChargebackTwiceBooksOnce(): void
@@ -169,7 +183,7 @@ final class ProviderEventBookerTest extends TestCase
             }
         };
 
-        return (new ProviderEventBooker($this->connection, $orders, $logger))->book(7, $attempt, $events, self::NOW);
+        return (new ProviderEventBooker($this->connection, TrackedWritesFactory::create($this->connection), $orders, $logger))->book(7, $attempt, $events, self::NOW);
     }
 
     private function rowsWhere(string $where): int

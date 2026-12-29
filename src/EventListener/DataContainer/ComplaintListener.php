@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\DataContainer;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * The number of a complaint (block Reklamation): the order number with "-R"
@@ -16,8 +17,10 @@ use Doctrine\DBAL\Connection;
  */
 class ComplaintListener
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -41,6 +44,6 @@ class ComplaintListener
             }
         }
 
-        $this->connection->update('tl_consho_complaint', ['number' => \sprintf('%s-R%d', $orderNumber, $highest + 1)], ['id' => $insertId]);
+        $this->writes->update('tl_consho_complaint', ['number' => \sprintf('%s-R%d', $orderNumber, $highest + 1)], ['id' => $insertId]);
     }
 }

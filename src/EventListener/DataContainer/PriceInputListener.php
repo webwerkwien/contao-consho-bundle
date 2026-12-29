@@ -4,6 +4,12 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\DataContainer;
+use Doctrine\DBAL\Connection;
+use Symfony\Component\HttpFoundation\RequestStack;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
+use Webwerkwien\ContaoConshoBundle\Pricing\HomeCountries;
+use Webwerkwien\ContaoConshoBundle\Pricing\PriceEntry;
+use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 
 /**
  * The coupled mask of product prices (C22, spec 5.3). The logic is in
@@ -16,6 +22,21 @@ use Contao\DataContainer;
  */
 class PriceInputListener extends CoupledPriceInputListener
 {
+    /**
+     * @param (\Closure(): int)|null $clock
+     */
+    public function __construct(
+        HomeCountries $homeCountries,
+        CountryProvider $countries,
+        Connection $connection,
+        PriceEntry $entry,
+        RequestStack $requests,
+        private readonly TrackedWrites $writes,
+        \Closure|null $clock = null,
+    ) {
+        parent::__construct($homeCountries, $countries, $connection, $entry, $requests, $clock);
+    }
+
     #[AsCallback(table: 'tl_consho_price', target: 'config.onload')]
     public function onLoad(DataContainer|null $dc = null): void
     {
@@ -73,6 +94,11 @@ class PriceInputListener extends CoupledPriceInputListener
     public function onCopy(int|string $insertId, DataContainer $dc): void
     {
         parent::onCopy($insertId, $dc);
+    }
+
+    protected function markDraft(int $id): void
+    {
+        $this->writes->update('tl_consho_price', ['tstamp' => 0], ['id' => $id]);
     }
 
     protected function table(): string

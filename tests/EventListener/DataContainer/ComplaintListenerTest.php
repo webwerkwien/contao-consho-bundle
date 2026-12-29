@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\ComplaintListener;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -42,6 +43,7 @@ final class ComplaintListenerTest extends TestCase
         $this->listener()->number('tl_consho_complaint', 5, ['pid' => 7], $this->dc([]));
 
         self::assertSame('WEB-00077-R1', $this->connection->fetchOne('SELECT number FROM tl_consho_complaint WHERE id = 5'));
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testNumbersOfOtherOrdersDoNotCount(): void
@@ -74,7 +76,7 @@ final class ComplaintListenerTest extends TestCase
 
     private function listener(): ComplaintListener
     {
-        return new ComplaintListener($this->connection);
+        return new ComplaintListener($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     /**

@@ -8,6 +8,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\ChargebackRow;
 use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
@@ -41,6 +42,7 @@ class ProviderEventBooker
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
         #[Autowire(service: 'monolog.logger.contao.error')]
         private readonly LoggerInterface $logger = new NullLogger(),
@@ -176,7 +178,7 @@ class ProviderEventBooker
         // Locked from the start, like a refund: the provider's record, not
         // the operator's to edit. `attempt` stays empty — it is unique, and
         // the attempt's row is the payment this one answers.
-        $this->connection->insert('tl_consho_payment', [
+        $this->writes->insert('tl_consho_payment', [
             'pid' => $orderId,
             'tstamp' => $now,
             'receivedAt' => $receivedAt,

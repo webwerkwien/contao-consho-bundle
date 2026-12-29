@@ -29,12 +29,14 @@ use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherBookingType;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherLedger;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherReturn;
+use Webwerkwien\ContaoConshoBundle\Withdrawal\ProcessingResult;
 
 /**
  * A complaint's rescission and price reduction (block Reklamation, RK-4,
@@ -340,6 +342,7 @@ final class ComplaintProcessingTest extends TestCase
     public function testRuecksendungVorgabeNichtInsLager(): void
     {
         $stock = $this->createMock(StockReturn::class);
+        $stock->method('together')->willReturnCallback(static fn (int $orderId, \Closure $work) => $work());
         $stock->expects(self::exactly(2))->method('forComplaintItem')->willReturnCallback(function (int $rowId, bool $restock): string {
             self::assertSame(10 === $rowId, $restock, 'nur die angehakte Zeile ins Lager');
 
@@ -352,6 +355,52 @@ final class ComplaintProcessingTest extends TestCase
         self::assertSame('1', $this->item(10)['returnedQuantity']);
         self::assertSame(self::NOW - 10, (int) $this->complaint()['returnReceivedAt']);
         self::assertSame('invalidQuantity', $this->processing()->recordReturn(self::COMPLAINT, 0, [10 => '3'], self::NOW)->key);
+    }
+
+    /** All lines booked under one lock on the order's stock, a rejection's too. */
+    public function testReturnAndRejectionBookTogether(): void
+    {
+        $stock = $this->createMock(StockReturn::class);
+        $stock->expects(self::exactly(2))->method('together')->with(self::ORDER, self::anything());
+        $stock->expects(self::never())->method('forComplaintItem');
+
+        self::assertTrue($this->processing($stock)->recordReturn(self::COMPLAINT, self::NOW, [10 => '1'], self::NOW)->done);
+        self::assertTrue($this->processing($stock)->reject(self::COMPLAINT, 'Grund', self::NOW)->done);
+    }
+
+    /**
+     * Every step of a complaint is a change of its order, a refused one is not.
+     */
+    public function testEachStepChangesTheOrder(): void
+    {
+        $logged = 0;
+        $step = function (ProcessingResult $result, bool $done = true) use (&$logged): void {
+            self::assertSame($done, $result->done, $result->key);
+            $entries = TrackedWritesFactory::entries($this->connection);
+            self::assertSame($done, \count($entries) > $logged);
+            self::assertSame([], array_diff($entries, ['order '.self::ORDER.' change']));
+            $logged = \count($entries);
+        };
+
+        $step($this->processing()->decide(self::COMPLAINT, 'rescission', [10 => '3'], self::NOW), false);
+        $step($this->processing()->decide(self::COMPLAINT, 'replacement', [], self::NOW));
+        $this->connection->insert('tl_consho_delivery', ['id' => 50, 'pid' => self::ORDER, 'complaint' => self::COMPLAINT]);
+        $this->connection->insert('tl_consho_delivery_item', ['pid' => 50, 'orderItem' => 1, 'quantity' => '1']);
+        $step($this->processing()->withdraw(self::COMPLAINT, self::NOW + 1));
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_delivery_item'));
+        $step($this->processing()->decide(self::COMPLAINT, 'rescission', [10 => '1'], self::NOW + 2));
+        $step($this->processing()->recordReturn(self::COMPLAINT, self::NOW, [10 => '1'], self::NOW + 3));
+        $step($this->processing()->refund(self::COMPLAINT, '0', self::NOW + 4));
+    }
+
+    public function testRejectingAndClosingChangeTheOrder(): void
+    {
+        self::assertTrue($this->processing()->close(self::COMPLAINT, self::NOW)->done);
+        self::assertSame(['order '.self::ORDER.' change'], TrackedWritesFactory::entries($this->connection));
+
+        $this->connection->update('tl_consho_complaint', ['state' => 'open'], ['id' => self::COMPLAINT]);
+        self::assertTrue($this->processing()->reject(self::COMPLAINT, 'Grund', self::NOW)->done);
+        self::assertGreaterThan(1, \count(TrackedWritesFactory::entries($this->connection)));
     }
 
     // ── Repair (RK-6, A1) ─────────────────────────────────────────────────
@@ -397,6 +446,7 @@ final class ComplaintProcessingTest extends TestCase
         $this->connection->update('tl_consho_complaint_item', ['restock' => 1], ['id' => 11]);
 
         $stock = $this->createMock(StockReturn::class);
+        $stock->method('together')->willReturnCallback(static fn (int $orderId, \Closure $work) => $work());
         $stock->expects(self::exactly(2))->method('forComplaintItem')->willReturnCallback(static function (int $rowId, bool $restock): string {
             self::assertFalse($restock);
 
@@ -442,10 +492,10 @@ final class ComplaintProcessingTest extends TestCase
         }
 
         $this->connection->insert('tl_consho_product', ['id' => 1, 'stockTracked' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '8.0000'], ['article' => 1]);
         $this->connection->update('tl_consho_order_item', ['product' => 1, 'stockBooked' => '2.0000'], ['id' => 1]);
-        $stock = new StockReturn($this->connection, new StockBooking($this->connection));
+        $stock = new StockReturn($this->connection, TrackedWritesFactory::create($this->connection), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)));
         $level = fn (): string => StockBooking::scaled($this->connection->fetchOne('SELECT quantity FROM tl_consho_stock WHERE article = 1'));
 
         self::assertTrue($this->processing($stock)->decide(self::COMPLAINT, 'rescission', [10 => '2'], self::NOW)->done);
@@ -523,6 +573,7 @@ final class ComplaintProcessingTest extends TestCase
     public function testAblehnenBuchtLagerZurueck(): void
     {
         $stock = $this->createMock(StockReturn::class);
+        $stock->method('together')->willReturnCallback(static fn (int $orderId, \Closure $work) => $work());
         $stock->expects(self::exactly(2))->method('forComplaintItem')->willReturnCallback(static function (int $rowId, bool $restock): string {
             self::assertFalse($restock);
 
@@ -598,7 +649,7 @@ final class ComplaintProcessingTest extends TestCase
         $this->connection->insert('tl_consho_voucher', ['id' => 1, 'code' => 'AAAABBBBCCCCAAAA', 'shop' => 1, 'currency' => 'EUR', 'faceValue' => '50', 'balance' => '50']);
         $ledger = new VoucherLedger($this->connection);
         $ledger->book(1, '-40', VoucherBookingType::Redeem, self::NOW - 100, self::ORDER, 2);
-        $vouchers = new VoucherReturn($this->connection, $ledger);
+        $vouchers = new VoucherReturn($this->connection, TrackedWritesFactory::create($this->connection), $ledger);
 
         $this->processing(vouchers: $vouchers)->decide(self::COMPLAINT, 'rescission', [10 => '1'], self::NOW);
         // The page shows "Mit Gutschein bezahlt": what the vouchers paid, the cap of what goes back onto them.
@@ -879,6 +930,7 @@ final class ComplaintProcessingTest extends TestCase
 
         return new ComplaintProcessing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $orders,
             $documentRows,
             $documents,
@@ -886,7 +938,7 @@ final class ComplaintProcessingTest extends TestCase
             new DocumentPayloadBuilder(),
             $this->reader(),
             $statuses,
-            new RefundPayout($this->connection, $payoutOrders, $methods, new PaymentHandlers(new ServiceLocator([]))),
+            new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $payoutOrders, $methods, new PaymentHandlers(new ServiceLocator([]))),
             $stock,
             $vouchers,
             $revocations,

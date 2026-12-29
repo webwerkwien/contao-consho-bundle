@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Order\DbalPaymentChangeRepository;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -35,7 +36,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
     public function testGemeldetIstNurEineLieferungMitMeldung(): void
     {
         DcaSchema::create($this->connection, 'tl_consho_delivery');
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         $this->connection->insert('tl_consho_delivery', ['pid' => 1]);
         self::assertFalse($repository->hasReportedDelivery(1), 'angelegt, nicht gemeldet');
@@ -49,7 +50,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
     {
         DcaSchema::create($this->connection, 'tl_consho_order');
         DcaSchema::create($this->connection, 'tl_consho_subscription');
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         $this->connection->insert('tl_consho_order', ['id' => 90, 'orderNumber' => 'WEB-00090']);
         $this->connection->insert('tl_consho_order', ['id' => 91, 'orderNumber' => 'WEB-00091', 'subscription' => 1]);
@@ -68,7 +69,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
     public function testEinmalBerechtigungen(): void
     {
         DcaSchema::create($this->connection, 'tl_consho_entitlement');
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         $this->connection->insert('tl_consho_entitlement', ['pid' => 1]);
         $this->connection->insert('tl_consho_entitlement', ['pid' => 2, 'subscription' => 4]);
@@ -87,13 +88,26 @@ class DbalPaymentChangeRepositoryTest extends TestCase
         $this->connection->insert('tl_consho_order_item', ['pid' => 1, 'sorting' => 384, 'lineType' => 'paymentDiscount', 'productName' => 'Alt']);
         $this->connection->insert('tl_consho_order_item', ['pid' => 2, 'sorting' => 128, 'lineType' => 'paymentDiscount', 'productName' => 'Fremd']);
 
-        (new DbalPaymentChangeRepository($this->connection))->replacePaymentLines(1, [['lineType' => 'paymentDiscount', 'productName' => 'Neu']], 5);
+        (new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)))->replacePaymentLines(1, [['lineType' => 'paymentDiscount', 'productName' => 'Neu']], 5);
 
         self::assertSame(
             [['Tee', 128], ['Paket', 256], ['Neu', 384]],
             array_map(static fn (array $r): array => [$r['productName'], (int) $r['sorting']], $this->connection->fetchAllAssociative('SELECT productName, sorting FROM tl_consho_order_item WHERE pid = 1 ORDER BY sorting')),
         );
         self::assertSame('Fremd', $this->connection->fetchOne('SELECT productName FROM tl_consho_order_item WHERE pid = 2'));
+        // The old line gone, the new one in.
+        self::assertSame(['order 1 change', 'order 1 change'], TrackedWritesFactory::entries($this->connection));
+    }
+
+    public function testAChangedOrderIsLogged(): void
+    {
+        DcaSchema::create($this->connection, 'tl_consho_order');
+        $this->connection->insert('tl_consho_order', ['id' => 41, 'orderNumber' => 'WEB-41']);
+
+        (new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)))->updateOrder(41, ['grandTotal' => '12.0000']);
+
+        self::assertSame('12', (string) (float) $this->connection->fetchOne('SELECT grandTotal FROM tl_consho_order WHERE id = 41'));
+        self::assertSame(['order 41 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testEinStatusHaeltBeiSperreBezahltOderStorniertNichtBeiVersendet(): void
@@ -103,7 +117,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
         $this->connection->insert('tl_consho_order_status', ['id' => 3, 'isCancelled' => 1]);
         $this->connection->insert('tl_consho_order_status', ['id' => 4, 'isShipped' => 1]);
 
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         self::assertTrue($repository->statusHolds(1));
         self::assertTrue($repository->statusHolds(2));
@@ -118,7 +132,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
             $this->connection->insert('tl_consho_payment_attempt', ['id' => $i + 1, 'pid' => 1, 'methodType' => 'prepayment', 'state' => $state, 'tokenHash' => hash('sha256', $state)]);
         }
 
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         self::assertSame([1, 2], array_map(static fn ($a): int => $a->id, $repository->openAttempts(1)));
 
@@ -133,7 +147,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
         $this->connection->insert('tl_member', ['id' => 1, '"groups"' => serialize(['2', '3'])]);
         $this->connection->insert('tl_consho_payment', ['pid' => 1, 'amount' => '5.5000']);
 
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         self::assertSame([2, 3], $repository->memberGroups(1));
         self::assertSame([], $repository->memberGroups(0));
@@ -148,7 +162,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
         $this->connection->insert('tl_consho_payment', ['pid' => 1, 'amount' => '-40.0000', 'method' => 'chargeback']);
         $this->connection->insert('tl_consho_payment', ['pid' => 1, 'amount' => '40.0000', 'method' => 'chargebackReversal']);
 
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         self::assertSame(['50.0000', '-10.0000'], array_map(static fn (string $a): string => (string) BigDecimal::of($a)->toScale(4), $repository->paymentAmounts(1)));
         self::assertSame(['-40.0000', '40.0000'], array_map(static fn (string $a): string => (string) BigDecimal::of($a)->toScale(4), $repository->chargebackAmounts(1)));
@@ -160,7 +174,7 @@ class DbalPaymentChangeRepositoryTest extends TestCase
         $this->connection->insert('tl_consho_payment', ['id' => 2, 'pid' => 1, 'amount' => '-90.0000', 'method' => 'correction', 'refundOf' => 1]);
         $this->connection->insert('tl_consho_payment', ['id' => 3, 'pid' => 1, 'amount' => '-5.0000', 'method' => 'refund', 'refundOf' => 1]);
 
-        $repository = new DbalPaymentChangeRepository($this->connection);
+        $repository = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         self::assertSame(['10.0000', '-5.0000'], array_map(static fn (string $a): string => (string) BigDecimal::of($a)->toScale(4), $repository->paymentAmounts(1)));
     }

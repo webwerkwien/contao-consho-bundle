@@ -14,6 +14,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
 use Webwerkwien\ContaoConshoBundle\Checkout\MemberCheckoutDefaults;
 use Webwerkwien\ContaoConshoBundle\Customer\MemberVatId;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\OrderDraft;
 use Webwerkwien\ContaoConshoBundle\Order\OrderFactoryInterface;
@@ -61,6 +62,7 @@ class SubscriptionBiller
         private readonly OrderFactoryInterface $orders,
         private readonly SubscriptionBillingMethod $billing,
         private readonly DeliveryReported $deliveries,
+        private readonly DeliveryContents $contents,
         private readonly SubscriptionCalendar $calendar,
         private readonly DocumentArchiverInterface $archiver,
         #[Autowire(service: 'monolog.logger.contao.error')]
@@ -413,18 +415,12 @@ class SubscriptionBiller
      */
     private function reportDelivered(int $orderId, int $now): void
     {
-        $items = $this->connection->fetchAllKeyValue(
+        $items = array_map(strval(...), $this->connection->fetchAllKeyValue(
             "SELECT id, quantity FROM tl_consho_order_item WHERE pid = ? AND lineType = 'product'",
             [$orderId],
-        );
+        ));
 
-        $this->connection->insert('tl_consho_delivery', ['pid' => $orderId, 'tstamp' => $now, 'shippedAt' => $now, 'carrier' => '', 'trackingNumber' => '']);
-        $deliveryId = (int) $this->connection->lastInsertId();
-
-        foreach ($items as $itemId => $quantity) {
-            $this->connection->insert('tl_consho_delivery_item', ['pid' => $deliveryId, 'tstamp' => $now, 'orderItem' => (int) $itemId, 'quantity' => (string) $quantity]);
-        }
-
+        $deliveryId = $this->contents->create($orderId, $items, $now);
         $report = $this->deliveries->report($deliveryId, $now, false);
 
         if ('reported' !== $report->outcome) {

@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Address\Address;
 use Webwerkwien\ContaoConshoBundle\Order\OrderDraft;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherChangedAtPurchase;
@@ -80,6 +81,13 @@ class VoucherRedemptionTest extends TestCase
      * E4: redeemed elsewhere between page and click — the balance is no
      * longer enough. The exception rolls everything back in OrderPlacer.
      */
+    public function testJedeGutscheinzahlungAendertDieBestellung(): void
+    {
+        $this->redemption()->redeem(77, $this->draft([[1, '30.00'], [2, '10.00']]), self::NOW);
+
+        self::assertSame(['order 77 change', 'order 77 change'], TrackedWritesFactory::entries($this->connection));
+    }
+
     public function testReichtDerSaldoNichtMehrWirdNichtBestellt(): void
     {
         $this->connection->update('tl_consho_voucher', ['balance' => '5'], ['id' => 2]);
@@ -148,6 +156,6 @@ class VoucherRedemptionTest extends TestCase
 
     private function redemption(): VoucherRedemption
     {
-        return new VoucherRedemption($this->connection, new VoucherLedger($this->connection), new VoucherWallet($this->connection));
+        return new VoucherRedemption($this->connection, TrackedWritesFactory::create($this->connection), new VoucherLedger($this->connection), new VoucherWallet($this->connection));
     }
 }

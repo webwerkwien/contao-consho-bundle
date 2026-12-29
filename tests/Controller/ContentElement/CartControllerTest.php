@@ -59,6 +59,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLineTerms;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRenewal;
 use Webwerkwien\ContaoConshoBundle\Tests\Cart\CartSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -539,7 +540,7 @@ class CartControllerTest extends TestCase
     public function testDerKorbSagtWasVomBestandUebrigIst(): void
     {
         $this->cartConnection->update('tl_consho_product', ['stockTracked' => 1], ['id' => self::PLAIN]);
-        (new StockRows($this->cartConnection))->sync(self::PLAIN, 100);
+        (new StockRows($this->cartConnection, TrackedWritesFactory::create($this->cartConnection)))->sync(self::PLAIN, 100);
         $this->cartConnection->update('tl_consho_stock', ['quantity' => '1.0000'], ['article' => self::PLAIN]);
 
         $this->fill([self::PLAIN => '2.0000', self::SHORT => '1.0000']);

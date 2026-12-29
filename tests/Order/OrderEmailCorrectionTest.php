@@ -9,6 +9,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\AbstractLogger;
 use Webwerkwien\ContaoConshoBundle\Order\OrderEmailCorrection;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Token\DbalTokenRepository;
 use Webwerkwien\ContaoConshoBundle\Token\TokenGenerator;
@@ -50,6 +51,7 @@ final class OrderEmailCorrectionTest extends TestCase
         self::assertSame(['email' => 'kundin@example.org', 'emailConfirmedAt' => null, 'tstamp' => self::NOW], $this->order(1));
         self::assertSame('{"order":{"email":"kundn@example.org"}}', $this->connection->fetchOne('SELECT payload FROM tl_consho_document'), 'der Beleg bleibt, wie er ausgestellt wurde');
         self::assertSame(['email' => 'kundn@example.org', 'emailConfirmedAt' => 5, 'tstamp' => 1], $this->order(2), 'nur diese Bestellung');
+        self::assertSame(['order 1 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testDieAltenLinksOeffnenNichtsMehr(): void
@@ -104,6 +106,7 @@ final class OrderEmailCorrectionTest extends TestCase
         self::assertSame(['email' => 'kundn@example.org', 'emailConfirmedAt' => 5, 'tstamp' => 1], $this->order(1));
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_order_token'));
         self::assertSame([], $this->log);
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testEineAnonymisierteBestellungBekommtKeineAdresse(): void
@@ -137,7 +140,7 @@ final class OrderEmailCorrectionTest extends TestCase
         $framework = $this->createMock(ContaoFramework::class);
         $framework->method('createInstance')->with(Versions::class, ['tl_consho_order', 1])->willReturn($versions);
 
-        (new OrderEmailCorrection($this->connection, framework: $framework))->correct(1, 'kundin@example.org', 'Tippfehler', self::NOW, 'k.jones', 4);
+        (new OrderEmailCorrection($this->connection, TrackedWritesFactory::create($this->connection), framework: $framework))->correct(1, 'kundin@example.org', 'Tippfehler', self::NOW, 'k.jones', 4);
 
         self::assertSame(['setUsername', 'k.jones', 'kundn@example.org'], $calls[0]);
         self::assertSame(['setUserId', 4, 'kundn@example.org'], $calls[1]);
@@ -157,7 +160,7 @@ final class OrderEmailCorrectionTest extends TestCase
 
     private function correction(): OrderEmailCorrection
     {
-        return new OrderEmailCorrection($this->connection, new class(function (string $line): void { $this->log[] = $line; }) extends AbstractLogger {
+        return new OrderEmailCorrection($this->connection, TrackedWritesFactory::create($this->connection), new class(function (string $line): void { $this->log[] = $line; }) extends AbstractLogger {
             public function __construct(private readonly \Closure $write)
             {
             }

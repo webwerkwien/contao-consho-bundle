@@ -26,6 +26,8 @@ $GLOBALS['TL_DCA']['tl_consho_complaint'] = [
         'enableVersioning' => true,
         'notCopyable' => true,
         'doNotCopyRecords' => true,
+        // A complaint stays with its order.
+        'notSortable' => true,
         // Unique per ORDER, not globally: order numbers are unique per shop only.
         'sql' => ['keys' => ['id' => 'primary', 'pid,number' => 'unique', 'state' => 'index']],
     ],

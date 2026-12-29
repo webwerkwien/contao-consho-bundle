@@ -4,6 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Order;
 
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Cart\Discount\CartDiscounts;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Document\DeferredArchive;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPurchaseCancellation;
@@ -36,6 +37,7 @@ class OrderCancellation
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         // A cancelled purchase ends its subscription, a renewal gives the licence back (P72).
         private readonly SubscriptionPurchaseCancellation|null $subscriptions = null,
         // Block G (G9): the goods back into stock.
@@ -60,7 +62,9 @@ class OrderCancellation
         $documentId = null;
 
         $cancelled = $this->connection->transactional(function () use ($orderId, $now, $userId, &$documentId): bool {
-            $cancelled = (int) $this->connection->executeStatement(
+            $cancelled = $this->writes->statement(
+                'tl_consho_order',
+                $orderId,
                 'UPDATE tl_consho_order SET cancelledAt = ? WHERE id = ? AND cancelledAt IS NULL',
                 [$now, $orderId],
             );

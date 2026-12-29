@@ -20,6 +20,7 @@ use Webwerkwien\ContaoConshoBundle\Seo\DbalRedirectResolver;
 use Webwerkwien\ContaoConshoBundle\Seo\ProductPageRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
@@ -249,7 +250,7 @@ class ProductAddressRedirectTest extends TestCase
         $this->submit(10, [], $translations);
 
         self::assertSame([], $this->recorded());
-        self::assertSame('swedish-bitters', (new TranslationStorage($this->connection))->read('tl_consho_product', 10, 'en', 'alias'));
+        self::assertSame('swedish-bitters', (new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)))->read('tl_consho_product', 10, 'en', 'alias'));
     }
 
     public function testEinGeleerterUebersetzterAliasZeichnetNichtsAuf(): void
@@ -407,7 +408,7 @@ class ProductAddressRedirectTest extends TestCase
             ],
             $this->recorded(),
         );
-        self::assertSame('swedish-bitters', (new TranslationStorage($this->connection))->read('tl_consho_product', 10, 'en', 'alias'));
+        self::assertSame('swedish-bitters', (new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)))->read('tl_consho_product', 10, 'en', 'alias'));
     }
 
     public function testSkuUndTypInEinemSpeichervorgangErgebenEineZeile(): void
@@ -551,7 +552,7 @@ class ProductAddressRedirectTest extends TestCase
 
         return new TranslationFieldsListener(
             new ShopLanguages($this->connection),
-            new TranslationStorage($this->connection),
+            new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)),
             new AliasFactory($this->createMock(Slug::class), $this->connection),
             $security,
             $this->recorder(),

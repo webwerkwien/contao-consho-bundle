@@ -7,6 +7,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductProperties;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductPropertiesRefused;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -45,6 +46,16 @@ class ProductPropertiesTest extends TestCase
         self::assertSame([], $this->properties()->variantOptionsOf(5), 'zwei Tabellen, zwei Aussagen');
     }
 
+    public function testBothTablesAreLogged(): void
+    {
+        $this->properties()->assignProperties(5, [21]);
+        $this->properties()->assignVariantOptions(6, [22]);
+        self::assertSame(['product 5 change', 'product 5 change'], TrackedWritesFactory::entries($this->connection));
+
+        $this->properties()->assignVariantOptions(6, []);
+        self::assertSame(array_fill(0, 3, 'product 5 change'), TrackedWritesFactory::entries($this->connection));
+    }
+
     public function testEinUnbekannterWertWirdAbgelehnt(): void
     {
         $this->expectExceptionObject(new ProductPropertiesRefused('There is no property value 99.'));
@@ -79,6 +90,6 @@ class ProductPropertiesTest extends TestCase
 
     private function properties(): ProductProperties
     {
-        return new ProductProperties($this->connection);
+        return new ProductProperties($this->connection, TrackedWritesFactory::create($this->connection));
     }
 }

@@ -26,6 +26,7 @@ use Twig\TwigFunction;
 use Twig\Loader\FilesystemLoader;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\CustomerBackendController;
 use Webwerkwien\ContaoConshoBundle\Customer\CustomerDirectory;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 
 /**
  * D-4, K2/K6 — the page "Kunden" (customers): list with filter and search,
@@ -265,7 +266,7 @@ final class CustomerBackendControllerTest extends TestCase
             $router,
             $framework,
             new CustomerExport($this->connection, $directory, $pdfs),
-            new CustomerErasure($this->connection, $directory, $policy, new OrderAnonymizer($this->connection, $this->createStub(VirtualFilesystemInterface::class))),
+            new CustomerErasure($this->connection, TrackedWritesFactory::create($this->connection), $directory, $policy, new OrderAnonymizer($this->connection, TrackedWritesFactory::create($this->connection), $this->createStub(VirtualFilesystemInterface::class))),
             $this->connection,
             $security,
         );

@@ -30,6 +30,7 @@ use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 use Webwerkwien\ContaoConshoBundle\Order\DbalOrderStatusRepository;
 use Webwerkwien\ContaoConshoBundle\Order\DbalOrderWriter;
 use Webwerkwien\ContaoConshoBundle\Order\DbalPaymentChangeRepository;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\NumberRangeAllocator;
@@ -63,7 +64,9 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionMandates;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxRateRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxResolver;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakePollingRecurringHandler;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRecurringHandler;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -86,6 +89,9 @@ final class SubscriptionChargeEndToEndTest extends TestCase
     private string $zone;
 
     private FakeRecurringHandler $card;
+
+    /** Set: the module can be asked about an attempt. */
+    private FakePollingRecurringHandler|null $polling = null;
 
     /** @var \ArrayObject<int, list<mixed>> */
     private \ArrayObject $mails;
@@ -384,6 +390,66 @@ final class SubscriptionChargeEndToEndTest extends TestCase
     }
 
     /**
+     * A module that can be asked is asked before the order lapses: still
+     * cleared, the order waits; paid meanwhile, it is booked. A module that
+     * cannot be reached does not hold it back.
+     */
+    public function testNachSiebenTagenWirdEinAbfragbaresModulGefragt(): void
+    {
+        $this->polling = new FakePollingRecurringHandler($this->card);
+        $this->card->charge = ChargeResult::pending('sepa_1');
+        $orderId = $this->billingRun()->run($this->at('2026-02-28 11:00'))[0]->orderId;
+        $createdAt = (int) $this->order($orderId)['createdAt'];
+        $attemptId = (int) $this->connection->fetchOne('SELECT id FROM tl_consho_payment_attempt WHERE pid = ?', [$orderId]);
+
+        $this->polling->poll = NotificationResult::pending('sepa_1');
+        self::assertSame([], $this->fallback()->lapse($createdAt + 7 * 86_400));
+        self::assertSame([$attemptId], $this->polling->polled);
+        self::assertSame(8, (int) $this->order($orderId)['paymentMethod'], 'still cleared: not "on account"');
+        self::assertSame('pending', $this->connection->fetchOne('SELECT state FROM tl_consho_payment_attempt WHERE id = ?', [$attemptId]));
+
+        $this->polling->poll = new \RuntimeException('Anbieter nicht erreichbar');
+        self::assertSame([$orderId], $this->fallback()->lapse($createdAt + 8 * 86_400));
+        self::assertSame(6, (int) $this->order($orderId)['paymentMethod']);
+        self::assertStringContainsString('Asking the provider about pending charge '.$attemptId.' failed', implode("\n", $this->log->getArrayCopy()));
+    }
+
+    public function testNachSiebenTagenBezahltGefundenWirdGebucht(): void
+    {
+        $this->polling = new FakePollingRecurringHandler($this->card);
+        $this->card->charge = ChargeResult::pending('sepa_1');
+        $orderId = $this->billingRun()->run($this->at('2026-02-28 11:00'))[0]->orderId;
+        $createdAt = (int) $this->order($orderId)['createdAt'];
+
+        $this->polling->poll = NotificationResult::paid('8.33', 'EUR', 'sepa_1', 'sepa_1');
+        self::assertSame([], $this->fallback()->lapse($createdAt + 7 * 86_400));
+        self::assertSame(8, (int) $this->order($orderId)['paymentMethod']);
+        self::assertSame('succeeded', $this->connection->fetchOne('SELECT state FROM tl_consho_payment_attempt WHERE pid = ?', [$orderId]));
+        self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment WHERE pid = ?', [$orderId]));
+        self::assertSame([], $this->fallback()->lapse($createdAt + 8 * 86_400), 'paid: nothing to lapse');
+    }
+
+    /**
+     * Refused when asked: "on account" once, as after a notification saying
+     * so — not a second time by the lapse that asked.
+     */
+    public function testNachSiebenTagenAbgelehntGefundenEinmalAufRechnung(): void
+    {
+        $this->polling = new FakePollingRecurringHandler($this->card);
+        $this->card->charge = ChargeResult::pending('sepa_1');
+        $orderId = $this->billingRun()->run($this->at('2026-02-28 11:00'))[0]->orderId;
+        $createdAt = (int) $this->order($orderId)['createdAt'];
+
+        $this->polling->poll = NotificationResult::failed('sepa_1');
+        self::assertSame([$orderId], $this->fallback()->lapse($createdAt + 7 * 86_400), 'counted, though the refusal put it there');
+
+        self::assertSame(6, (int) $this->order($orderId)['paymentMethod']);
+        self::assertSame('failed', $this->connection->fetchOne('SELECT state FROM tl_consho_payment_attempt WHERE pid = ?', [$orderId]));
+        self::assertSame([['subscriptionChargePending', $orderId, 'WEB-00090-1', true], ['subscriptionInvoice', $orderId, 'WEB-00090-1', 0, 'failed']], $this->mails->getArrayCopy());
+        self::assertSame([], $this->fallback()->lapse($createdAt + 8 * 86_400));
+    }
+
+    /**
      * P96: pending for longer than 7 days → like P95, in the hourly run. Not
      * before, and the aborted attempt is reported to the module.
      */
@@ -561,10 +627,10 @@ final class SubscriptionChargeEndToEndTest extends TestCase
 
         return new SubscriptionCharger(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new DbalPaymentMethodRepository($this->connection),
             $this->handlers(),
-            new DbalPaymentAttemptRepository($this->connection),
+            new DbalPaymentAttemptRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $router,
             $mandates ?? new SubscriptionMandates($this->connection),
             $this->paymentRecorded(),
@@ -579,17 +645,18 @@ final class SubscriptionChargeEndToEndTest extends TestCase
 
         return new SubscriptionChargeFallback(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new SubscriptionBillingMethod($methods, $this->handlers(), $this->logger()),
             $methods,
             $this->handlers(),
-            new DbalDocumentRepository($this->connection),
+            new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $this->issuer(),
             $this->createStub(DocumentArchiverInterface::class),
             $this->links(),
             $this->mail(),
             $this->logger(),
             $this->generalLogger(),
+            fn (): NotificationProcessor => $this->processor(),
         );
     }
 
@@ -617,7 +684,7 @@ final class SubscriptionChargeEndToEndTest extends TestCase
     {
         return new NotificationProcessor(
             $this->connection,
-            new DbalPaymentAttemptRepository($this->connection),
+            new DbalPaymentAttemptRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new DbalPaymentMethodRepository($this->connection),
             $this->handlers(),
             $this->paymentRecorded(),
@@ -631,7 +698,8 @@ final class SubscriptionChargeEndToEndTest extends TestCase
     {
         return new PaymentRecorded(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            TrackedWritesFactory::create($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $this->balances(),
             new DbalPaymentMethodRepository($this->connection),
             $this->handlers(),
@@ -658,12 +726,13 @@ final class SubscriptionChargeEndToEndTest extends TestCase
             $this->createStub(CartLinePriceSource::class),
             new TaxResolver($rates, new CountryProvider($countries)),
             $this->createStub(OrderProductRepositoryInterface::class),
-            new DbalOrderWriter($this->connection),
+            new DbalOrderWriter($this->connection, TrackedWritesFactory::create($this->connection)),
         );
 
         $deliveries = new DeliveryReported(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            TrackedWritesFactory::create($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $this->balances(),
             $methods,
             $this->handlers(),
@@ -681,6 +750,7 @@ final class SubscriptionChargeEndToEndTest extends TestCase
             $factory,
             new SubscriptionBillingMethod($methods, $this->handlers(), $this->logger()),
             $deliveries,
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), $this->balances()),
             new SubscriptionCalendar(self::ZONE),
             $this->createStub(DocumentArchiverInterface::class),
         );
@@ -688,7 +758,7 @@ final class SubscriptionChargeEndToEndTest extends TestCase
 
     private function handlers(): PaymentHandlers
     {
-        $card = $this->card;
+        $card = $this->polling ?? $this->card;
 
         return new PaymentHandlers(new ServiceLocator([
             PrepaymentHandler::getType() => static fn (): PaymentHandlerInterface => new PrepaymentHandler(),
@@ -749,10 +819,10 @@ final class SubscriptionChargeEndToEndTest extends TestCase
     private function issuer(): DocumentIssuer
     {
         return new DocumentIssuer(
-            new DbalDocumentRepository($this->connection),
+            new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new NumberRangeAllocator($this->connection),
             new DocumentPayloadBuilder(),
-            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances()),
+            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances()),
         );
     }
 

@@ -13,6 +13,7 @@ use Webwerkwien\ContaoConshoBundle\Document\Invoicing\ExternalInvoicing;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\ExternalIssuingArchiver;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoiceProviders;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\PendingDocument;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 class ExternalInvoicingTest extends TestCase
@@ -38,6 +39,24 @@ class ExternalInvoicingTest extends TestCase
         self::assertSame(DocumentType::Invoice, $this->provider->issued[0]->type);
         self::assertSame(['order' => ['orderNumber' => 'WEB-7']], $this->provider->issued[0]->snapshot);
         self::assertSame(['FB-1', 1_800_000_001, 'ext-1', 'issued'], $this->state($id));
+    }
+
+    /** Claimed, then issued or failed: two changes each. One not offered is none. */
+    public function testEveryStateChangesTheOrder(): void
+    {
+        $logged = fn (): int => \count(TrackedWritesFactory::entries($this->connection));
+        $id = $this->document('invoice');
+        $this->provider->failWith = new \RuntimeException('offline');
+        $this->external()->submit($id);
+        self::assertSame(['order 1 change'], array_values(array_unique(TrackedWritesFactory::entries($this->connection))));
+        self::assertSame(2, $logged());
+
+        $this->provider->failWith = null;
+        $this->external()->submit($id);
+        self::assertSame(4, $logged());
+
+        $this->external()->submit($id);
+        self::assertSame(4, $logged());
     }
 
     public function testEinAusgestellterBelegWirdNichtNochEinmalAngeboten(): void
@@ -126,6 +145,7 @@ class ExternalInvoicingTest extends TestCase
         $this->external()->submit($id);
 
         self::assertSame([null, 0, 'ext-1', 'failed'], $this->state($id));
+        self::assertCount(2, TrackedWritesFactory::entries($this->connection), 'claimed and failed; the clashed number leaves nothing');
         self::assertCount(1, $this->provider->issued);
         self::assertSame([], $this->external()->idsToSubmit());
     }
@@ -181,6 +201,6 @@ class ExternalInvoicingTest extends TestCase
     {
         $provider = $this->provider;
 
-        return new ExternalInvoicing($this->connection, new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider])), new NullLogger());
+        return new ExternalInvoicing($this->connection, TrackedWritesFactory::create($this->connection), new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider])), new NullLogger());
     }
 }

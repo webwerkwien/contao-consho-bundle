@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Catalog\AliasFactory;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationRefused;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -185,7 +186,7 @@ class TranslationWriterTest extends TestCase
 
     private function storage(): TranslationStorage
     {
-        return new TranslationStorage($this->connection);
+        return new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     private function countingSlug(): Slug

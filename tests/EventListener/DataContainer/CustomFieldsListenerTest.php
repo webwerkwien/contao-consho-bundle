@@ -15,6 +15,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\AliasFactory;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\CustomFieldsListener;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\CustomFieldTranslations;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -157,6 +158,7 @@ class CustomFieldsListenerTest extends TestCase
         $listener->store($dc);
 
         self::assertSame('{"rebsorte":"Riesling","jahrgang":"2021"}', $this->stored(10));
+        self::assertSame(['product 10 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testUnveraendertKeineVersion(): void
@@ -305,11 +307,11 @@ class CustomFieldsListenerTest extends TestCase
         $security->method('isGranted')->willReturn($mayEdit);
 
         $values = new CustomFieldValues($this->connection, new CustomFieldCodec());
-        $storage = new TranslationStorage($this->connection);
+        $storage = new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
         $languages = new ShopLanguages($this->connection);
         $writer = new TranslationWriter($storage, new AliasFactory($this->createMock(Slug::class), $this->connection), new RedirectRecorder($this->connection, new DbalProductPageRepository($this->connection), $languages), $languages);
 
-        return new CustomFieldsListener($values, $this->connection, $security, new CustomFieldTranslations($storage, $writer, $values, new CustomFieldCodec()));
+        return new CustomFieldsListener($values, TrackedWritesFactory::create($this->connection), $security, new CustomFieldTranslations($storage, $writer, $values, new CustomFieldCodec()));
     }
 
     /**

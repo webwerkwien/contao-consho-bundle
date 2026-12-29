@@ -22,6 +22,7 @@ use Webwerkwien\ContaoConshoBundle\Seo\DbalRedirectResolver;
 use Webwerkwien\ContaoConshoBundle\Seo\ProductAddressLookup;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
@@ -286,7 +287,7 @@ class AliasRedirectTest extends TestCase
         $this->submit(10, [], $listener);
 
         self::assertSame([[2, '/en/product/kraeuterhaus/herbal-bitters.html', 10]], $this->recorded());
-        self::assertSame('swedish-bitters', (new TranslationStorage($this->connection))->read('tl_consho_product', 10, 'en', 'alias'));
+        self::assertSame('swedish-bitters', (new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)))->read('tl_consho_product', 10, 'en', 'alias'));
     }
 
     public function testDerUebersetzungsbereichZeichnetNichtsAufWennNurDerTitelWechselt(): void
@@ -442,7 +443,7 @@ class AliasRedirectTest extends TestCase
 
         return new TranslationFieldsListener(
             new ShopLanguages($this->connection),
-            new TranslationStorage($this->connection),
+            new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)),
             new AliasFactory($this->createMock(Slug::class), $this->connection),
             $security,
             $this->recorder(),

@@ -6,6 +6,7 @@ use Brick\Math\BigDecimal;
 use Brick\Math\RoundingMode;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\CatalogCacheTags;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * The only way a stock changes (Block G, G2): an atomic update and a movement
@@ -22,6 +23,7 @@ class StockBooking
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         /*
          * The product page and the listings sit in the shared page cache, and
          * a purchase is not a back end save that would invalidate them. Only
@@ -54,7 +56,9 @@ class StockBooking
         return $this->connection->transactional(function () use ($stockId, $delta, $reason, $now, $user, $orderId, $withdrawalId, $purchaseList, $complaintId): string {
             $change = (string) $delta->toScale(4, RoundingMode::HalfUp);
 
-            $this->connection->executeStatement(
+            $this->writes->statement(
+                'tl_consho_stock',
+                $stockId,
                 'UPDATE tl_consho_stock SET quantity = quantity + ?, tstamp = ? WHERE id = ?',
                 [$change, $now, $stockId],
             );
@@ -62,7 +66,7 @@ class StockBooking
             $after = self::scaled($this->connection->fetchOne('SELECT quantity FROM tl_consho_stock WHERE id = ?', [$stockId]));
             $this->invalidateOnStateChange($stockId, BigDecimal::of($after)->minus(BigDecimal::of($change)), BigDecimal::of($after));
 
-            $this->connection->insert('tl_consho_stock_movement', [
+            $this->writes->insert('tl_consho_stock_movement', [
                 'pid' => $stockId,
                 'tstamp' => $now,
                 'createdAt' => $now,
@@ -100,11 +104,15 @@ class StockBooking
             // The condition is left out rather than switched by a parameter:
             // `1 = ?` bound as a string is false on SQLite and true on MySQL.
             $taken = $allowNegative
-                ? $this->connection->executeStatement(
+                ? $this->writes->statement(
+                    'tl_consho_stock',
+                    $stockId,
                     'UPDATE tl_consho_stock SET quantity = quantity - ?, tstamp = ? WHERE id = ?',
                     [$amount, $now, $stockId],
                 )
-                : $this->connection->executeStatement(
+                : $this->writes->statement(
+                    'tl_consho_stock',
+                    $stockId,
                     'UPDATE tl_consho_stock SET quantity = quantity - ?, tstamp = ? WHERE id = ? AND quantity >= ?',
                     [$amount, $now, $stockId, $amount],
                 );
@@ -118,7 +126,7 @@ class StockBooking
             $after = self::scaled($this->connection->fetchOne('SELECT quantity FROM tl_consho_stock WHERE id = ?', [$stockId]));
             $this->invalidateOnStateChange($stockId, BigDecimal::of($after)->plus(BigDecimal::of($amount)), BigDecimal::of($after));
 
-            $this->connection->insert('tl_consho_stock_movement', [
+            $this->writes->insert('tl_consho_stock_movement', [
                 'pid' => $stockId,
                 'tstamp' => $now,
                 'createdAt' => $now,

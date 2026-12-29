@@ -27,6 +27,9 @@ $GLOBALS['TL_DCA']['tl_consho_payment'] = [
 
         // And never along with a copied order (copyChildren asks only this).
         'doNotCopyRecords' => true,
+
+        // Money stays with the order it was paid for.
+        'notSortable' => true,
         'sql' => [
             'keys' => [
                 'id' => 'primary',
@@ -167,10 +170,13 @@ $GLOBALS['TL_DCA']['tl_consho_payment'] = [
          * `requested` the provider is about to be asked (no reference) or
          * answered "later" (with one), `sending` it is being asked right now —
          * or a process died while asking, `done` it paid, `failed` it refused.
+         * payoutRetries: how often a failed refund was sent again
+         * (PaymentRefund::$retries).
          */
         'refundOf' => ['sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0]],
         'payoutState' => ['sql' => ['type' => 'string', 'length' => 16, 'default' => '']],
         'payoutReference' => ['sql' => ['type' => 'string', 'length' => 255, 'default' => '']],
         'payoutCheckedAt' => ['sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0]],
+        'payoutRetries' => ['sql' => ['type' => 'integer', 'unsigned' => true, 'default' => 0]],
     ],
 ];

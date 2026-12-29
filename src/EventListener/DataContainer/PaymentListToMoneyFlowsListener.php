@@ -5,9 +5,9 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\Exception\RedirectResponseException;
 use Contao\DataContainer;
-use Doctrine\DBAL\Connection;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * The payments of an order are listed on "Geldflüsse"; the plain payment
@@ -30,7 +30,7 @@ final class PaymentListToMoneyFlowsListener
 {
     public function __construct(
         private readonly RequestStack $requests,
-        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly UrlGeneratorInterface $router,
     ) {
     }
@@ -54,7 +54,7 @@ final class PaymentListToMoneyFlowsListener
         [$table, $draft] = explode('.', $query->getString('revise'), 2) + ['', ''];
 
         if ('tl_consho_payment' === $table && (int) $draft > 0) {
-            $this->connection->executeStatement('DELETE FROM tl_consho_payment WHERE id = ? AND pid = ? AND tstamp = 0', [(int) $draft, $order]);
+            $this->writes->delete('tl_consho_payment', ['id' => (int) $draft, 'pid' => $order, 'tstamp' => 0]);
         }
 
         throw new RedirectResponseException($this->router->generate('contao_backend', ['do' => 'consho_order', 'key' => 'moneyFlows', 'id' => $order]));

@@ -17,6 +17,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundResult;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 
@@ -246,7 +247,7 @@ final class RefundPayoutTest extends TestCase
     {
         $orders = $this->createStub(PaymentChangeRepositoryInterface::class);
         $orders->method('lockOrder')->willReturn(null);
-        $payout = new RefundPayout($this->connection, $orders, $this->methods(), new PaymentHandlers(new ServiceLocator(['card' => fn (): PaymentHandlerInterface => $this->card])), $this->logger());
+        $payout = new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $this->methods(), new PaymentHandlers(new ServiceLocator(['card' => fn (): PaymentHandlerInterface => $this->card])), $this->logger());
 
         self::assertSame([], $payout->refund(1, '20', 'Kulanz', self::NOW));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment WHERE amount < 0'));
@@ -317,7 +318,7 @@ final class RefundPayoutTest extends TestCase
 
             return RefundResult::failed('abgelehnt');
         });
-        $asking = new RefundPayout($this->connection, $this->orders(), $this->methods(), new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $state])), $this->logger());
+        $asking = new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $this->orders(), $this->methods(), new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $state])), $this->logger());
         $asking->checkPending(self::NOW + 3600);
 
         self::assertSame('manual', $this->row($booked[0])['payoutState']);
@@ -330,7 +331,7 @@ final class RefundPayoutTest extends TestCase
 
         $state = $this->createStub(\Webwerkwien\ContaoConshoBundle\Payment\RefundingPaymentHandlerInterface::class);
         $state->method('refundState')->willThrowException(new \RuntimeException('Zeitüberschreitung'));
-        $asking = new RefundPayout($this->connection, $this->orders(), $this->methods(), new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $state])), $this->logger());
+        $asking = new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $this->orders(), $this->methods(), new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $state])), $this->logger());
         $asking->checkPending(self::NOW + 3600);
 
         self::assertSame(['requested', 're_3'], [$this->row($booked[0])['payoutState'], $this->row($booked[0])['payoutReference']]);
@@ -347,6 +348,8 @@ final class RefundPayoutTest extends TestCase
         self::assertTrue($this->payout()->retry($booked[0], self::NOW + 60));
         self::assertSame('done', $this->row($booked[0])['payoutState']);
         self::assertCount(2, $this->card->refunds);
+        self::assertSame([0, 1], array_map(static fn ($refund): int => $refund->retries, $this->card->refunds), 'the module can tell the second request from the refused one');
+        self::assertSame($this->card->refunds[0]->id, $this->card->refunds[1]->id);
     }
 
     public function testNurFehlgeschlageneWerdenWiederholt(): void
@@ -433,21 +436,85 @@ final class RefundPayoutTest extends TestCase
         self::assertCount(1, $this->card->refunds);
     }
 
+    /** Booked, claimed, answered: each is a change of the order, never of the row's id. */
+    public function testJederSchrittEinerErstattungAendertDieBestellung(): void
+    {
+        $payout = $this->payout();
+        $this->card->refund = RefundResult::failed('Guthaben zu niedrig');
+        $row = $payout->refund(1, '20', 'Kulanz', self::NOW)[0];
+        $this->assertLogged(3, 'booked, claimed, refused');
+
+        self::assertFalse($payout->retry(101, self::NOW));
+        $this->assertLogged(0, 'nothing to repeat');
+
+        $this->card->refund = RefundResult::pending('re_1');
+        $payout->retry($row, self::NOW);
+        $this->assertLogged(3, 'released again, claimed, pending');
+
+        $this->card->state = RefundResult::pending('re_1');
+        $payout->checkPending(self::NOW + 3600);
+        $this->assertLogged(1, 'asked');
+
+        $this->card->state = RefundResult::done('re_1');
+        $payout->checkPending(self::NOW + 7200);
+        $this->assertLogged(1, 'paid back');
+
+        self::assertFalse($payout->markManual($row, self::NOW));
+        $this->assertLogged(0, 'too late for a mark by hand');
+    }
+
+    public function testVonHandErledigtUndDochNochGezahltAendertDieBestellung(): void
+    {
+        $payout = $this->payout();
+        $row = $payout->book(1, '20', 'Kulanz', self::NOW)[0];
+        $this->card->refund = RefundResult::done('re_1');
+        $this->card->meanwhile = static function () use ($payout, $row): void {
+            $payout->markManual($row, self::NOW);
+        };
+        $this->assertLogged(1, 'booked');
+
+        $payout->payOut([$row], self::NOW);
+        self::assertSame('done', $this->row($row)['payoutState']);
+        $this->assertLogged(3, 'claimed, marked by hand, paid after all');
+    }
+
+    /** What goes with the refund fails: no row, and no entry about it. */
+    public function testEineZurueckgerollteErstattungStehtNichtImProtokoll(): void
+    {
+        try {
+            $this->payout()->refund(1, '20', 'Kulanz', self::NOW, alongside: static fn () => throw new \RuntimeException('Beleg'));
+            self::fail('no exception');
+        } catch (\RuntimeException) {
+        }
+
+        self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_payment WHERE amount < 0'));
+        $this->assertLogged(0, 'rolled back');
+        self::assertSame([], $this->card->refunds);
+    }
+
     public function testOhneErstattungsfaehigeZahlungsartWirdFehlgeschlagenVermerkt(): void
     {
         $booked = $this->payout()->book(1, '20', 'Kulanz', self::NOW);
 
         // The module removed between booking and payout.
-        $payout = new RefundPayout($this->connection, $this->orders(), $this->methods(), new PaymentHandlers(new ServiceLocator([])), $this->logger());
+        $payout = new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $this->orders(), $this->methods(), new PaymentHandlers(new ServiceLocator([])), $this->logger());
         $payout->payOut($booked, self::NOW);
 
         self::assertSame('failed', $this->row($booked[0])['payoutState']);
+    }
+
+    /** So many entries since the last call, all about the order. */
+    private function assertLogged(int $times, string $what): void
+    {
+        self::assertSame(array_fill(0, $times, 'order 1 change'), TrackedWritesFactory::entries($this->connection), $what);
+        $this->connection->executeStatement('DELETE FROM tl_consho_change');
     }
 
     private function payout(): RefundPayout
     {
         return new RefundPayout(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $this->orders(),
             $this->methods(),
             new PaymentHandlers(new ServiceLocator([

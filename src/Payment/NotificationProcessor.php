@@ -88,6 +88,10 @@ class NotificationProcessor
         private readonly SubscriptionMandates|null $mandates = null,
         private readonly SubscriptionChargeFallback|null $fallback = null,
         private readonly ProviderEventBooker|null $events = null,
+        // What is no error: Contao lists the error channel as ERROR whatever
+        // the level.
+        #[Autowire(service: 'monolog.logger.contao.general')]
+        private readonly LoggerInterface $general = new NullLogger(),
     ) {
     }
 
@@ -186,10 +190,9 @@ class NotificationProcessor
         $result = $handler->poll($attempt, $method->config ?? []);
 
         // Cancelled now, the provider would be told to drop a payment it
-        // still clears; asked again on the next run.
+        // still clears; asked again on the next run. Not logged: the cron
+        // would repeat it every hour for as long as the provider takes.
         if (NotificationOutcome::Pending === $result->outcome) {
-            $this->logger->info(\sprintf('Lapsing payment attempt %d kept open: pending at the provider.', $attempt->id));
-
             return true;
         }
 
@@ -198,6 +201,46 @@ class NotificationProcessor
         }
 
         return AttemptState::Succeeded === $this->attempts->byId($attempt->id)?->state;
+    }
+
+    /**
+     * Before a follow-up order goes "on account" (SubscriptionChargeFallback::
+     * lapse()), its pending charges are asked about once more — of modules
+     * that can be asked (PollingPaymentHandlerInterface); for any other the
+     * order lapses as before. A charge found paid is booked, one found
+     * failed is handled like a notification saying so.
+     *
+     * A bank debit may take longer than the days the fallback waits; while
+     * the provider still clears it, putting the order "on account" would
+     * have the customer pay twice. A provider that cannot be reached does
+     * not hold the order back: that is logged, and it lapses.
+     *
+     * @return bool whether one of them is paid or still under way
+     */
+    public function chargeUnderWay(int $orderId, int $now): bool
+    {
+        $ids = $this->connection->fetchFirstColumn(
+            "SELECT id FROM tl_consho_payment_attempt WHERE pid = ? AND charge = 1 AND state = 'pending' ORDER BY id",
+            [$orderId],
+        );
+
+        foreach ($ids as $id) {
+            $attempt = $this->attempts->byId((int) $id);
+
+            if (null === $attempt) {
+                continue;
+            }
+
+            try {
+                if ($this->processPolled($attempt, $now)) {
+                    return true;
+                }
+            } catch (\Throwable $e) {
+                $this->logger->error(\sprintf('Asking the provider about pending charge %d failed: %s', $attempt->id, $e->getMessage()), ['exception' => $e]);
+            }
+        }
+
+        return false;
     }
 
     private function processAttempt(PaymentAttempt $attempt, Request $request, int $now): int
@@ -230,7 +273,7 @@ class NotificationProcessor
         // Under way at the provider: nothing to book yet, the next
         // notification says how it ended.
         if (NotificationOutcome::Pending === $result->outcome) {
-            $this->logger->info(\sprintf('Payment for attempt %d is pending at the provider.', $attempt->id));
+            $this->general->info(\sprintf('Payment for attempt %d is pending at the provider.', $attempt->id));
 
             return Response::HTTP_OK;
         }

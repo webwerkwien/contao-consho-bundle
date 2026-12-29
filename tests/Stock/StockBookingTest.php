@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\SoldOutMarks;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReason;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -28,9 +29,25 @@ class StockBookingTest extends TestCase
         $this->connection->insert('tl_consho_stock', ['id' => 5, 'article' => 1, 'main' => 1, 'quantity' => '10.0000', 'active' => 1]);
     }
 
+    /** By the article, not by the id of the stock row (5) — and only where something was booked. */
+    public function testTheChangeLogNamesTheArticle(): void
+    {
+        $booking = new StockBooking($this->connection, TrackedWritesFactory::create($this->connection));
+
+        self::assertNull($booking->take(5, BigDecimal::of(11), false, StockReason::Order, 1000));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        // The stock and its movement, each time.
+        $booking->take(5, BigDecimal::of(4), false, StockReason::Order, 1000);
+        self::assertSame(['stock 1 change', 'stock 1 change'], TrackedWritesFactory::entries($this->connection));
+        $booking->take(5, BigDecimal::of(11), true, StockReason::Order, 1000);
+        $booking->book(5, BigDecimal::of(4), StockReason::Cancellation, 1001);
+        self::assertSame(array_fill(0, 6, 'stock 1 change'), TrackedWritesFactory::entries($this->connection));
+    }
+
     public function testBuchtUndProtokolliert(): void
     {
-        $after = (new StockBooking($this->connection))->book(5, BigDecimal::of('-2.5'), StockReason::Order, 1000, 0, 42);
+        $after = (new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)))->book(5, BigDecimal::of('-2.5'), StockReason::Order, 1000, 0, 42);
 
         self::assertSame('7.5000', $after);
         self::assertSame('7.5000', StockBooking::scaled($this->connection->fetchOne('SELECT quantity FROM tl_consho_stock WHERE id = 5')));
@@ -51,7 +68,7 @@ class StockBookingTest extends TestCase
      */
     public function testRechnetAufDenAktuellenStand(): void
     {
-        $booking = new StockBooking($this->connection);
+        $booking = new StockBooking($this->connection, TrackedWritesFactory::create($this->connection));
         $this->connection->executeStatement('UPDATE tl_consho_stock SET quantity = quantity - 2 WHERE id = 5');
 
         self::assertSame('13.0000', $booking->book(5, BigDecimal::of(5), StockReason::Manual, 1000, 7));
@@ -78,7 +95,7 @@ class StockBookingTest extends TestCase
             $log->tags[] = array_values(array_map(strval(...), $list));
         });
 
-        $booking = new StockBooking($this->connection, $tags);
+        $booking = new StockBooking($this->connection, TrackedWritesFactory::create($this->connection), $tags);
 
         $booking->book(5, BigDecimal::of(-2), StockReason::Manual, 1000);
         self::assertSame([], $log->tags, '10 → 8: weiter lieferbar');
@@ -104,7 +121,7 @@ class StockBookingTest extends TestCase
         DcaSchema::create($this->connection, 'tl_consho_sold_out');
         $this->connection->insert('tl_consho_product', ['id' => 1, 'stockTracked' => 1]);
 
-        $booking = new StockBooking($this->connection, null, new SoldOutMarks($this->connection, new Availability($this->connection)));
+        $booking = new StockBooking($this->connection, TrackedWritesFactory::create($this->connection), null, new SoldOutMarks($this->connection, new Availability($this->connection)));
 
         $booking->take(5, BigDecimal::of(10), false, StockReason::Order, 1000);
         self::assertSame([1], array_map(intval(...), $this->connection->fetchFirstColumn('SELECT article FROM tl_consho_sold_out')));
@@ -115,11 +132,13 @@ class StockBookingTest extends TestCase
 
     public function testRolltMitDerAeusserenTransaktionZurueck(): void
     {
+        $booking = new StockBooking($this->connection, TrackedWritesFactory::create($this->connection));
         $this->connection->beginTransaction();
-        (new StockBooking($this->connection))->book(5, BigDecimal::of(-1), StockReason::Order, 1000);
+        $booking->book(5, BigDecimal::of(-1), StockReason::Order, 1000);
         $this->connection->rollBack();
 
         self::assertSame('10.0000', StockBooking::scaled($this->connection->fetchOne('SELECT quantity FROM tl_consho_stock WHERE id = 5')));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_stock_movement'));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 }

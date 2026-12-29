@@ -7,6 +7,7 @@ use Contao\DataContainer;
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductProperties;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Assigns property values to a product — as description, and as variant axis.
@@ -42,9 +43,11 @@ class ProductPropertiesListener
      */
     private readonly ProductProperties $properties;
 
-    public function __construct(private readonly Connection $connection)
-    {
-        $this->properties = new ProductProperties($connection);
+    public function __construct(
+        private readonly Connection $connection,
+        TrackedWrites $writes,
+    ) {
+        $this->properties = new ProductProperties($connection, $writes);
     }
 
     /**

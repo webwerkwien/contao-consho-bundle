@@ -8,6 +8,7 @@ use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalAssignment;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalWindowReader;
@@ -58,6 +59,22 @@ final class WithdrawalAssignmentTest extends TestCase
 
         self::assertIsArray($row);
         self::assertSame([7, 'W-00005', self::RECEIVED, 'WEB-0073', 0], [(int) $row['pid'], $row['number'], (int) $row['receivedAt'], $row['orderReference'], (int) $row['afterWindow']]);
+    }
+
+    public function testOnlyTheAssignmentChangesAnOrder(): void
+    {
+        $this->assignment()->assign(5, 8);
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        $this->assignment()->assign(5, 7);
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
+    }
+
+    public function testADismissedDeclarationChangesNoOrder(): void
+    {
+        $this->assignment()->dismiss(5, 'Doppelt', 1_790_100_000);
+
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     /** The order of another shop is the contract of another merchant. */
@@ -133,6 +150,7 @@ final class WithdrawalAssignmentTest extends TestCase
     {
         return new WithdrawalAssignment(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new WithdrawalWindowReader($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator())),
         );
     }

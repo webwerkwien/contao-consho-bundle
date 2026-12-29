@@ -19,6 +19,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundResult;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundStateChangedException;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 
@@ -183,6 +184,28 @@ final class RefundPayoutForeignTest extends TestCase
         self::assertSame(['done', 're_x'], array_values($this->connection->fetchAssociative('SELECT payoutState, payoutReference FROM tl_consho_payment WHERE id = ?', [$row]) ?: []));
         self::assertSame('assigned', $this->connection->fetchOne('SELECT state FROM tl_consho_provider_event WHERE id = ?', [$event]));
         self::assertSame(1, (int) $this->connection->fetchOne("SELECT COUNT(*) FROM tl_consho_payment WHERE method = 'refund'"), 'no new row');
+    }
+
+    /** Recorded (the row, its reference) or tied to a row there is already. */
+    public function testRecordingAndAssigningChangeTheOrder(): void
+    {
+        self::assertNull($this->payout()->recordForeign($this->event('re_x', '20.0000'), self::NOW));
+        self::assertSame(['order 1 change', 'order 1 change'], TrackedWritesFactory::entries($this->connection));
+
+        $row = $this->refundRow('-10.0000', 'failed');
+        self::assertNull($this->payout()->assignForeign($this->event('re_y', '10.0000'), $row, self::NOW));
+        self::assertCount(3, TrackedWritesFactory::entries($this->connection));
+
+        self::assertNotNull($this->payout()->assignForeign($this->event('re_z', '10.0000'), $row, self::NOW));
+        self::assertCount(3, TrackedWritesFactory::entries($this->connection), 'tied already');
+    }
+
+    public function testARefundTakingAForeignOneChangesTheOrder(): void
+    {
+        $event = $this->event('re_x', '20.0000');
+        self::assertCount(1, $this->payout()->refund(1, '20', 'W-1', self::NOW, foreign: [$event]));
+
+        self::assertSame(['order 1 change', 'order 1 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testAnotherAmountCannotBeAssigned(): void
@@ -460,7 +483,7 @@ final class RefundPayoutForeignTest extends TestCase
             }
         };
 
-        return new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator([
+        return new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator([
             'card' => fn (): PaymentHandlerInterface => $this->card,
             'prepayment' => static fn (): PaymentHandlerInterface => new PrepaymentHandler(),
         ])), $logger);

@@ -5,6 +5,43 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.10.0] – 2026-12-29
+
+### Before updating
+
+- Composer does not offer this version by itself if your `composer.json` asks for `^0.9`. Change the constraint of
+  `webwerkwien/contao-consho-bundle` to `>=0.10 <1.0`, in the Contao Manager or in the file; later versions below 1.0
+  then arrive without another change.
+- Run the database update: new table `tl_consho_change`, new field `tl_consho_payment.payoutRetries`.
+
+### Added
+
+- **Change log.** The new table `tl_consho_change` records which order, which product and which article's stock has
+  changed. It is the groundwork for connecting other systems, such as an inventory management or accounting
+  software; nothing reads it yet. It holds no personal data and no figures, and a daily cron keeps it small.
+  - For an **order**: every change of the order itself, its lines, documents, deliveries, payments and refunds,
+    withdrawals and complaints, in the back end, in the shop or by a payment provider. Anonymising an order and
+    noting an erasure request count as changes, too. An order imported from a previous shop is recorded, one
+    replaced or rolled back as deleted. A withdrawal without an order is recorded once it is assigned to one.
+  - For a **product**: every change of the product, its variants, prices, translations, shops and properties.
+  - For the **stock**: purchases, cancellations, returns, bookings by hand, purchase lists and saving the product.
+- An extension that writes orders, products or stock itself uses the service `Change\TrackedWrites` instead of the
+  database connection. A change written past it works as before, but is missing from the change log.
+- `PaymentRefund::$retries`: how often a refund the provider refused was sent again with **Erneut versuchen**; 0 the first time. A payment module whose provider keeps the answer to an idempotency key takes it into the key, so that the new request is not answered with the old refusal. Existing modules are not affected: the field is optional and defaults to 0.
+
+### Changed
+
+- A follow-up order of a subscription whose charge is still pending after 7 days is no longer put "on account" while the provider still clears the charge. Before it lapses, its pending charge is asked about once more, if the payment module can be asked (`PollingPaymentHandlerInterface`): still under way, the order waits for the next hourly run; paid, it is booked; refused, it goes "on account" as before. A provider that cannot be reached does not hold the order back. Modules that cannot be asked lapse after 7 days as before.
+- Payments, deliveries and complaints can no longer be moved to another order with **Edit multiple**.
+
+### Fixed
+
+- A variant given another main product outside the mask, for example through Consho Connect, kept the prices and the stock assignment of its old one until it was saved again. `consho:price:rebuild` corrects such prices, saving the variant corrects its stock.
+- A main product whose last variant was deleted or given to another product got its own stock back only with its next save. Until then it counted as sold out, or with a key pool was sold without a limit. Saving such a product once corrects it. A variant moved to a product without stock kept being listed under **Lagerstand** of the old one.
+- Cancelling an order with several articles while someone buys the same ones could end one of the two with a deadlock: the purchase locks all its stock rows at once, the cancellation took them one after the other. It now does the same, and so do the goods returned with a withdrawal or a complaint.
+- A payment the provider still holds back is no longer listed as an error in the system log: it is noted once, when the provider reports it, as a general entry. Asking the provider again every hour leaves no entry while nothing has changed.
+- An erasure request emptied the notes, rejection reasons and defects of a customer's complaints, but their earlier versions kept the texts until the order was anonymised. The versions now go with the request. For a request made before, run it again for that customer.
+
 ## [0.9.26] – 2026-12-29
 
 ### Added

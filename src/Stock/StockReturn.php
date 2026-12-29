@@ -3,8 +3,10 @@
 namespace Webwerkwien\ContaoConshoBundle\Stock;
 
 use Brick\Math\BigDecimal;
+use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\CatalogCacheTags;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Goods back into stock (Block G, G9): a cancelled order, a returned
@@ -22,6 +24,7 @@ class StockReturn
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly StockBooking $booking,
         /*
          * A cancelled order frees the codes it was waiting for (G10), and no
@@ -49,6 +52,36 @@ class StockReturn
      */
     public function afterCancellation(int $orderId, int $now, int $user = 0): void
     {
+        $this->together($orderId, fn () => $this->giveBack($orderId, $now, $user));
+    }
+
+    /**
+     * Several lines of an order booked back at once, inside the caller's
+     * transaction. All the order's stock rows are locked in one statement,
+     * like the purchase does (StockAllocation): locked line by line, a
+     * purchase of the same articles could hold one and wait for the other.
+     * The sold-out marks follow once at the end, sorted
+     * (SoldOutMarks::deferred()).
+     *
+     * @param \Closure(): void $work
+     */
+    public function together(int $orderId, \Closure $work): void
+    {
+        $locked = function () use ($orderId, $work): void {
+            $articles = $this->connection->fetchFirstColumn("SELECT DISTINCT product FROM tl_consho_order_item WHERE pid = ? AND lineType = 'product'", [$orderId]);
+
+            if ([] !== $articles) {
+                $this->connection->fetchFirstColumn('SELECT id FROM tl_consho_stock WHERE article IN (?) ORDER BY id FOR UPDATE', [array_map(intval(...), $articles)], [ArrayParameterType::INTEGER]);
+            }
+
+            $work();
+        };
+
+        null === $this->soldOut ? $locked() : $this->soldOut->deferred($locked);
+    }
+
+    private function giveBack(int $orderId, int $now, int $user): void
+    {
         $lines = $this->connection->fetchAllAssociative(
             "SELECT i.id, i.product, i.stockBooked, i.stockCancelled,
                     (SELECT COALESCE(SUM(d.stockBooked), 0) FROM tl_consho_delivery_item d WHERE d.orderItem = i.id) AS replaced,
@@ -71,7 +104,7 @@ class StockReturn
             }
 
             $this->booking->book($stockId, $back, StockReason::Cancellation, $now, $user, $orderId);
-            $this->connection->update('tl_consho_order_item', [
+            $this->writes->update('tl_consho_order_item', [
                 'stockCancelled' => (string) BigDecimal::of(StockBooking::scaled($line['stockCancelled']))->plus($back)->toScale(4),
             ], ['id' => (int) $line['id']]);
         }
@@ -109,7 +142,8 @@ class StockReturn
      * A withdrawal line's return (G9): what should be back in stock by now —
      * the returned quantity when "ins Lager" is ticked, else nothing, never
      * more than the line took — less what already is. A corrected quantity
-     * books only the difference, and so does a tick taken away.
+     * books only the difference, and so does a tick taken away. Several
+     * lines at once: inside together().
      *
      * @return string the quantity now restocked for this withdrawal line
      */
@@ -168,7 +202,7 @@ class StockReturn
         $stockId = $this->stockOf((int) $row['product']);
 
         if (null === $stockId || $delta->isZero()) {
-            $this->connection->update($table, ['restock' => $restock ? 1 : 0], ['id' => $rowId]);
+            $this->writes->update($table, ['restock' => $restock ? 1 : 0], ['id' => $rowId]);
 
             return (string) $already->toScale(4);
         }
@@ -178,7 +212,7 @@ class StockReturn
         $complaintId = 'tl_consho_complaint_item' === $table ? (int) $row['pid'] : 0;
 
         $this->booking->book($stockId, $delta, StockReason::Return, $now, $user, (int) $row['orderId'], $withdrawalId, complaintId: $complaintId);
-        $this->connection->update($table, ['restockedQuantity' => (string) $target->toScale(4), 'restock' => $restock ? 1 : 0], ['id' => $rowId]);
+        $this->writes->update($table, ['restockedQuantity' => (string) $target->toScale(4), 'restock' => $restock ? 1 : 0], ['id' => $rowId]);
 
         return (string) $target->toScale(4);
     }

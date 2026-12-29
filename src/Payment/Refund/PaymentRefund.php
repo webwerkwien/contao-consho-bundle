@@ -23,6 +23,13 @@ final class PaymentRefund
         public readonly string $paymentReference,
         public readonly string $payoutReference,
         public readonly string $language,
+        /**
+         * How often the refund was sent again after the provider refused it
+         * (RefundPayout::retry()); 0 the first time. A module whose provider
+         * keeps the answer to an idempotency key takes it into the key: sent
+         * again with the same one, the refusal would be answered again.
+         */
+        public readonly int $retries = 0,
     ) {
     }
 }

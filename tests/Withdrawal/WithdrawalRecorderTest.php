@@ -14,6 +14,7 @@ use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\DbalWithdrawalRepository;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalDeclaration;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalOutcome;
@@ -114,6 +115,27 @@ final class WithdrawalRecorderTest extends TestCase
 
         self::assertSame(WithdrawalOutcome::InvalidItems, $this->recorder()->record(new WithdrawalDeclaration(self::ORDER, WithdrawalSource::OrderPage, 'E', [1 => '1']), self::NOW)->outcome);
         self::assertSame(WithdrawalOutcome::Recorded, $this->recorder()->record(new WithdrawalDeclaration(self::ORDER, WithdrawalSource::OrderPage, 'E', [1 => '2']), self::NOW)->outcome);
+    }
+
+    /** Declared, with its lines and its confirmation: a change of the order. */
+    public function testAWithdrawalChangesItsOrder(): void
+    {
+        $this->mailWorks = false;
+        $this->recorder()->record(new WithdrawalDeclaration(self::ORDER, WithdrawalSource::OrderPage, 'E', [1 => '1']), self::NOW);
+        $recorded = TrackedWritesFactory::entries($this->connection);
+        self::assertSame(['order '.self::ORDER.' change'], array_values(array_unique($recorded)));
+
+        $this->mailWorks = true;
+        $this->recorder()->record(new WithdrawalDeclaration(self::ORDER, WithdrawalSource::OrderPage, 'E', [1 => '1']), self::NOW);
+        self::assertCount(2 * \count($recorded) + 1, TrackedWritesFactory::entries($this->connection), 'the confirmation sent is one more');
+    }
+
+    /** Without an order there is nothing it changes yet. */
+    public function testAWithdrawalWithoutAnOrderIsNotLogged(): void
+    {
+        $this->recorder()->recordUnassigned(1, 'de', 'X', 'a@example.net', 'E', '', '', self::NOW);
+
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testTeilAlsFreitext(): void
@@ -477,6 +499,7 @@ final class WithdrawalRecorderTest extends TestCase
 
         return new WithdrawalRecorder(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new WithdrawalWindowReader($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator())),
             new DbalWithdrawalRepository($this->connection),
             $mail,

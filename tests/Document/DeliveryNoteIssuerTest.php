@@ -9,6 +9,7 @@ use Webwerkwien\ContaoConshoBundle\Document\DeliveryNoteIssuer;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentPayloadBuilder;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentSourceInterface;
 use Webwerkwien\ContaoConshoBundle\Order\NumberAllocatorInterface;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -56,6 +57,14 @@ final class DeliveryNoteIssuerTest extends TestCase
         self::assertSame('Erika', $payload['order']['firstname']);
         self::assertArrayNotHasKey('grandTotal', $payload['order'], 'kein Betrag');
         self::assertStringNotContainsString('unitPrice', (string) $row['payload']);
+    }
+
+    public function testANoteChangesTheOrder(): void
+    {
+        self::assertNotNull($this->issuer($this->allocatorOnce())->issue(11, []));
+
+        self::assertSame(['order 7 change'], array_values(array_unique(TrackedWritesFactory::entries($this->connection))));
+        self::assertCount(2, TrackedWritesFactory::entries($this->connection), 'issued, and tied to its delivery');
     }
 
     public function testEinGewoehnlichesPaketNenntKeineReklamation(): void
@@ -147,6 +156,6 @@ final class DeliveryNoteIssuerTest extends TestCase
             'notes' => ['footer' => 'Danke', 'reverseCharge' => ''],
         ]);
 
-        return new DeliveryNoteIssuer($this->connection, new DbalDocumentRepository($this->connection), $allocator, new DocumentPayloadBuilder(), $source);
+        return new DeliveryNoteIssuer($this->connection, TrackedWritesFactory::create($this->connection), new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)), $allocator, new DocumentPayloadBuilder(), $source);
     }
 }

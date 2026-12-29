@@ -13,6 +13,7 @@ use Symfony\Component\DependencyInjection\Compiler\AutowirePass;
 use Symfony\Component\DependencyInjection\Compiler\ResolveClassPass;
 use Symfony\Component\DependencyInjection\ContainerBuilder;
 use Symfony\Component\DependencyInjection\Loader\YamlFileLoader;
+use Symfony\Component\DependencyInjection\Argument\ServiceClosureArgument;
 use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
@@ -60,9 +61,20 @@ class OptionalCollaboratorsAreWiredTest extends TestCase
         self::assertSame(NotificationProcessor::class, $this->argument(PaymentAttemptCleanupCron::class, '$notifications'));
     }
 
+    /**
+     * Without it every pending charge lapses after 7 days again, even while
+     * the provider still clears it; no other test builds the container.
+     */
+    public function testDerUmstiegAufRechnungFragtVorherNach(): void
+    {
+        self::assertSame(NotificationProcessor::class, $this->argument(SubscriptionChargeFallback::class, '$notifications'));
+        self::assertSame(SubscriptionChargeFallback::class, $this->argument(NotificationProcessor::class, '$fallback'));
+    }
+
     public function testDerUmstiegAufRechnungLogtImAllgemeinenKanal(): void
     {
         self::assertSame('monolog.logger.contao.general', $this->argument(SubscriptionChargeFallback::class, '$general'));
+        self::assertSame('monolog.logger.contao.general', $this->argument(NotificationProcessor::class, '$general'));
         self::assertSame('monolog.logger.contao.error', $this->argument(SubscriptionChargeFallback::class, '$logger'));
     }
 
@@ -132,6 +144,11 @@ class OptionalCollaboratorsAreWiredTest extends TestCase
         self::assertNotNull($position, $name.' is no constructor argument');
 
         $argument = $definition->getArguments()[$position] ?? $definition->getArguments()[$name] ?? null;
+
+        // A service closure (#[AutowireServiceClosure]) wraps the reference.
+        if ($argument instanceof ServiceClosureArgument) {
+            $argument = $argument->getValues()[0] ?? null;
+        }
 
         return $argument instanceof Reference ? (string) $argument : null;
     }

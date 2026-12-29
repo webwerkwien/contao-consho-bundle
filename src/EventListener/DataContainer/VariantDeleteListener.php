@@ -8,6 +8,8 @@ use Contao\DataContainer;
 use Contao\StringUtil;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\ChangeLog;
+use Webwerkwien\ContaoConshoBundle\Change\ChangedObject;
 
 /**
  * Deleting a main product deletes its variants — with their prices, translations and join rows, into the SAME undo
@@ -31,8 +33,10 @@ use Doctrine\DBAL\Connection;
  */
 class VariantDeleteListener
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly ChangeLog $changes,
+    ) {
     }
 
     #[AsCallback(table: 'tl_consho_product', target: 'config.ondelete', priority: -16)]
@@ -54,7 +58,7 @@ class VariantDeleteListener
             $this->collectChildren('tl_consho_product', $variant, $delete);
         }
 
-        $this->connection->transactional(function () use ($delete, $undoId): void {
+        $this->connection->transactional(function () use ($dc, $delete, $undoId): void {
             $undo = $this->connection->fetchAssociative('SELECT data, affectedRows FROM tl_undo WHERE id = ?', [(int) $undoId]);
 
             if (false === $undo) {
@@ -77,6 +81,10 @@ class VariantDeleteListener
             foreach (array_reverse($delete, true) as $table => $ids) {
                 $this->connection->executeStatement(\sprintf('DELETE FROM %s WHERE id IN (?)', $table), [$ids], [ArrayParameterType::INTEGER]);
             }
+
+            // Written untracked, for the tables come from the ctable and may be
+            // another extension's. All of them belong to this one product.
+            $this->changes->record(ChangedObject::Product, (int) $dc->id);
         });
     }
 

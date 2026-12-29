@@ -10,10 +10,12 @@ use PHPUnit\Framework\TestCase;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\DeliveryListener;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -56,6 +58,7 @@ final class DeliveryListenerTest extends TestCase
         $items = $this->connection->fetchAllKeyValue('SELECT orderItem, quantity FROM tl_consho_delivery_item WHERE pid = 2 ORDER BY orderItem');
 
         self::assertSame([1, 2], array_keys($items), 'die Versandzeile nie');
+        self::assertContains('order 7 change', TrackedWritesFactory::entries($this->connection));
         self::assertEquals(1, $items[1]);
         self::assertEquals(1, $items[2]);
         self::assertGreaterThan(0, (int) $this->connection->fetchOne('SELECT shippedAt FROM tl_consho_delivery WHERE id = 2'));
@@ -132,8 +135,10 @@ final class DeliveryListenerTest extends TestCase
 
         $listener = new DeliveryListener(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator())),
             router: $router,
         );
 
@@ -226,8 +231,10 @@ final class DeliveryListenerTest extends TestCase
     {
         return new DeliveryListener(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator())),
         );
     }
 }

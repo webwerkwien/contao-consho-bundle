@@ -3,12 +3,15 @@
 namespace Webwerkwien\ContaoConshoBundle\Document;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\Invoicing;
 
 final class DbalDocumentRepository implements DocumentRepositoryInterface
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     public function insert(
@@ -22,7 +25,7 @@ final class DbalDocumentRepository implements DocumentRepositoryInterface
         string $issuer = Invoicing::CONSHO,
         string $externalState = '',
     ): int {
-        $this->connection->insert('tl_consho_document', [
+        $this->writes->insert('tl_consho_document', [
             'pid' => $orderId,
             'shop' => $shopId,
             'type' => $type->value,
@@ -45,12 +48,12 @@ final class DbalDocumentRepository implements DocumentRepositoryInterface
             'tstamp' => time(),
         ]);
 
-        return (int) $this->connection->lastInsertId();
+        return $this->writes->lastInsertId();
     }
 
     public function recordPaymentDue(int $orderId, int $dueAt): void
     {
-        $this->connection->update('tl_consho_order', ['paymentDueAt' => $dueAt], ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', ['paymentDueAt' => $dueAt], ['id' => $orderId]);
     }
 
     public function findIdByOrderAndType(int $orderId, DocumentType $type): int|null

@@ -9,6 +9,7 @@ use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\SupplierListener;
 use Webwerkwien\ContaoConshoBundle\Stock\PurchaseLists;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -37,7 +38,7 @@ class PurchaseListsTest extends TestCase
         $this->connection->insert('tl_consho_product', ['id' => 3, 'title' => 'Lizenz', 'productType' => 2, 'digitalDelivery' => 'key']);
 
         foreach ([1, 2, 3] as $id) {
-            (new StockRows($this->connection))->sync($id, 100);
+            (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync($id, 100);
         }
 
         $this->stock(1, '3');
@@ -211,14 +212,14 @@ class PurchaseListsTest extends TestCase
         self::assertSame('Bergsport KG', $this->connection->fetchOne('SELECT supplier FROM tl_consho_stock WHERE article = 1'));
 
         $this->connection->update('tl_consho_product', ['supplier' => 'Neu'], ['id' => 1]);
-        (new StockRows($this->connection))->sync(1, 200);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 200);
 
         self::assertSame('Neu', $this->connection->fetchOne('SELECT supplier FROM tl_consho_stock WHERE article = 1'));
     }
 
     private function lists(): PurchaseLists
     {
-        return new PurchaseLists($this->connection, new StockBooking($this->connection));
+        return new PurchaseLists($this->connection, new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)));
     }
 
     private function stock(int $article, string $quantity): void

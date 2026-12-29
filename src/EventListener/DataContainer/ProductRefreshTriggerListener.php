@@ -24,6 +24,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\CatalogRefreshQueue;
  *   period, shops, translations and safety texts, a new parent. Also the
  *   toggle in the list and "edit multiple": DC_Table calls submit() for all of
  *   them (Contao 5.7).
+ * - move: a new parent, where it is not written by the mask itself.
  * - restore version: a restored version can change publishing or the display
  *   period.
  */
@@ -36,9 +37,26 @@ class ProductRefreshTriggerListener
     }
 
     #[AsCallback(table: 'tl_consho_product', target: 'config.onsubmit')]
+    #[AsCallback(table: 'tl_consho_product', target: 'config.oncut')]
     public function onSubmit(DataContainer $dc): void
     {
         $this->queue->add((int) $dc->id);
+    }
+
+    /**
+     * The main product a variant leaves, as long as it is known: without its
+     * last variant it is an article itself, sold out or not.
+     */
+    #[AsCallback(table: 'tl_consho_product', target: 'fields.pid.save', priority: -16)]
+    public function onSaveParent(mixed $value, DataContainer $dc): mixed
+    {
+        $old = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_product WHERE id = ?', [(int) $dc->id]);
+
+        if ($old !== (int) $value) {
+            $this->queue->add($old);
+        }
+
+        return $value;
     }
 
     #[AsCallback(table: 'tl_consho_product', target: 'config.oncopy')]

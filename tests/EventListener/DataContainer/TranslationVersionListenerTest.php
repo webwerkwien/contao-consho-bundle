@@ -14,6 +14,7 @@ use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\TranslationFields
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\TranslationVersionListener;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslatableFields;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -42,6 +43,7 @@ class TranslationVersionListenerTest extends TestCase
         // The alias change in the first test runs through RedirectRecorder, which reads root pages and product
         // pages. There is no product page, so nothing is recorded.
         DcaSchema::createCore($this->connection, 'tl_page');
+        DcaSchema::create($this->connection, 'tl_consho_product');
         DcaSchema::create($this->connection, 'tl_consho_shop');
         DcaSchema::create($this->connection, 'tl_consho_product_shop');
         DcaSchema::create($this->connection, 'tl_consho_translation');
@@ -163,7 +165,7 @@ class TranslationVersionListenerTest extends TestCase
 
     private function storage(): TranslationStorage
     {
-        return new TranslationStorage($this->connection);
+        return new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     private function dc(string $table, int $id, string $field = ''): DataContainer

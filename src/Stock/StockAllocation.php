@@ -6,6 +6,7 @@ use Brick\Math\BigDecimal;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\CatalogCacheTags;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\StockShortAtPurchase;
 
 /**
@@ -41,6 +42,7 @@ class StockAllocation
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly Availability $availability,
         private readonly StockBooking $booking,
         // A key pool's state changes with a purchase, and no booking says so.
@@ -137,7 +139,7 @@ class StockAllocation
                 throw StockShortAtPurchase::forArticle($article);
             }
 
-            $this->connection->update('tl_consho_order_item', ['stockBooked' => (string) $quantity->toScale(4)], ['id' => (int) $line['id']]);
+            $this->writes->update('tl_consho_order_item', ['stockBooked' => (string) $quantity->toScale(4)], ['id' => (int) $line['id']]);
         }
 
         foreach ($wantedKeys as $article => $quantity) {
@@ -214,7 +216,7 @@ class StockAllocation
                 continue;
             }
 
-            $this->connection->update('tl_consho_delivery_item', ['stockBooked' => (string) $quantity->toScale(4)], ['id' => (int) $line['id']]);
+            $this->writes->update('tl_consho_delivery_item', ['stockBooked' => (string) $quantity->toScale(4)], ['id' => (int) $line['id']]);
         }
 
         return $short;

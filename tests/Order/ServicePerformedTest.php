@@ -7,6 +7,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Order\ServicePerformed;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -55,6 +56,7 @@ class ServicePerformedTest extends TestCase
     {
         self::assertSame(ServicePerformed::PERFORMED, $this->service()->report(1, self::NOW));
         self::assertSame(self::NOW, (int) $this->connection->fetchOne('SELECT performedAt FROM tl_consho_order_item WHERE id = 1'));
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testNurEinmal(): void
@@ -85,6 +87,7 @@ class ServicePerformedTest extends TestCase
     {
         self::assertSame($outcome, $this->service()->report($item, self::NOW));
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_order_item WHERE performedAt IS NOT NULL'));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     private function service(): ServicePerformed
@@ -94,6 +97,6 @@ class ServicePerformedTest extends TestCase
         $orders = $this->createStub(PaymentChangeRepositoryInterface::class);
         $orders->method('lockOrder')->willReturnCallback(fn (int $id): array|null => 7 === $id ? ['id' => '7', 'orderNumber' => 'WEB-7'] : null);
 
-        return new ServicePerformed($this->connection, $orders);
+        return new ServicePerformed($this->connection, TrackedWritesFactory::create($this->connection), $orders);
     }
 }

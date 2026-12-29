@@ -19,6 +19,7 @@ use Webwerkwien\ContaoConshoBundle\Controller\Backend\DocumentBackendController;
 use Webwerkwien\ContaoConshoBundle\Document\DbalDocumentStore;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentDelivery;
 use Webwerkwien\ContaoConshoBundle\Document\InvoiceRenderer;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 class DocumentBackendControllerTest extends TestCase
@@ -123,7 +124,7 @@ class DocumentBackendControllerTest extends TestCase
         $framework->method('getAdapter')->willReturn($message ?? $this->createMock(Adapter::class));
 
         return new DocumentBackendController(
-            new DocumentDelivery(new DbalDocumentStore($this->connection), $renderer, $this->createMock(VirtualFilesystemInterface::class)),
+            new DocumentDelivery(new DbalDocumentStore($this->connection, TrackedWritesFactory::create($this->connection)), $renderer, $this->createMock(VirtualFilesystemInterface::class)),
             $this->connection,
             $security,
             $framework,

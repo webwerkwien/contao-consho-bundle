@@ -34,7 +34,9 @@ final class StockRowsMigration extends AbstractMigration
     {
         $schema = $this->connection->createSchemaManager();
 
-        if (!$schema->tablesExist(['tl_consho_stock', 'tl_consho_product', 'tl_consho_product_type'])) {
+        // The change log too: StockRows writes to it. Contao asks again once
+        // the missing tables are there.
+        if (!$schema->tablesExist(['tl_consho_stock', 'tl_consho_product', 'tl_consho_product_type', 'tl_consho_change'])) {
             return false;
         }
 

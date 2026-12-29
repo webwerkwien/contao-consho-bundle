@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Stock\ManualStock;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -90,6 +91,6 @@ class ManualStockTest extends TestCase
 
     private function stock(): ManualStock
     {
-        return new ManualStock(new StockRows($this->connection), new StockBooking($this->connection));
+        return new ManualStock(new StockRows($this->connection, TrackedWritesFactory::create($this->connection)), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)));
     }
 }

@@ -15,6 +15,7 @@ use Webwerkwien\ContaoConshoBundle\Document\DbalDocumentStore;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiver;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentDelivery;
 use Webwerkwien\ContaoConshoBundle\Document\InvoiceRenderer;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -64,6 +65,17 @@ class DocumentArchiveTest extends TestCase
             ['archiveState' => 'stored', 'archivedPath' => 'rechnungen/RE-00007.pdf', 'archivedHash' => hash('sha256', '%PDF-original')],
             $this->archiveColumns(),
         );
+    }
+
+    public function testArchivingChangesTheOrder(): void
+    {
+        $this->archiver()->archive(1);
+        self::assertSame(['order 9 change'], TrackedWritesFactory::entries($this->connection));
+
+        touch($this->root.'/files/rechnungen/.public');
+        $this->archiver(expectError: true)->archive(1);
+        self::assertSame('failed', $this->archiveColumns()['archiveState']);
+        self::assertSame(['order 9 change', 'order 9 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testEinBelegDenNichtConshoAusstellteWirdNichtAbgelegt(): void
@@ -220,7 +232,7 @@ class DocumentArchiveTest extends TestCase
         $logger->expects($expectError ? self::once() : self::never())->method('error');
 
         return new DocumentArchiver(
-            new DbalDocumentStore($this->connection),
+            new DbalDocumentStore($this->connection, TrackedWritesFactory::create($this->connection)),
             $renderer,
             $this->files($writeFails),
             new ArchiveFolderProtector($this->root),
@@ -239,7 +251,7 @@ class DocumentArchiveTest extends TestCase
             $renderer->expects(self::once())->method('pdf')->with(self::anything(), $expectRegenerated)->willReturn(['pdf' => '%PDF-neu', 'logoMissing' => false]);
         }
 
-        return new DocumentDelivery(new DbalDocumentStore($this->connection), $renderer, $this->files(false));
+        return new DocumentDelivery(new DbalDocumentStore($this->connection, TrackedWritesFactory::create($this->connection)), $renderer, $this->files(false));
     }
 
     private function files(bool $writeFails): VirtualFilesystemInterface

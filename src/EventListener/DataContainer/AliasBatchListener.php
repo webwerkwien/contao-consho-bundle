@@ -13,6 +13,7 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Webwerkwien\ContaoConshoBundle\Catalog\AliasFactory;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
 
 /**
@@ -59,6 +60,7 @@ class AliasBatchListener
     public function __construct(
         private readonly AliasFactory $aliases,
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly Security $security,
         private readonly RequestStack $requests,
         private readonly ContaoFramework $framework,
@@ -184,7 +186,11 @@ class AliasBatchListener
             $versions = $this->framework->createInstance(Versions::class, [$table, $id]);
             $versions->initialize();
 
-            $this->connection->update($table, ['alias' => $alias], ['id' => $id]);
+            if ('tl_consho_product' === $table) {
+                $this->writes->update('tl_consho_product', ['alias' => $alias], ['id' => $id]);
+            } else {
+                $this->connection->update($table, ['alias' => $alias], ['id' => $id]);
+            }
 
             $versions->create();
         }

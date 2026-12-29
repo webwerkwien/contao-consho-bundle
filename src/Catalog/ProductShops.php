@@ -4,6 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Catalog;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Which shops a product is assigned to (tl_consho_product_shop).
@@ -16,8 +17,10 @@ use Doctrine\DBAL\Connection;
  */
 class ProductShops
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -79,11 +82,11 @@ class ProductShops
         $current = $this->of($productId);
 
         foreach (array_diff($current, $selected) as $shopId) {
-            $this->connection->delete('tl_consho_product_shop', ['pid' => $productId, 'shop' => $shopId]);
+            $this->writes->delete('tl_consho_product_shop', ['pid' => $productId, 'shop' => $shopId]);
         }
 
         foreach (array_diff($selected, $current) as $shopId) {
-            $this->connection->insert('tl_consho_product_shop', [
+            $this->writes->insert('tl_consho_product_shop', [
                 'pid' => $productId,
                 'shop' => $shopId,
                 'tstamp' => time(),

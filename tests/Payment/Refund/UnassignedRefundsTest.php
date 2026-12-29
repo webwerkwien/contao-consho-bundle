@@ -15,6 +15,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\UnassignedRefundIssueSource;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\UnassignedRefunds;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -75,6 +76,7 @@ final class UnassignedRefundsTest extends TestCase
         self::assertSame([], (new UnassignedRefunds($this->connection))->all());
         self::assertSame('19.0000', $this->payout()->remainder(1, 1), 'the card has 8 less left');
         self::assertFalse($this->payout()->assignToPayment(1, 4, 1), 'only once');
+        self::assertSame(['order 1 change'], TrackedWritesFactory::entries($this->connection), 'the one that worked');
     }
 
     /**
@@ -105,6 +107,6 @@ final class UnassignedRefundsTest extends TestCase
             }
         };
 
-        return new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator([])));
+        return new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator([])));
     }
 }

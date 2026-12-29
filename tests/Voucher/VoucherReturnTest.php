@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\Tests\Voucher;
 use Brick\Math\BigDecimal;
 use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherBookingType;
@@ -170,6 +171,13 @@ class VoucherReturnTest extends TestCase
      * 6.6, D2: Cancellation — what the vouchers paid goes back; what the
      * order bought is locked, even if partly redeemed.
      */
+    public function testJedeRueckbuchungAendertDieBestellung(): void
+    {
+        $this->return()->refund(77, '35', self::NOW, 'WEB-00077-W1', 'de');
+
+        self::assertSame(['order 77 change', 'order 77 change'], TrackedWritesFactory::entries($this->connection));
+    }
+
     public function testStornoZahltZurueckUndSperrtGekaufte(): void
     {
         $this->voucher(3, 'AAAABBBBCCCCCCCC', '20', orderId: 77);
@@ -343,7 +351,7 @@ class VoucherReturnTest extends TestCase
 
     private function return(): VoucherReturn
     {
-        return new VoucherReturn($this->connection, $this->ledger, new class implements \Symfony\Contracts\Translation\TranslatorInterface {
+        return new VoucherReturn($this->connection, TrackedWritesFactory::create($this->connection), $this->ledger, new class implements \Symfony\Contracts\Translation\TranslatorInterface {
             public function trans(string $id, array $parameters = [], string|null $domain = null, string|null $locale = null): string
             {
                 return 'de' === $locale && 'CONSHO.cart.voucher.applied' === $id ? 'Gutschein '.$parameters[0] : $id;

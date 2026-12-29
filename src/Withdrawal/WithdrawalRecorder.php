@@ -10,6 +10,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\RateLimiter\RateLimiterFactoryInterface;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderEventMail;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 
@@ -62,6 +63,7 @@ final class WithdrawalRecorder
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly WithdrawalWindowReader $windows,
         private readonly DbalWithdrawalRepository $withdrawals,
         private readonly OrderEventMail $mail,
@@ -171,7 +173,7 @@ final class WithdrawalRecorder
         ], $viewUrl ?? '', $fromShop);
 
         if ($confirmed) {
-            $this->connection->update('tl_consho_withdrawal', ['confirmationSentAt' => time()], ['id' => $id]);
+            $this->writes->update('tl_consho_withdrawal', ['confirmationSentAt' => time()], ['id' => $id]);
         } else {
             $this->logger->error(\sprintf('Withdrawal %s was recorded, but its confirmation of receipt did not go out. It has to be confirmed by hand.', $number));
         }
@@ -195,7 +197,7 @@ final class WithdrawalRecorder
         $this->connection->beginTransaction();
 
         try {
-            $this->connection->insert('tl_consho_withdrawal', [
+            $this->writes->insert('tl_consho_withdrawal', [
                 'pid' => 0,
                 'shop' => $shopId,
                 'tstamp' => $now,
@@ -212,9 +214,9 @@ final class WithdrawalRecorder
                 'state' => 'received',
             ]);
 
-            $id = (int) $this->connection->lastInsertId();
+            $id = $this->writes->lastInsertId();
             $number = \sprintf('W-%05d', $id);
-            $this->connection->update('tl_consho_withdrawal', ['number' => $number], ['id' => $id]);
+            $this->writes->update('tl_consho_withdrawal', ['number' => $number], ['id' => $id]);
 
             $this->connection->commit();
         } catch (\Throwable $e) {
@@ -249,7 +251,7 @@ final class WithdrawalRecorder
         }
 
         if ($confirmed) {
-            $this->connection->update('tl_consho_withdrawal', ['confirmationSentAt' => time()], ['id' => $id]);
+            $this->writes->update('tl_consho_withdrawal', ['confirmationSentAt' => time()], ['id' => $id]);
         } elseif ($limited) {
             // Wanted, not a failure: in a wave of them twenty errors an hour
             // would bury the real ones (WA).
@@ -286,7 +288,7 @@ final class WithdrawalRecorder
             $this->connection->beginTransaction();
 
             try {
-                $this->connection->insert('tl_consho_withdrawal', [
+                $this->writes->insert('tl_consho_withdrawal', [
                     'pid' => $declaration->orderId,
                     'shop' => (int) $order['shop'],
                     'tstamp' => $now,
@@ -305,10 +307,10 @@ final class WithdrawalRecorder
                     'state' => 'received',
                 ]);
 
-                $id = (int) $this->connection->lastInsertId();
+                $id = $this->writes->lastInsertId();
 
                 foreach ($items as $itemId => $quantity) {
-                    $this->connection->insert('tl_consho_withdrawal_item', ['pid' => $id, 'tstamp' => $now, 'orderItem' => $itemId, 'quantity' => $quantity]);
+                    $this->writes->insert('tl_consho_withdrawal_item', ['pid' => $id, 'tstamp' => $now, 'orderItem' => $itemId, 'quantity' => $quantity]);
                 }
 
                 $this->connection->commit();

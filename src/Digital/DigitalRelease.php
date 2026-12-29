@@ -8,6 +8,7 @@ use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentTrigger;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderEventMail;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
@@ -70,6 +71,7 @@ class DigitalRelease
         private readonly DigitalProductSettings $settings,
         private readonly DeliveryHandlers $handlers,
         private readonly DeliveryReported $deliveries,
+        private readonly DeliveryContents $contents,
         // The invoice a release issues is archived after the release's commit
         // (Abo-4). Required: an optional one would be missing in
         // silence.
@@ -429,12 +431,7 @@ class DigitalRelease
             return 0;
         }
 
-        $this->connection->insert('tl_consho_delivery', ['pid' => $orderId, 'tstamp' => $now, 'shippedAt' => $now, 'carrier' => '', 'trackingNumber' => '']);
-        $deliveryId = (int) $this->connection->lastInsertId();
-
-        foreach ($delivered as $itemId => $quantity) {
-            $this->connection->insert('tl_consho_delivery_item', ['pid' => $deliveryId, 'tstamp' => $now, 'orderItem' => $itemId, 'quantity' => $quantity]);
-        }
+        $deliveryId = $this->contents->create($orderId, $delivered, $now);
 
         // Nested: DBAL turns it into a savepoint. No mail — the release
         // happens on the back of a mail of its own (F20).

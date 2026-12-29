@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquencyRun;
 
 /**
@@ -30,6 +31,7 @@ class PaymentDeferral
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly OrderBalanceReaderInterface $balances,
         private readonly SubscriptionDelinquencyRun|null $subscriptions = null,
         #[Autowire(service: 'monolog.logger.contao.general')]
@@ -80,7 +82,7 @@ class PaymentDeferral
             return 'notLater';
         }
 
-        $this->connection->update('tl_consho_order', ['paymentDueAt' => $dueAt, 'tstamp' => $now], ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', ['paymentDueAt' => $dueAt, 'tstamp' => $now], ['id' => $orderId]);
 
         $this->logger->info(\sprintf(
             'Payment term of order %s moved from %s to %s%s',

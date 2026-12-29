@@ -22,6 +22,7 @@ use Webwerkwien\ContaoConshoBundle\Cart\Discount\CartDiscounts;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquency;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPurchaseCancellation;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherReturn;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
@@ -209,7 +210,7 @@ final class OrderStatusListenerTest extends TestCase
             new MoneyFormatter(),
             // The rollback is real; its question to the delinquency check is
             // SubscriptionPurchaseCancellationTest's (this order table is too thin).
-            new OrderCancellation($this->connection, new SubscriptionPurchaseCancellation($this->connection, $this->createStub(SubscriptionDelinquency::class))),
+            new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), new SubscriptionPurchaseCancellation($this->connection, $this->createStub(SubscriptionDelinquency::class))),
         );
         $this->connection->update('tl_consho_order', ['orderStatus' => $cancelled], ['id' => self::ORDER]);
         $listener->recordCancellation($this->dc());
@@ -243,7 +244,7 @@ final class OrderStatusListenerTest extends TestCase
             new DbalOrderStatusRepository($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
-            new OrderCancellation($this->connection, stock: $stock),
+            new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), stock: $stock),
             $security,
         );
         $this->connection->update('tl_consho_order', ['orderStatus' => self::CANCELLED], ['id' => self::ORDER]);
@@ -266,7 +267,7 @@ final class OrderStatusListenerTest extends TestCase
             new DbalOrderStatusRepository($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
-            new OrderCancellation($this->connection, discounts: $discounts),
+            new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), discounts: $discounts),
         );
         $this->connection->update('tl_consho_order', ['orderStatus' => self::CANCELLED], ['id' => self::ORDER]);
 
@@ -288,7 +289,7 @@ final class OrderStatusListenerTest extends TestCase
             new DbalOrderStatusRepository($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
-            new OrderCancellation($this->connection, vouchers: $vouchers),
+            new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), vouchers: $vouchers),
         );
         $this->connection->update('tl_consho_order', ['orderStatus' => self::CANCELLED], ['id' => self::ORDER]);
 
@@ -310,7 +311,7 @@ final class OrderStatusListenerTest extends TestCase
             new DbalOrderStatusRepository($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
-            new OrderCancellation($this->connection, $rollback),
+            new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), $rollback),
         );
         $this->connection->update('tl_consho_order', ['orderStatus' => self::CANCELLED], ['id' => self::ORDER]);
 
@@ -375,7 +376,7 @@ final class OrderStatusListenerTest extends TestCase
         $issuer = $this->createMock(DocumentIssuerInterface::class);
         $issuer->expects(self::never())->method('cancel');
 
-        return new CancellationInvoice($this->connection, new DbalDocumentRepository($this->connection), $issuer);
+        return new CancellationInvoice($this->connection, new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)), $issuer);
     }
 
     /**
@@ -396,6 +397,7 @@ final class OrderStatusListenerTest extends TestCase
             new DbalOrderStatusRepository($this->connection),
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             new MoneyFormatter(),
+            new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection)),
             invoice: $invoice,
         );
     }

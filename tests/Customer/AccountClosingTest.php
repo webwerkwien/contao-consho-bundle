@@ -13,6 +13,7 @@ use Webwerkwien\ContaoConshoBundle\Privacy\CustomerErasure;
 use Webwerkwien\ContaoConshoBundle\Privacy\OrderAnonymizer;
 use Webwerkwien\ContaoConshoBundle\Privacy\RetentionPolicy;
 use Webwerkwien\ContaoConshoBundle\Tests\Privacy\PrivacySchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 
 /**
  * Closing an account runs Consho's erasure request first — the same as
@@ -79,9 +80,10 @@ final class AccountClosingTest extends TestCase
     {
         $erasure = new CustomerErasure(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             new CustomerDirectory($this->connection),
             new RetentionPolicy($this->connection),
-            new OrderAnonymizer($this->connection, $this->createStub(VirtualFilesystemInterface::class)),
+            new OrderAnonymizer($this->connection, TrackedWritesFactory::create($this->connection), $this->createStub(VirtualFilesystemInterface::class)),
         );
 
         return new AccountClosing($this->connection, new CustomerDirectory($this->connection), $erasure, new RequestStack());

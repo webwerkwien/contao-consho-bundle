@@ -24,6 +24,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentState;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -198,7 +199,7 @@ class HistoricalOrderImportTest extends TestCase
             $this->order(['orderNumber' => 'datei', 'invoiceNumber' => '', 'invoiceFile' => 'files/alt/r.pdf']),
             $this->order(['orderNumber' => 'keine', 'invoiceNumber' => '']),
         ]);
-        $issuer = new DocumentIssuer(new DbalDocumentRepository($this->connection), $this->createStub(NumberAllocatorInterface::class), new DocumentPayloadBuilder(), $this->createStub(DocumentSourceInterface::class));
+        $issuer = new DocumentIssuer(new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)), $this->createStub(NumberAllocatorInterface::class), new DocumentPayloadBuilder(), $this->createStub(DocumentSourceInterface::class));
         $has = fn (string $number, DocumentType $type): bool => $issuer->hasDocument((int) $this->connection->fetchOne('SELECT id FROM tl_consho_order WHERE orderNumber = ?', [$number]), $type);
 
         self::assertTrue($has('nummer', DocumentType::Invoice));
@@ -455,6 +456,7 @@ class HistoricalOrderImportTest extends TestCase
 
         self::assertSame([['reference' => '10045', 'reason' => 'The database refused the order — a value longer than its field? Details are in the system log.']], $report->refused);
         self::assertSame(0, $report->added);
+        self::assertSame([], $this->logged());
 
         foreach (['tl_consho_order', 'tl_consho_order_item', 'tl_consho_payment', 'tl_consho_delivery'] as $table) {
             self::assertSame(0, (int) $this->connection->fetchOne(\sprintf('SELECT COUNT(*) FROM %s', $table)), $table);
@@ -493,6 +495,33 @@ class HistoricalOrderImportTest extends TestCase
         }
     }
 
+    /** Imported it is a change, replaced or rolled back it is gone. */
+    public function testDerImportStehtImAenderungsprotokoll(): void
+    {
+        $this->import([$this->order()], write: false);
+        self::assertSame([], $this->logged());
+
+        $this->import([$this->order()]);
+        $first = (int) $this->connection->fetchOne('SELECT id FROM tl_consho_order');
+        self::assertSame(['order '.$first.' change'], array_values(array_unique($this->logged())));
+        self::assertCount($this->rows(), $this->logged(), 'one for each row');
+
+        // SQLite gives a freed id away again, MySQL does not.
+        $this->connection->insert('tl_consho_order', ['id' => 500, 'shop' => self::SHOP, 'orderNumber' => 'B-0001']);
+        $this->connection->executeStatement('DELETE FROM tl_consho_change');
+        $this->import([$this->order()], replace: true, now: self::NOW + 60);
+        $second = (int) $this->connection->fetchOne("SELECT id FROM tl_consho_order WHERE orderNumber = 'A-10045'");
+        $entries = $this->logged();
+        self::assertNotSame($first, $second);
+        self::assertSame(['order '.$first.' change', 'order '.$first.' delete', 'order '.$second.' change'], array_values(array_unique($entries)), 'gone comes last of the old order');
+
+        $this->connection->executeStatement('DELETE FROM tl_consho_change');
+        $this->importer()->rollback(self::SHOP, 'xtcommerce', true, self::NOW + 120);
+        $entries = $this->logged();
+        self::assertSame('order '.$second.' delete', end($entries));
+        self::assertCount(1, array_keys($entries, 'order '.$second.' delete', true));
+    }
+
     public function testRollbackLaesstBearbeiteteStehenUndNenntSie(): void
     {
         $this->import([$this->order()]);
@@ -529,9 +558,22 @@ class HistoricalOrderImportTest extends TestCase
         return $this->importer()->import(self::SHOP, $source, $lines, $write, $replace, $now);
     }
 
+    /**
+     * @return list<string>
+     */
+    private function logged(): array
+    {
+        return TrackedWritesFactory::entries($this->connection);
+    }
+
+    private function rows(): int
+    {
+        return array_sum(array_map(fn (string $table): int => (int) $this->connection->fetchOne('SELECT COUNT(*) FROM '.$table), ['tl_consho_order', 'tl_consho_order_item', 'tl_consho_payment', 'tl_consho_delivery', 'tl_consho_delivery_item']));
+    }
+
     private function importer(): HistoricalOrderImport
     {
-        return new HistoricalOrderImport($this->connection, new ShopCurrencies($this->connection));
+        return new HistoricalOrderImport($this->connection, TrackedWritesFactory::create($this->connection), new ShopCurrencies($this->connection));
     }
 
     /**

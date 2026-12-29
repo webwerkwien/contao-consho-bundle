@@ -3,6 +3,7 @@
 namespace Webwerkwien\ContaoConshoBundle\Withdrawal;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * "Bestellung zuordnen" for a withdrawal that matched no order (WA, A4).
@@ -30,6 +31,7 @@ final class WithdrawalAssignment
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly WithdrawalWindowReader $windows,
     ) {
     }
@@ -81,7 +83,9 @@ final class WithdrawalAssignment
         // the two another request can assign. No test reaches that gap
         // (SQLite in memory, one connection) — keep the condition anyway
         // (WA).
-        $changed = $this->connection->executeStatement(
+        $changed = $this->writes->statement(
+            'tl_consho_withdrawal',
+            $withdrawalId,
             "UPDATE tl_consho_withdrawal SET pid = ?, afterWindow = ?, tstamp = ? WHERE id = ? AND pid = 0 AND state = 'received'",
             [$orderId, $late ? 1 : 0, time(), $withdrawalId],
         );
@@ -122,7 +126,9 @@ final class WithdrawalAssignment
         }
 
         // Guarded like assign(): assigned or decided in between, it stays so.
-        $changed = $this->connection->executeStatement(
+        $changed = $this->writes->statement(
+            'tl_consho_withdrawal',
+            $withdrawalId,
             "UPDATE tl_consho_withdrawal SET state = 'rejected', reason = ?, decidedAt = ?, tstamp = ? WHERE id = ? AND pid = 0 AND state = 'received'",
             [$reason, $now, $now, $withdrawalId],
         );

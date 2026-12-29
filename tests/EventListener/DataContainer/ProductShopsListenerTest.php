@@ -8,6 +8,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductShops;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\ProductShopsListener;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -49,7 +50,7 @@ class ProductShopsListenerTest extends TestCase
 
     private function listener(): ProductShopsListener
     {
-        return new ProductShopsListener($this->connection, new ProductShops($this->connection));
+        return new ProductShopsListener($this->connection, new ProductShops($this->connection, TrackedWritesFactory::create($this->connection)));
     }
 
     private function dc(int $id): DataContainer

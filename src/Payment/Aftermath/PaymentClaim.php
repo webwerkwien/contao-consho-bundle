@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderEventMail;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
@@ -31,6 +32,7 @@ class PaymentClaim
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly OrderBalanceReaderInterface $balances,
         private readonly OrderPageLink $links,
         private readonly OrderEventMail $mail,
@@ -106,7 +108,7 @@ class PaymentClaim
         }
 
         // Replaces the old term, which is long past: the order was paid.
-        $this->connection->update('tl_consho_order', ['paymentDueAt' => $dueAt, 'tstamp' => $now], ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', ['paymentDueAt' => $dueAt, 'tstamp' => $now], ['id' => $orderId]);
 
         $this->logger->info(\sprintf(
             'Payment of order %s claimed after a chargeback, due %s%s',

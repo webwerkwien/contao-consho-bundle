@@ -36,6 +36,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
@@ -508,7 +509,7 @@ final class MoneyFlowBackendControllerTest extends TestCase
         });
 
         $card = new FakeRefundingHandler();
-        $payout = new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator([
+        $payout = new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator([
             'card' => static fn (): PaymentHandlerInterface => $card,
         ])));
 

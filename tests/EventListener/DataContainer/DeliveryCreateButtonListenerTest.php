@@ -12,6 +12,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 
@@ -80,6 +81,6 @@ final class DeliveryCreateButtonListenerTest extends TestCase
         $requests->push(Request::create($uri));
         $balances = new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator());
 
-        return new DeliveryCreateButtonListener($requests, new DeliveryContents($this->connection, $balances));
+        return new DeliveryCreateButtonListener($requests, new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), $balances));
     }
 }

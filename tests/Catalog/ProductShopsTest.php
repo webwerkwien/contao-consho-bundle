@@ -7,6 +7,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductShops;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductShopsRefused;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -41,6 +42,18 @@ class ProductShopsTest extends TestCase
 
         $this->shops()->set(5, []);
         self::assertSame([], $this->shops()->of(5));
+    }
+
+    public function testAddingAndRemovingAShopIsLogged(): void
+    {
+        $this->shops()->assign(6, [1]);
+        self::assertSame(['product 5 change'], TrackedWritesFactory::entries($this->connection), 'the variant counts as its main product');
+
+        $this->shops()->assign(6, [1]);
+        self::assertSame(['product 5 change'], TrackedWritesFactory::entries($this->connection), 'nothing written, nothing logged');
+
+        $this->shops()->assign(6, []);
+        self::assertSame(['product 5 change', 'product 5 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     /**
@@ -96,6 +109,6 @@ class ProductShopsTest extends TestCase
 
     private function shops(): ProductShops
     {
-        return new ProductShops($this->connection);
+        return new ProductShops($this->connection, TrackedWritesFactory::create($this->connection));
     }
 }

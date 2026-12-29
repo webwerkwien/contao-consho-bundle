@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\ProductCopyListener;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -41,12 +42,22 @@ final class ProductCopyListenerTest extends TestCase
         $dc = $this->createStub(DataContainer::class);
         $dc->method('__get')->willReturnCallback(static fn (string $key): mixed => 'id' === $key ? 4 : null);
 
-        (new ProductCopyListener($this->connection))->onCopy(11, $dc);
+        (new ProductCopyListener($this->connection, TrackedWritesFactory::create($this->connection)))->onCopy(11, $dc);
 
         self::assertSame([1, 2], $this->values('tl_consho_product_shop', 'shop', 11));
         self::assertSame([7], $this->values('tl_consho_product_property', 'optionId', 11));
         self::assertSame([9], $this->values('tl_consho_product_option', 'optionId', 11));
         self::assertSame([1, 2], $this->values('tl_consho_product_shop', 'shop', 4), 'das Original bleibt');
+    }
+
+    /** The original is only read. */
+    public function testOnlyTheCopyIsLogged(): void
+    {
+        $this->connection->insert('tl_consho_product', ['id' => 11, 'pid' => 0, 'title' => 'Copy']);
+
+        (new ProductCopyListener($this->connection, TrackedWritesFactory::create($this->connection)))->copy(4, 11, 100);
+
+        self::assertSame(['product 11 change'], array_values(array_unique(TrackedWritesFactory::entries($this->connection))));
     }
 
     /**
@@ -58,7 +69,7 @@ final class ProductCopyListenerTest extends TestCase
         $this->connection->insert('tl_consho_product_option', ['pid' => 20, 'optionId' => 9]);
         $this->connection->insert('tl_consho_product_shop', ['pid' => 20, 'shop' => 1]);
 
-        (new ProductCopyListener($this->connection))->copy(20, 21, 100);
+        (new ProductCopyListener($this->connection, TrackedWritesFactory::create($this->connection)))->copy(20, 21, 100);
 
         self::assertSame([], $this->values('tl_consho_product_option', 'optionId', 21));
         self::assertSame([1], $this->values('tl_consho_product_shop', 'shop', 21));
@@ -66,7 +77,7 @@ final class ProductCopyListenerTest extends TestCase
 
     public function testEinZweiterAufrufVerdoppeltNichts(): void
     {
-        $listener = new ProductCopyListener($this->connection);
+        $listener = new ProductCopyListener($this->connection, TrackedWritesFactory::create($this->connection));
         $listener->copy(4, 11, 100);
         $listener->copy(4, 11, 200);
 

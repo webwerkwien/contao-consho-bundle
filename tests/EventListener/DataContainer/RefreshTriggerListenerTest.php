@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\CatalogRefreshQueue;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\PriceRefreshTriggerListener;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\ProductRefreshTriggerListener;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\ShopSyncTriggerListener;
+use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\StockFieldsListener;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\VariantDeleteListener;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
 
@@ -192,5 +193,37 @@ class RefreshTriggerListenerTest extends TestCase
         $dc->id = $id;
 
         return $dc;
+    }
+
+    /**
+     * A new parent may be written as a move, without onsubmit: a variant
+     * without prices of its own then has those of its new main product, and
+     * its stock row belongs there.
+     */
+    public function testAMovedVariantIsRecalculatedToo(): void
+    {
+        foreach ([ProductRefreshTriggerListener::class, StockFieldsListener::class] as $class) {
+            $targets = array_map(
+                static fn (\ReflectionAttribute $attribute): string => $attribute->getArguments()['target'],
+                (new \ReflectionMethod($class, 'onSubmit'))->getAttributes(AsCallback::class),
+            );
+
+            self::assertSame(['config.onsubmit', 'config.oncut'], $targets, $class);
+        }
+    }
+
+    public function testTheMainProductAVariantLeavesIsReported(): void
+    {
+        $this->insertProduct(['id' => 5, 'pid' => 0]);
+        $this->insertProduct(['id' => 6, 'pid' => 5]);
+
+        self::assertSame(5, $this->products()->onSaveParent(5, $this->dc(6)));
+        self::assertSame([], $this->queue->take(), 'no other parent');
+
+        self::assertSame(9, $this->products()->onSaveParent(9, $this->dc(6)));
+        self::assertSame([5], $this->queue->take());
+
+        $this->products()->onSaveParent(5, $this->dc(5));
+        self::assertSame([], $this->queue->take(), 'it was no variant');
     }
 }

@@ -16,6 +16,8 @@ use Webwerkwien\ContaoConshoBundle\Pricing\Market;
 use Webwerkwien\ContaoConshoBundle\Pricing\MarketRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Pricing\PriceEntry;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
+use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
 
 /**
@@ -50,6 +52,9 @@ class PriceCopyDraftTest extends TestCase
     {
         $this->connection = DriverManager::getConnection(['driver' => 'pdo_sqlite', 'memory' => true]);
 
+        DcaSchema::create($this->connection, 'tl_consho_product');
+        $this->connection->insert('tl_consho_product', ['id' => 20, 'pid' => 0]);
+
         // Only the columns the listeners read or write — types as in the DCA.
         foreach (['tl_consho_price', 'tl_consho_shipping_price'] as $table) {
             $this->connection->executeStatement(
@@ -78,6 +83,7 @@ class PriceCopyDraftTest extends TestCase
 
         self::assertSame([1, 2], $this->ids('tl_consho_price'));
         self::assertSame(0, $this->tstamp('tl_consho_price', 2));
+        self::assertSame(['product 20 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testProduktpreisKopieEinerGespeichertenZeileBleibt(): void
@@ -172,7 +178,9 @@ class PriceCopyDraftTest extends TestCase
 
     private function priceListener(): PriceInputListener
     {
-        return new PriceInputListener(...$this->dependencies());
+        [$homeCountries, $countries, $connection, $entry, $requests, $clock] = $this->dependencies();
+
+        return new PriceInputListener($homeCountries, $countries, $connection, $entry, $requests, TrackedWritesFactory::create($connection), $clock);
     }
 
     private function shippingListener(): ShippingPriceInputListener

@@ -53,6 +53,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPriceCheck;
 use Webwerkwien\ContaoConshoBundle\Cron\SubscriptionCron;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderConfirmationSourceInterface;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionChargeFallback;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCharger;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquency;
@@ -64,6 +65,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPauseRefused;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxRateRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxResolver;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -520,14 +522,14 @@ final class SubscriptionPauseEndToEndTest extends TestCase
             $this->createStub(CartLinePriceSource::class),
             new TaxResolver($rates, new CountryProvider($countries)),
             $this->createStub(OrderProductRepositoryInterface::class),
-            new DbalOrderWriter($this->connection),
+            new DbalOrderWriter($this->connection, TrackedWritesFactory::create($this->connection)),
         );
 
         $issuer = new DocumentIssuer(
-            new DbalDocumentRepository($this->connection),
+            new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new NumberRangeAllocator($this->connection),
             new DocumentPayloadBuilder(),
-            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances()),
+            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances()),
         );
 
         $writer = new class($this->connection) implements OrderStatusWriterInterface {
@@ -543,7 +545,8 @@ final class SubscriptionPauseEndToEndTest extends TestCase
 
         $deliveries = new DeliveryReported(
             $this->connection,
-            new DbalPaymentChangeRepository($this->connection),
+            TrackedWritesFactory::create($this->connection),
+            new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $this->balances(),
             $methods,
             $handlers,
@@ -561,6 +564,7 @@ final class SubscriptionPauseEndToEndTest extends TestCase
             $factory,
             new SubscriptionBillingMethod($methods),
             $deliveries,
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), $this->balances()),
             new SubscriptionCalendar(self::ZONE),
             $this->createStub(DocumentArchiverInterface::class),
         );

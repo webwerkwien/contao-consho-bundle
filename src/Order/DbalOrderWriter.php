@@ -3,12 +3,15 @@
 namespace Webwerkwien\ContaoConshoBundle\Order;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Customer\CustomerType;
 
 final class DbalOrderWriter implements OrderWriterInterface
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -34,13 +37,13 @@ final class DbalOrderWriter implements OrderWriterInterface
             ];
         }
 
-        $this->connection->insert('tl_consho_order', $values);
+        $this->writes->insert('tl_consho_order', $values);
 
-        return (int) $this->connection->lastInsertId();
+        return $this->writes->lastInsertId();
     }
 
     public function createItem(array $values): void
     {
-        $this->connection->insert('tl_consho_order_item', $values);
+        $this->writes->insert('tl_consho_order_item', $values);
     }
 }

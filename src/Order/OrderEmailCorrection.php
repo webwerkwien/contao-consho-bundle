@@ -9,6 +9,7 @@ use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Security\InsertTagGuard;
 
 /**
@@ -39,6 +40,7 @@ class OrderEmailCorrection
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         #[Autowire(service: 'monolog.logger.contao.general')]
         private readonly LoggerInterface $logger = new NullLogger(),
         // The version of the order. Optional for tests that do not look at it.
@@ -90,7 +92,7 @@ class OrderEmailCorrection
         $this->connection->transactional(function () use ($orderId, $email, $now, $by, $userId): void {
             $versions = $this->versions($orderId, $by, $userId);
 
-            $this->connection->update('tl_consho_order', ['email' => $email, 'emailConfirmedAt' => null, 'tstamp' => $now], ['id' => $orderId]);
+            $this->writes->update('tl_consho_order', ['email' => $email, 'emailConfirmedAt' => null, 'tstamp' => $now], ['id' => $orderId]);
             $this->connection->delete('tl_consho_order_token', ['pid' => $orderId]);
             $this->connection->executeStatement(
                 "UPDATE tl_consho_cart_rule_redemption SET email = ?, tstamp = ? WHERE orderId = ? AND email <> ''",

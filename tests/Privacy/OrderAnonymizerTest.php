@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentPayloadBuilder;
 use Webwerkwien\ContaoConshoBundle\Privacy\OrderAnonymizer;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 
 /**
  * D-5, L4 — after the period: what names or reaches the person goes;
@@ -154,6 +155,35 @@ final class OrderAnonymizerTest extends TestCase
     }
 
     /**
+     * Each kind of row on its own: order, document, withdrawal, complaint and
+     * its line, payment, delivery. The other order is never named.
+     */
+    public function testDieAnonymisierungAendertDieBestellung(): void
+    {
+        $this->anonymizer()->anonymize(7, self::NOW);
+        // Done before: nothing more.
+        $this->anonymizer()->anonymize(7, self::NOW + 1);
+
+        self::assertSame(array_fill(0, 7, 'order 7 change'), TrackedWritesFactory::entries($this->connection));
+    }
+
+    public function testEineGescheiterteAnonymisierungStehtNichtImProtokoll(): void
+    {
+        $anonymizer = $this->anonymizer();
+        $this->connection->executeStatement('DROP TABLE tl_consho_cart_item');
+
+        try {
+            $anonymizer->anonymize(7, self::NOW);
+            self::fail('no exception');
+        } catch (\Doctrine\DBAL\Exception) {
+        }
+
+        self::assertSame('Erika', $this->connection->fetchOne('SELECT firstname FROM tl_consho_order WHERE id = 7'));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+        self::assertSame([], $this->deleted);
+    }
+
+    /**
      * Abo-DSGVO, P86 (K4 from F): the entitlement no longer names the account,
      * the download log goes, the key stays assigned.
      */
@@ -230,6 +260,7 @@ final class OrderAnonymizerTest extends TestCase
         self::assertSame('Max', $this->connection->fetchOne('SELECT name FROM tl_consho_withdrawal WHERE id = 31'), 'Eingang 2024: bis Ende 2027');
         self::assertSame('Erika Muster', $this->connection->fetchOne('SELECT name FROM tl_consho_withdrawal WHERE id = 3'), 'zugeordnet folgt der Bestellung');
         self::assertSame(0, $this->anonymizer()->anonymizeUnassignedWithdrawals(strtotime('2027-01-01 00:00:00')), 'zweimal ist einmal');
+        self::assertSame([], TrackedWritesFactory::entries($this->connection), 'without an order there is nothing to name');
     }
 
     private function subscription(int $id, string $state): void
@@ -250,6 +281,6 @@ final class OrderAnonymizerTest extends TestCase
             $this->deleted[] = $path;
         });
 
-        return new OrderAnonymizer($this->connection, $files);
+        return new OrderAnonymizer($this->connection, TrackedWritesFactory::create($this->connection), $files);
     }
 }

@@ -19,6 +19,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\CustomFieldValues;
 use Webwerkwien\ContaoConshoBundle\Catalog\CustomFieldView;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\CustomFieldTranslations;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -225,7 +226,7 @@ class CustomFieldDisplayTest extends TestCase
     private function display(): CustomFieldDisplay
     {
         $values = new CustomFieldValues($this->connection, new CustomFieldCodec());
-        $storage = new TranslationStorage($this->connection);
+        $storage = new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
         $languages = new ShopLanguages($this->connection);
         $writer = new TranslationWriter($storage, new AliasFactory($this->createMock(Slug::class), $this->connection), new RedirectRecorder($this->connection, new DbalProductPageRepository($this->connection), $languages), $languages);
 

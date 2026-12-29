@@ -15,6 +15,7 @@ use Symfony\Component\HttpFoundation\RequestStack;
 use Symfony\Component\HttpFoundation\Session\Session;
 use Symfony\Component\HttpFoundation\Session\Storage\MockArraySessionStorage;
 use Webwerkwien\ContaoConshoBundle\Catalog\AliasFactory;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\AliasBatchListener;
 use Webwerkwien\ContaoConshoBundle\Seo\ProductPageRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
@@ -83,7 +84,7 @@ class AliasBatchListenerTest extends TestCase
 
         $this->runBatch('tl_consho_product', $log);
 
-        self::assertSame(['record', 'update'], $log);
+        self::assertSame(['record', 'tracked update of tl_consho_product'], $log);
     }
 
     public function testEinNeuGenerierterHerstellerAliasWirdVorDemSchreibenAufgezeichnet(): void
@@ -137,6 +138,14 @@ class AliasBatchListenerTest extends TestCase
             return 1;
         });
 
+        // Only a product counts for the change log; the rule table throws for the others.
+        $writes = $this->createMock(TrackedWrites::class);
+        $writes->method('update')->willReturnCallback(static function (string $table) use (&$log): int {
+            $log[] = 'tracked update of '.$table;
+
+            return 1;
+        });
+
         $recorderConnection = $this->createMock(Connection::class);
         $recorderConnection->method('fetchAllAssociative')->willReturnCallback(static function (string $sql) use (&$log): array {
             if (str_contains($sql, "type = 'root'")) {
@@ -171,6 +180,7 @@ class AliasBatchListenerTest extends TestCase
         $listener = new AliasBatchListener(
             new AliasFactory($slug, $connection),
             $connection,
+            $writes,
             $security,
             $requests,
             $framework,
@@ -198,6 +208,7 @@ class AliasBatchListenerTest extends TestCase
                 $connection ?? $this->createMock(Connection::class),
             ),
             $connection ?? $this->createMock(Connection::class),
+            $this->createMock(TrackedWrites::class),
             $security,
             $requests,
             $this->createMock(ContaoFramework::class),

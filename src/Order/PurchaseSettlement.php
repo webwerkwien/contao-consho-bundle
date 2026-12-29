@@ -4,6 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Order;
 
 use Brick\Math\BigDecimal;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Checkout\CheckoutCalculator;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentTrigger;
@@ -32,6 +33,7 @@ class PurchaseSettlement
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly DocumentIssuerInterface $documents,
         private readonly PaymentHandlers $handlers,
         private readonly OrderStatusAdvancer $statuses,
@@ -50,7 +52,7 @@ class PurchaseSettlement
             return null;
         }
 
-        $this->connection->update('tl_consho_order', ['paymentSettledAt' => $now], ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', ['paymentSettledAt' => $now], ['id' => $orderId]);
 
         $invoiceId = null;
 

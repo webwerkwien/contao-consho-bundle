@@ -13,6 +13,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderCancellation;
 use Webwerkwien\ContaoConshoBundle\Order\StatusFlags;
 use Webwerkwien\ContaoConshoBundle\Stock\StockReturn;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionPurchaseCancellation;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherReturn;
@@ -49,12 +50,14 @@ class ContaoOrderStatusWriterTest extends TestCase
         $vouchers = $this->createMock(VoucherReturn::class);
         $vouchers->expects(self::once())->method('afterCancellation')->with(7, self::NOW);
 
-        $writer = new ContaoOrderStatusWriter($this->framework(), $this->connection, $this->createStub(UrlGeneratorInterface::class), new OrderCancellation($this->connection, $subscriptions, $stock, $discounts, $vouchers));
+        $writer = new ContaoOrderStatusWriter($this->framework(), TrackedWritesFactory::create($this->connection), $this->createStub(UrlGeneratorInterface::class), new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), $subscriptions, $stock, $discounts, $vouchers));
 
         $writer->write(7, new StatusFlags(9, 1, 'Storniert', isCancelled: true), self::NOW);
         $writer->write(7, new StatusFlags(9, 1, 'Storniert', isCancelled: true), self::NOW + 5);
 
         self::assertSame(self::NOW, (int) $this->connection->fetchOne('SELECT cancelledAt FROM tl_consho_order WHERE id = 7'));
+        // Status and cancellation, then the status alone.
+        self::assertSame(['order 7 change', 'order 7 change', 'order 7 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testOhneStornoKeinRueckbau(): void
@@ -62,8 +65,10 @@ class ContaoOrderStatusWriterTest extends TestCase
         $vouchers = $this->createMock(VoucherReturn::class);
         $vouchers->expects(self::never())->method('afterCancellation');
 
-        (new ContaoOrderStatusWriter($this->framework(), $this->connection, $this->createStub(UrlGeneratorInterface::class), new OrderCancellation($this->connection, vouchers: $vouchers)))
+        (new ContaoOrderStatusWriter($this->framework(), TrackedWritesFactory::create($this->connection), $this->createStub(UrlGeneratorInterface::class), new OrderCancellation($this->connection, TrackedWritesFactory::create($this->connection), vouchers: $vouchers)))
             ->write(7, new StatusFlags(3, 1, 'Bezahlt', isPaid: true), self::NOW);
+
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     private function framework(): ContaoFramework

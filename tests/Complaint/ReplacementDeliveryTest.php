@@ -10,6 +10,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
@@ -49,6 +50,7 @@ final class ReplacementDeliveryTest extends TestCase
         self::assertTrue($result->done, $result->key);
         self::assertSame('replacementCreated', $result->key);
         $deliveryId = (int) $result->params[1];
+        self::assertSame(array_fill(0, 3, 'order 7 change'), TrackedWritesFactory::entries($this->connection));
         $delivery = $this->connection->fetchAssociative('SELECT pid, complaint, shippedAt, reportedAt FROM tl_consho_delivery WHERE id = ?', [$deliveryId]);
         self::assertSame([7, 5, self::NOW, null], [(int) $delivery['pid'], (int) $delivery['complaint'], (int) $delivery['shippedAt'], $delivery['reportedAt']]);
         self::assertSame('WEB-7-R1', $result->params[0]);
@@ -89,11 +91,11 @@ final class ReplacementDeliveryTest extends TestCase
 
     private function service(): ReplacementDelivery
     {
-        return new ReplacementDelivery($this->connection, new DbalPaymentChangeRepository($this->connection), $this->contents());
+        return new ReplacementDelivery($this->connection, new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection)), $this->contents());
     }
 
     private function contents(): DeliveryContents
     {
-        return new DeliveryContents($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
+        return new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
     }
 }

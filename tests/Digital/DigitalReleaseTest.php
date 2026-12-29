@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Digital\DeliveryHandlers;
 use Webwerkwien\ContaoConshoBundle\Digital\DigitalProductSettings;
 use Webwerkwien\ContaoConshoBundle\Digital\DigitalRelease;
 use Webwerkwien\ContaoConshoBundle\Digital\Entitlement;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReport;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryState;
@@ -24,6 +25,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlers;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
 /**
@@ -126,6 +128,7 @@ class DigitalReleaseTest extends TestCase
         self::assertCount(1, $this->handed);
         self::assertEquals([[10, 2.0]], array_map(static fn (array $r): array => [(int) $r['orderItem'], (float) $r['quantity']], $this->connection->fetchAllAssociative('SELECT orderItem, quantity FROM tl_consho_delivery_item')));
         self::assertSame([[1, $now, false]], $this->reported, 'gemeldet, ohne Mail');
+        self::assertSame(array_fill(0, 2, 'order 5 change'), TrackedWritesFactory::entries($this->connection));
     }
 
     /**
@@ -520,7 +523,7 @@ class DigitalReleaseTest extends TestCase
         $mail = $this->createMock(\Webwerkwien\ContaoConshoBundle\Notification\OrderEventMail::class);
         $mail->expects(self::never())->method('shipped');
 
-        $real = new DeliveryReported($this->connection, $orders, $balances, $methods, $paymentHandlers, $documents, $archiver, $statuses, $links, $mail, new \Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter());
+        $real = new DeliveryReported($this->connection, TrackedWritesFactory::create($this->connection), $orders, $balances, $methods, $paymentHandlers, $documents, $archiver, $statuses, $links, $mail, new \Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter());
 
         $handler = $this->handler();
         $release = new DigitalRelease(
@@ -532,6 +535,7 @@ class DigitalReleaseTest extends TestCase
             new DigitalProductSettings($this->connection),
             new DeliveryHandlers(new ServiceLocator(['test' => static fn (): DeliveryHandlerInterface => $handler])),
             $real,
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), $balances),
             $archiver,
             $this->voucherIssuer(),
         );
@@ -812,6 +816,7 @@ class DigitalReleaseTest extends TestCase
             new DigitalProductSettings($this->connection),
             new DeliveryHandlers(new ServiceLocator(['test' => static fn (): DeliveryHandlerInterface => $handler])),
             $deliveries,
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), $balances),
             $archiver ?? $this->createStub(\Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface::class),
             $this->voucherIssuer(),
             $links,

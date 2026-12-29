@@ -2,9 +2,9 @@
 
 namespace Webwerkwien\ContaoConshoBundle\Stock;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Digital\KeyPoolHandler;
 
 /**
@@ -31,14 +31,39 @@ use Webwerkwien\ContaoConshoBundle\Digital\KeyPoolHandler;
  */
 class StockRows
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
+     * A variant that came from another main product leaves work there too: the
+     * one it left may have no variants any more and be an article itself again.
+     * Only the variant's row still knows which one that was.
+     *
      * @param int $productId a main product or one of its variants
      */
     public function sync(int $productId, int $now): void
+    {
+        $left = $this->connection->fetchFirstColumn(
+            'SELECT DISTINCT s.main
+               FROM tl_consho_stock s
+               JOIN tl_consho_product a ON a.id = s.article
+              WHERE s.main <> CASE WHEN a.pid > 0 THEN a.pid ELSE a.id END
+                AND (a.id = ? OR a.pid = ? OR a.pid = (SELECT p.pid FROM tl_consho_product p WHERE p.id = ? AND p.pid > 0))',
+            [$productId, $productId, $productId],
+        );
+
+        foreach (array_unique([$productId, ...array_map(intval(...), $left)]) as $id) {
+            $this->syncMain($id, $now);
+        }
+    }
+
+    /**
+     * @param int $without a variant about to be deleted, still in the table
+     */
+    private function syncMain(int $productId, int $now, int $without = 0): void
     {
         $main = $this->mainOf($productId);
 
@@ -48,7 +73,7 @@ class StockRows
 
         $mainId = (int) $main['id'];
         $kind = ProductKind::stored($main['kind']);
-        $variants = $this->connection->fetchAllKeyValue('SELECT id, digitalDelivery FROM tl_consho_product WHERE pid = ? ORDER BY id', [$mainId]);
+        $variants = $this->connection->fetchAllKeyValue('SELECT id, digitalDelivery FROM tl_consho_product WHERE pid = ? AND id <> ? ORDER BY id', [$mainId, $without]);
         $articles = [] === $variants ? [$mainId => ''] : $variants;
         $keep = [];
 
@@ -67,28 +92,51 @@ class StockRows
             }
         }
 
-        // The supplier of the main product, on every row of it (E5: the
-        // Lagerstand page filters by it).
-        $this->connection->executeStatement('UPDATE tl_consho_stock SET supplier = ? WHERE main = ?', [$main['supplier'], $mainId]);
+        // Also a variant's row that still names the main product it left: where
+        // the new one keeps no stock, nothing above has touched it.
+        foreach ($this->connection->fetchAllAssociative(
+            'SELECT s.article, s.main, s.supplier, s.active
+               FROM tl_consho_stock s
+               LEFT JOIN tl_consho_product a ON a.id = s.article
+              WHERE s.main = ? OR a.pid = ? OR a.id = ?
+              ORDER BY s.id',
+            [$mainId, $mainId, $mainId],
+        ) as $row) {
+            $article = (int) $row['article'];
 
-        // Everything of this product that is not a limited article now.
-        $this->connection->executeStatement(
-            'UPDATE tl_consho_stock SET active = 0, tstamp = ? WHERE main = ? AND active = 1'.([] === $keep ? '' : ' AND article NOT IN (?)'),
-            [] === $keep ? [$now, $mainId] : [$now, $mainId, $keep],
-            [] === $keep ? [] : [2 => ArrayParameterType::INTEGER],
-        );
+            if ($mainId !== (int) $row['main']) {
+                $this->writes->update('tl_consho_stock', ['main' => $mainId], ['article' => $article]);
+            }
+
+            // The supplier of the main product, on every row of it (E5: the
+            // Lagerstand page filters by it).
+            if ((string) $row['supplier'] !== $main['supplier']) {
+                $this->writes->update('tl_consho_stock', ['supplier' => $main['supplier']], ['article' => $article]);
+            }
+
+            // Everything of this product that is not a limited article now.
+            if ($row['active'] && !\in_array($article, $keep, true)) {
+                $this->retire($article, $now);
+            }
+        }
     }
 
     /**
      * Before a product or variant is deleted: its rows go inactive. For a
      * main product, those of its variants too — Contao deletes them with it.
+     * Without its last variant a main product is an article itself again.
      */
     public function deactivate(int $productId, int $now): void
     {
-        $this->connection->executeStatement(
-            'UPDATE tl_consho_stock SET active = 0, tstamp = ? WHERE active = 1 AND (article = ? OR main = ?)',
-            [$now, $productId, $productId],
-        );
+        foreach ($this->connection->fetchFirstColumn('SELECT article FROM tl_consho_stock WHERE active = 1 AND (article = ? OR main = ?) ORDER BY id', [$productId, $productId]) as $article) {
+            $this->retire((int) $article, $now);
+        }
+
+        $mainId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_product WHERE id = ?', [$productId]);
+
+        if ($mainId > 0) {
+            $this->syncMain($mainId, $now, $productId);
+        }
     }
 
     /**
@@ -151,18 +199,20 @@ class StockRows
         ];
     }
 
+    private function retire(int $article, int $now): void
+    {
+        $this->writes->update('tl_consho_stock', ['active' => 0, 'tstamp' => $now], ['article' => $article]);
+    }
+
     private function activate(int $article, int $mainId, string $source, int $now): void
     {
         // Not the UPDATE's row count: MySQL reports 0 for a row it found but
         // did not change, and a second save within the same second would
         // then try to insert the article twice.
         if (false !== $this->connection->fetchOne('SELECT id FROM tl_consho_stock WHERE article = ?', [$article])) {
-            $this->connection->executeStatement(
-                'UPDATE tl_consho_stock SET active = 1, main = ?, source = ?, tstamp = ? WHERE article = ?',
-                [$mainId, $source, $now, $article],
-            );
+            $this->writes->update('tl_consho_stock', ['active' => 1, 'main' => $mainId, 'source' => $source, 'tstamp' => $now], ['article' => $article]);
         } else {
-            $this->connection->insert('tl_consho_stock', [
+            $this->writes->insert('tl_consho_stock', [
                 'article' => $article,
                 'main' => $mainId,
                 'source' => $source,

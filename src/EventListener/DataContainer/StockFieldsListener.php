@@ -11,6 +11,7 @@ use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Stock\ManualStock;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 
@@ -43,6 +44,7 @@ final class StockFieldsListener
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly RequestStack $requests,
         private readonly StockRows $rows,
         private readonly ManualStock $stock,
@@ -133,13 +135,14 @@ final class StockFieldsListener
 
         if (null !== $row) {
             $date = is_numeric($value) && (int) $value > 0 ? (int) $value : null;
-            $this->connection->update('tl_consho_stock', ['availableFrom' => $date, 'tstamp' => $now], ['id' => $row['id']]);
+            $this->writes->update('tl_consho_stock', ['availableFrom' => $date, 'tstamp' => $now], ['id' => $row['id']]);
         }
 
         return null;
     }
 
     #[AsCallback(table: 'tl_consho_product', target: 'config.onsubmit')]
+    #[AsCallback(table: 'tl_consho_product', target: 'config.oncut')]
     public function onSubmit(DataContainer $dc): void
     {
         $this->rows->sync((int) $dc->id, time());

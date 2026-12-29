@@ -16,6 +16,7 @@ use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoicingPolicy;
 use Webwerkwien\ContaoConshoBundle\Document\PaymentTerm;
 use Webwerkwien\ContaoConshoBundle\Order\NumberAllocatorInterface;
 use Webwerkwien\ContaoConshoBundle\Order\NumberRangeNotConfigured;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -209,7 +210,7 @@ class DocumentIssuerInvoicingTest extends TestCase
         $provider ??= new FakeInvoiceProvider();
 
         return new DocumentIssuer(
-            new DbalDocumentRepository($this->connection),
+            new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             $allocator,
             new DocumentPayloadBuilder(),
             $source,

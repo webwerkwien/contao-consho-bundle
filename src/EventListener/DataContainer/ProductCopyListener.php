@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\EventListener\DataContainer;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\DataContainer;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * A copied product takes its shops, properties and variant options along.
@@ -30,8 +31,10 @@ class ProductCopyListener
 
     private const VARIANT_OPTIONS = 'tl_consho_product_option';
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     #[AsCallback(table: 'tl_consho_product', target: 'config.oncopy')]
@@ -58,7 +61,7 @@ class ProductCopyListener
             foreach ($this->connection->fetchFirstColumn(\sprintf('SELECT %s FROM %s WHERE pid = ? ORDER BY id', $column, $table), [$from]) as $value) {
                 // Unique on (pid, value): a second call must not fail.
                 if (!\in_array((int) $value, $existing, true)) {
-                    $this->connection->insert($table, ['pid' => $to, $column => (int) $value, 'tstamp' => $now]);
+                    $this->writes->insert($table, ['pid' => $to, $column => (int) $value, 'tstamp' => $now]);
                 }
             }
         }

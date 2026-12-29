@@ -14,6 +14,7 @@ use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\StockFieldsListen
 use Webwerkwien\ContaoConshoBundle\Stock\ManualStock;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -159,7 +160,10 @@ class StockFieldsListenerTest extends TestCase
         $this->listener()->saveAvailableFrom(1_790_000_000, $this->dc(1));
         self::assertSame(1_790_000_000, $this->listener()->loadAvailableFrom(null, $this->dc(1)));
 
+        $entries = \count(TrackedWritesFactory::entries($this->connection));
         $this->listener()->saveAvailableFrom('', $this->dc(1));
+        // One from StockRows, one for the date.
+        self::assertSame(['stock 1 change', 'stock 1 change'], \array_slice(TrackedWritesFactory::entries($this->connection), $entries));
         self::assertSame('', $this->listener()->loadAvailableFrom(null, $this->dc(1)));
     }
 
@@ -206,12 +210,12 @@ class StockFieldsListenerTest extends TestCase
 
         $security = $this->createMock(Security::class);
 
-        return new StockFieldsListener($this->connection, $requests, $this->rows(), new ManualStock($this->rows(), new StockBooking($this->connection)), $security);
+        return new StockFieldsListener($this->connection, TrackedWritesFactory::create($this->connection), $requests, $this->rows(), new ManualStock($this->rows(), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection))), $security);
     }
 
     private function rows(): StockRows
     {
-        return new StockRows($this->connection);
+        return new StockRows($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     private function dc(int $id, string $inputName = ''): DataContainer

@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Notification\DbalOrderConfirmationSource;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 class DbalOrderConfirmationSourceTest extends TestCase
@@ -46,7 +47,7 @@ class DbalOrderConfirmationSourceTest extends TestCase
     {
         $this->connection->insert('tl_consho_document', ['id' => 2, 'pid' => 7, 'type' => 'cancellation', 'documentNumber' => 'ST-1', 'relatedDocument' => 1, 'payload' => '{"cancels":{"number":"RE-1"}}']);
 
-        $source = new DbalOrderConfirmationSource($this->connection);
+        $source = new DbalOrderConfirmationSource($this->connection, TrackedWritesFactory::create($this->connection));
 
         self::assertSame('ST-1', $source->document(7, 2)['documentNumber'] ?? null);
         self::assertSame('RE-1', $source->document(7, 2)['payload']['cancels']['number'] ?? null);
@@ -122,6 +123,7 @@ class DbalOrderConfirmationSourceTest extends TestCase
         $this->source()->markSent(7, 1_758_800_000);
 
         self::assertSame(1_758_800_000, (int) $this->connection->fetchOne('SELECT confirmationSentAt FROM tl_consho_order WHERE id = 7'));
+        self::assertSame(['order 7 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testDerStartpunktFolgtDerSpracheDerBestellung(): void
@@ -170,6 +172,6 @@ class DbalOrderConfirmationSourceTest extends TestCase
 
     private function source(): DbalOrderConfirmationSource
     {
-        return new DbalOrderConfirmationSource($this->connection);
+        return new DbalOrderConfirmationSource($this->connection, TrackedWritesFactory::create($this->connection));
     }
 }

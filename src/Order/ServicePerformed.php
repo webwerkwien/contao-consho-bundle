@@ -4,6 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Order;
 
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * "Leistung erbracht" (Dienstleistung, DL3): the operator reports a service
@@ -37,6 +38,7 @@ class ServicePerformed
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
     ) {
     }
@@ -55,7 +57,7 @@ class ServicePerformed
             $outcome = false === $item ? self::NOT_SERVICE : $this->check($item);
 
             if (self::PERFORMED === $outcome) {
-                $this->connection->update('tl_consho_order_item', ['performedAt' => $now, 'tstamp' => $now], ['id' => $orderItemId]);
+                $this->writes->update('tl_consho_order_item', ['performedAt' => $now, 'tstamp' => $now], ['id' => $orderItemId]);
             }
 
             $this->connection->commit();

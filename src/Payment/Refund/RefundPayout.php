@@ -10,6 +10,7 @@ use Doctrine\DBAL\ParameterType;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\ChargebackRow;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
@@ -57,6 +58,7 @@ class RefundPayout
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
         private readonly PaymentMethodLookupInterface $methods,
         private readonly PaymentHandlers $handlers,
@@ -236,7 +238,7 @@ class RefundPayout
         }
 
         $rowId = $this->insert($orderId, $amount, $reference, $now, (int) $event['payment'], 'done');
-        $this->connection->update('tl_consho_payment', ['payoutReference' => (string) $event['reference'], 'payoutCheckedAt' => $now], ['id' => $rowId]);
+        $this->writes->update('tl_consho_payment', ['payoutReference' => (string) $event['reference'], 'payoutCheckedAt' => $now], ['id' => $rowId]);
         $this->resolve($eventId, 'assigned', $rowId, $now, $by);
 
         return [$rowId, $amount];
@@ -538,7 +540,7 @@ class RefundPayout
                 return null;
             }
 
-            $this->connection->insert('tl_consho_payment', [
+            $this->writes->insert('tl_consho_payment', [
                 'pid' => $orderId,
                 'tstamp' => $now,
                 'receivedAt' => $now,
@@ -548,7 +550,7 @@ class RefundPayout
                 'lockedAt' => $now,
                 'refundOf' => $paymentId,
             ]);
-            $rowId = (int) $this->connection->lastInsertId();
+            $rowId = $this->writes->lastInsertId();
             $this->connection->commit();
         } catch (\Throwable $e) {
             if ($this->connection->isTransactionActive()) {
@@ -605,7 +607,7 @@ class RefundPayout
                 && isset($this->assignablePayments($rowId)[$paymentId]);
 
             if ($ok) {
-                $this->connection->update('tl_consho_payment', ['refundOf' => $paymentId], ['id' => $rowId]);
+                $this->writes->update('tl_consho_payment', ['refundOf' => $paymentId], ['id' => $rowId]);
             }
 
             $this->connection->commit();
@@ -673,12 +675,15 @@ class RefundPayout
 
     /**
      * A failed refund once more — only a failed one: a row `sending` may have
-     * reached the provider.
+     * reached the provider. Counted (PaymentRefund::$retries), so that a
+     * module can tell the request from the refused one.
      */
     public function retry(int $rowId, int $now): bool
     {
-        $changed = $this->connection->executeStatement(
-            "UPDATE tl_consho_payment SET payoutState = 'requested', payoutReference = '', tstamp = ? WHERE id = ? AND payoutState = 'failed'",
+        $changed = $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
+            "UPDATE tl_consho_payment SET payoutState = 'requested', payoutReference = '', payoutRetries = payoutRetries + 1, tstamp = ? WHERE id = ? AND payoutState = 'failed'",
             [$now, $rowId],
         );
 
@@ -701,7 +706,9 @@ class RefundPayout
      */
     public function markManual(int $rowId, int $now): bool
     {
-        return 0 < $this->connection->executeStatement(
+        return 0 < $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
             "UPDATE tl_consho_payment SET payoutState = 'manual', tstamp = ? WHERE id = ? AND payoutState IN ('failed', 'sending', 'requested')",
             [$now, $rowId],
         );
@@ -923,7 +930,7 @@ class RefundPayout
             }
 
             $rowId = $this->insert((int) $event['pid'], BigDecimal::of((string) $event['amount']), (string) $event['reference'], $now, (int) $event['payment'], 'done');
-            $this->connection->update('tl_consho_payment', ['payoutReference' => (string) $event['reference'], 'payoutCheckedAt' => $now], ['id' => $rowId]);
+            $this->writes->update('tl_consho_payment', ['payoutReference' => (string) $event['reference'], 'payoutCheckedAt' => $now], ['id' => $rowId]);
             $this->resolve($eventId, 'recorded', $rowId, $now, $by);
 
             if (null !== $alongside) {
@@ -1021,7 +1028,9 @@ class RefundPayout
             return false;
         }
 
-        $changed = $this->connection->executeStatement(
+        $changed = $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
             "UPDATE tl_consho_payment SET payoutState = 'done', payoutReference = ?, payoutCheckedAt = ?, tstamp = ?
               WHERE id = ? AND pid = ? AND method = 'refund' AND payoutReference = ''
                 AND payoutState IN ('manual', 'failed', 'sending', 'requested')",
@@ -1056,7 +1065,9 @@ class RefundPayout
     {
         // The claim (see the class comment): only the process that turns the
         // row asks the provider.
-        $claimed = $this->connection->executeStatement(
+        $claimed = $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
             "UPDATE tl_consho_payment SET payoutState = 'sending', tstamp = ? WHERE id = ? AND payoutState = 'requested' AND payoutReference = ''",
             [$now, $rowId],
         );
@@ -1108,7 +1119,7 @@ class RefundPayout
         $result = $handler->refundState($refund, $config);
 
         if (RefundOutcome::Pending === $result->outcome) {
-            $this->connection->update('tl_consho_payment', ['payoutCheckedAt' => $now], ['id' => $rowId]);
+            $this->writes->update('tl_consho_payment', ['payoutCheckedAt' => $now], ['id' => $rowId]);
 
             return;
         }
@@ -1120,7 +1131,9 @@ class RefundPayout
         // Still `requested`: a second cron run at the same time must not
         // overwrite what the first stored.
         $reference = '' !== $result->reference ? $result->reference : $refund->payoutReference;
-        $stored = $this->connection->executeStatement(
+        $stored = $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
             "UPDATE tl_consho_payment SET payoutState = ?, payoutReference = ?, payoutCheckedAt = ?, tstamp = ? WHERE id = ? AND payoutState = 'requested'",
             [$result->outcome->value, $reference, $now, $now, $rowId],
         );
@@ -1170,7 +1183,9 @@ class RefundPayout
             $rowId,
         ];
 
-        $stored = $this->connection->executeStatement(
+        $stored = $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
             "UPDATE tl_consho_payment SET payoutState = ?, payoutReference = ?, payoutCheckedAt = ?, tstamp = ? WHERE id = ? AND payoutState = 'sending'",
             $values,
         );
@@ -1195,7 +1210,9 @@ class RefundPayout
         }
 
         $this->logger->warning(\sprintf('Refund %d was settled by hand while the provider paid it back — check for a double payment.', $rowId));
-        $marked = $this->connection->executeStatement(
+        $marked = $this->writes->statement(
+            'tl_consho_payment',
+            $rowId,
             "UPDATE tl_consho_payment SET payoutState = ?, payoutReference = ?, payoutCheckedAt = ?, tstamp = ? WHERE id = ? AND payoutState = 'manual'",
             $values,
         );
@@ -1211,7 +1228,7 @@ class RefundPayout
     private function context(int $rowId): array|null
     {
         $row = $this->connection->fetchAssociative(
-            'SELECT r.id, r.amount, r.payoutReference, p.reference, a.method AS methodId, o.orderNumber, o.currency, o.language
+            'SELECT r.id, r.amount, r.payoutReference, r.payoutRetries, p.reference, a.method AS methodId, o.orderNumber, o.currency, o.language
                FROM tl_consho_payment r
                JOIN tl_consho_payment p ON p.id = r.refundOf
                JOIN tl_consho_payment_attempt a ON a.id = p.attempt
@@ -1239,6 +1256,7 @@ class RefundPayout
             (string) $row['reference'],
             (string) $row['payoutReference'],
             (string) $row['language'],
+            (int) $row['payoutRetries'],
         ), $method->config];
     }
 
@@ -1257,7 +1275,7 @@ class RefundPayout
 
     private function insert(int $orderId, BigDecimal $amount, string $reference, int $now, int $refundOf, string $state): int
     {
-        $this->connection->insert('tl_consho_payment', [
+        $this->writes->insert('tl_consho_payment', [
             'pid' => $orderId,
             'tstamp' => $now,
             'receivedAt' => $now,
@@ -1269,6 +1287,6 @@ class RefundPayout
             'payoutState' => $state,
         ]);
 
-        return (int) $this->connection->lastInsertId();
+        return $this->writes->lastInsertId();
     }
 }

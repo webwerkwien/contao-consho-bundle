@@ -11,6 +11,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Document\DbalDocumentSource;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
@@ -229,7 +230,7 @@ class DbalDocumentSourceTest extends TestCase
             $files->method('read')->with(self::callback(static fn (mixed $uuid): bool => $uuid instanceof Uuid && self::LOGO_UUID === $uuid->toRfc4122()))->willReturn('das Logo');
         }
 
-        return new DbalDocumentSource($this->connection, new TranslationStorage($this->connection), new ShopLanguages($this->connection), $files, $this->createStub(OrderBalanceReaderInterface::class));
+        return new DbalDocumentSource($this->connection, new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), new ShopLanguages($this->connection), $files, $this->createStub(OrderBalanceReaderInterface::class));
     }
 
     /**

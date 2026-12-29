@@ -27,6 +27,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\TestPaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquencyRun;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -90,6 +91,31 @@ final class PaymentRecordedTest extends TestCase
         self::assertSame(100, (int) $this->connection->fetchOne('SELECT lockedAt FROM tl_consho_payment'));
     }
 
+    /** The day it was settled and the locked payment; a part payment has neither. */
+    public function testDieBegleichendeZahlungAendertDieBestellung(): void
+    {
+        $this->pay('10');
+        $this->recorded()->handle(self::ORDER, false, 90);
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        $this->pay('30');
+        $this->recorded()->handle(self::ORDER, true, 100);
+        // Settled already: nothing more.
+        $this->recorded()->handle(self::ORDER, true, 110);
+        self::assertSame(['order '.self::ORDER.' change', 'order '.self::ORDER.' change'], TrackedWritesFactory::entries($this->connection));
+    }
+
+    /** Locked earlier, by its invoice: it keeps that date. */
+    public function testEineSchonGesperrteZahlungBehaeltIhrDatum(): void
+    {
+        $this->connection->insert('tl_consho_payment', ['pid' => self::ORDER, 'amount' => '10', 'method' => 'Bar', 'lockedAt' => 50]);
+        $this->pay('30');
+
+        $this->recorded()->handle(self::ORDER, true, 100);
+
+        self::assertSame([50, 100], array_map('intval', $this->connection->fetchFirstColumn('SELECT lockedAt FROM tl_consho_payment ORDER BY id')));
+    }
+
     public function testEineTeilzahlungHatKeineFolgenUndBleibtBearbeitbar(): void
     {
         $this->pay('10');
@@ -137,6 +163,7 @@ final class PaymentRecordedTest extends TestCase
         $this->recorded()->handle(self::ORDER, false, 300);
 
         self::assertCount(2, $this->mails, 'einmal je Rückbuchung');
+        self::assertCount(3, TrackedWritesFactory::entries($this->connection), 'settled and locked, and the later payments locked');
         self::assertSame([self::ORDER, null, (string) $this->orderPage, true], $this->mails[1]);
         self::assertCount(1, $this->issued, 'keine zweite Rechnung');
         self::assertSame([OrderEvent::PaymentSettled], $this->advanced);
@@ -342,6 +369,7 @@ final class PaymentRecordedTest extends TestCase
 
         return new PaymentRecorded(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $orders,
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             $methods,

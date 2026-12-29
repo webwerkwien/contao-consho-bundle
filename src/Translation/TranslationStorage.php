@@ -3,6 +3,7 @@
 namespace Webwerkwien\ContaoConshoBundle\Translation;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Reads and writes one language block of tl_consho_translation as a unit.
@@ -13,8 +14,10 @@ use Doctrine\DBAL\Connection;
  */
 final class TranslationStorage
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -100,7 +103,7 @@ final class TranslationStorage
         }
 
         if ([] === array_filter($row, static fn (string $value): bool => '' !== $value)) {
-            $this->connection->delete('tl_consho_translation', [
+            $this->writes->delete('tl_consho_translation', [
                 'ptable' => $ptable,
                 'pid' => $pid,
                 'language' => $language,
@@ -132,12 +135,12 @@ final class TranslationStorage
         $row['tstamp'] = time();
 
         if (false !== $id) {
-            $this->connection->update('tl_consho_translation', $row, ['id' => $id]);
+            $this->writes->update('tl_consho_translation', $row, ['id' => $id]);
 
             return;
         }
 
-        $this->connection->insert('tl_consho_translation', [
+        $this->writes->insert('tl_consho_translation', [
             'ptable' => $ptable,
             'pid' => $pid,
             'language' => $language,

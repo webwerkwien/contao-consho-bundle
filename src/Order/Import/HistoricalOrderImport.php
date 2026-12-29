@@ -2,12 +2,12 @@
 
 namespace Webwerkwien\ContaoConshoBundle\Order\Import;
 
-use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineType;
 use Webwerkwien\ContaoConshoBundle\Order\OrderOrigin;
 use Webwerkwien\ContaoConshoBundle\Order\OrderOriginVia;
@@ -52,6 +52,7 @@ final class HistoricalOrderImport
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly ShopCurrencies $currencies,
         #[Autowire(service: 'monolog.logger.contao.general')]
         private readonly LoggerInterface $logger = new NullLogger(),
@@ -399,19 +400,18 @@ final class HistoricalOrderImport
      */
     private function remove(int $orderId): void
     {
-        $deliveries = $this->connection->fetchFirstColumn('SELECT id FROM tl_consho_delivery WHERE pid = ?', [$orderId]);
-
-        if ([] !== $deliveries) {
-            $this->connection->executeStatement('DELETE FROM tl_consho_delivery_item WHERE pid IN (?)', [$deliveries], [ArrayParameterType::INTEGER]);
+        foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_delivery WHERE pid = ?', [$orderId]) as $delivery) {
+            $this->writes->delete('tl_consho_delivery_item', ['pid' => (int) $delivery]);
         }
 
         foreach (self::OWN_TABLES as $table) {
-            $this->connection->delete($table, ['pid' => $orderId]);
+            $this->writes->delete($table, ['pid' => $orderId]);
         }
 
         // A view link the old customer may have been sent in the meantime.
         $this->connection->delete('tl_consho_order_token', ['pid' => $orderId]);
-        $this->connection->delete('tl_consho_order', ['id' => $orderId]);
+        // Last: the latest entry of the change log says that it is gone.
+        $this->writes->delete('tl_consho_order', ['id' => $orderId]);
     }
 
     /**
@@ -422,7 +422,7 @@ final class HistoricalOrderImport
         $billing = $record->billing;
         $shipping = $record->shipping;
 
-        $this->connection->insert('tl_consho_order', [
+        $this->writes->insert('tl_consho_order', [
             'tstamp' => $now,
             'createdAt' => $record->createdAt,
             // 0, not NULL: the old shop confirmed it, or nobody can now. NULL
@@ -473,7 +473,7 @@ final class HistoricalOrderImport
             'shippingPhone' => $shipping['phone'] ?? '',
         ]);
 
-        $orderId = (int) $this->connection->lastInsertId();
+        $orderId = $this->writes->lastInsertId();
         // What a completed order delivered, by when: order item id => quantity.
         // Electronic as DigitalRelease reports a release — services too, which
         // then also carry performedAt ("Leistung erbracht"). Without
@@ -483,7 +483,7 @@ final class HistoricalOrderImport
         $electronic = [];
 
         foreach ($record->items as $sorting => $item) {
-            $this->connection->insert('tl_consho_order_item', [
+            $this->writes->insert('tl_consho_order_item', [
                 'pid' => $orderId,
                 'sorting' => ($sorting + 1) * 128,
                 'tstamp' => $now,
@@ -507,7 +507,7 @@ final class HistoricalOrderImport
                 continue;
             }
 
-            $itemId = (int) $this->connection->lastInsertId();
+            $itemId = $this->writes->lastInsertId();
 
             match (ProductKind::tryFrom($item['kind'])) {
                 ProductKind::Physical => $parcel[$itemId] = $item['quantity'],
@@ -519,7 +519,7 @@ final class HistoricalOrderImport
             return;
         }
 
-        $this->connection->insert('tl_consho_payment', [
+        $this->writes->insert('tl_consho_payment', [
             'pid' => $orderId,
             'tstamp' => $now,
             'receivedAt' => $record->paidAt,
@@ -542,7 +542,7 @@ final class HistoricalOrderImport
             return;
         }
 
-        $this->connection->insert('tl_consho_delivery', [
+        $this->writes->insert('tl_consho_delivery', [
             'pid' => $orderId,
             'tstamp' => $now,
             'shippedAt' => $at,
@@ -555,10 +555,10 @@ final class HistoricalOrderImport
             'lockedAt' => $now,
         ]);
 
-        $deliveryId = (int) $this->connection->lastInsertId();
+        $deliveryId = $this->writes->lastInsertId();
 
         foreach ($lines as $itemId => $quantity) {
-            $this->connection->insert('tl_consho_delivery_item', ['pid' => $deliveryId, 'tstamp' => $now, 'orderItem' => $itemId, 'quantity' => $quantity]);
+            $this->writes->insert('tl_consho_delivery_item', ['pid' => $deliveryId, 'tstamp' => $now, 'orderItem' => $itemId, 'quantity' => $quantity]);
         }
     }
 

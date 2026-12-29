@@ -27,6 +27,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\StockNoticeLimitReached;
 use Webwerkwien\ContaoConshoBundle\Stock\StockNotices;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Confirmation\FakeOptIn;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
@@ -71,7 +72,7 @@ class StockNoticeTest extends TestCase
         // Visible in shop 1 in German (K5: only then a wish).
         $this->connection->insert('tl_consho_product_visibility', ['pid' => 1, 'main' => 1, 'shop' => 1, 'language' => 'de', 'currency' => 'EUR']);
         $this->connection->insert('tl_consho_product', ['id' => 1, 'title' => 'Wanderstock &amp; Hülle', 'stockTracked' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
 
         $this->optIn = new FakeOptIn();
         $this->transport = new SpyTransport();
@@ -113,7 +114,7 @@ class StockNoticeTest extends TestCase
         foreach ([2, 3, 4] as $id) {
             $this->connection->insert('tl_consho_product_visibility', ['pid' => $id, 'main' => $id, 'shop' => 1, 'language' => 'de', 'currency' => 'EUR']);
             $this->connection->insert('tl_consho_product', ['id' => $id, 'title' => 'Artikel '.$id, 'stockTracked' => 1]);
-            (new StockRows($this->connection))->sync($id, 100);
+            (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync($id, 100);
         }
 
         foreach ([1, 2, 3] as $id) {
@@ -217,7 +218,7 @@ class StockNoticeTest extends TestCase
     public function testEinFehlerInDerAdresseHaeltDieAnderenNichtAuf(): void
     {
         $this->connection->insert('tl_consho_product', ['id' => 98, 'title' => 'Kaputt', 'stockTracked' => 1]);
-        (new StockRows($this->connection))->sync(98, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(98, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '3.0000'], ['article' => 98]);
         $this->connection->insert('tl_consho_stock_notice', ['article' => 98, 'main' => 98, 'member' => 5, 'shop' => 1, 'root' => 9, 'language' => 'de']);
         $this->notices()->subscribe(1, 5, 1, 9, 'de', 1000);

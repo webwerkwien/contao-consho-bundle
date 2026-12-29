@@ -3,6 +3,7 @@
 namespace Webwerkwien\ContaoConshoBundle\Document;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Reading a document for delivery and recording its archive (8.3).
@@ -15,8 +16,10 @@ use Doctrine\DBAL\Connection;
  */
 class DbalDocumentStore
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -62,7 +65,7 @@ class DbalDocumentStore
 
     public function markArchived(int $documentId, string $path, string $hash): void
     {
-        $this->connection->update(
+        $this->writes->update(
             'tl_consho_document',
             ['archiveState' => 'stored', 'archivedPath' => $path, 'archivedHash' => $hash],
             ['id' => $documentId],
@@ -71,7 +74,7 @@ class DbalDocumentStore
 
     public function markArchiveFailed(int $documentId): void
     {
-        $this->connection->update('tl_consho_document', ['archiveState' => 'failed'], ['id' => $documentId]);
+        $this->writes->update('tl_consho_document', ['archiveState' => 'failed'], ['id' => $documentId]);
     }
 
     /**

@@ -11,6 +11,7 @@ use Doctrine\DBAL\ParameterType;
 use Symfony\Component\Intl\Currencies;
 use Webwerkwien\ContaoConshoBundle\Digital\EntitlementRevocations;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentPayloadBuilder;
@@ -75,6 +76,7 @@ class WithdrawalProcessing
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
         // These five only build the shared credit lines and refund below.
         DocumentRepositoryInterface $documentRows,
@@ -156,12 +158,12 @@ class WithdrawalProcessing
             $declared = $this->connection->fetchAllKeyValue('SELECT orderItem, id FROM tl_consho_withdrawal_item WHERE pid = ? AND declared = 1', [$withdrawal['id']]);
 
             foreach ($declared as $itemId => $rowId) {
-                $this->connection->update('tl_consho_withdrawal_item', ['acceptedQuantity' => $accepted[(int) $itemId] ?? '0', 'tstamp' => $now], ['id' => $rowId]);
+                $this->writes->update('tl_consho_withdrawal_item', ['acceptedQuantity' => $accepted[(int) $itemId] ?? '0', 'tstamp' => $now], ['id' => $rowId]);
             }
 
             foreach ($accepted as $itemId => $quantity) {
                 if (!isset($declared[$itemId])) {
-                    $this->connection->insert('tl_consho_withdrawal_item', [
+                    $this->writes->insert('tl_consho_withdrawal_item', [
                         'pid' => $withdrawal['id'],
                         'tstamp' => $now,
                         'orderItem' => $itemId,
@@ -188,7 +190,7 @@ class WithdrawalProcessing
                 }
             }
 
-            $this->connection->update('tl_consho_withdrawal', [
+            $this->writes->update('tl_consho_withdrawal', [
                 'state' => 'accepted',
                 'decidedAt' => $now,
                 'refundShipping' => $complete ? (string) $this->shippingLeft((int) $order['id']) : '0',
@@ -219,7 +221,7 @@ class WithdrawalProcessing
             // Abo-8, P79: the value compensation proposed for a service —
             // worked out before the subscriptions end, while the release and
             // the period are still the purchase's.
-            $this->connection->update('tl_consho_withdrawal', [
+            $this->writes->update('tl_consho_withdrawal', [
                 'valueCompensation' => ($this->compensations ?? new ValueCompensation($this->connection))->proposal((int) $withdrawal['id'])['amount'],
             ], ['id' => $withdrawal['id']]);
 
@@ -258,7 +260,7 @@ class WithdrawalProcessing
                 return ProcessingResult::refused('alreadyDecided');
             }
 
-            $this->connection->update('tl_consho_withdrawal', ['state' => 'rejected', 'decidedAt' => $now, 'reason' => $reason, 'tstamp' => $now], ['id' => $withdrawal['id']]);
+            $this->writes->update('tl_consho_withdrawal', ['state' => 'rejected', 'decidedAt' => $now, 'reason' => $reason, 'tstamp' => $now], ['id' => $withdrawal['id']]);
 
             return ProcessingResult::done('rejected', [(string) $withdrawal['number']]);
         });
@@ -284,7 +286,7 @@ class WithdrawalProcessing
      */
     public function recordReturn(int $withdrawalId, int $receivedAt, array $quantities, int $now, array $restock = [], int $user = 0): ProcessingResult
     {
-        return $this->locked($withdrawalId, function (array $withdrawal) use ($receivedAt, $quantities, $now, $restock, $user): ProcessingResult {
+        return $this->locked($withdrawalId, function (array $withdrawal, array $order) use ($receivedAt, $quantities, $now, $restock, $user): ProcessingResult {
             if ('accepted' !== $withdrawal['state']) {
                 return ProcessingResult::refused('notAccepted');
             }
@@ -302,22 +304,25 @@ class WithdrawalProcessing
                     return ProcessingResult::refused('invalidQuantity');
                 }
 
-                $this->connection->update('tl_consho_withdrawal_item', ['returnedQuantity' => (string) $amount, 'tstamp' => $now], ['id' => $rowId]);
+                $this->writes->update('tl_consho_withdrawal_item', ['returnedQuantity' => (string) $amount, 'tstamp' => $now], ['id' => $rowId]);
             }
 
             // Block G (G9): in this transaction, after the quantities — a
             // correction books the difference, never the whole line again.
             if (null !== $this->stock) {
-                foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_withdrawal_item WHERE pid = ?', [$withdrawal['id']]) as $rowId) {
-                    $rowId = (int) $rowId;
-                    $tick = $restock[$rowId] ?? (bool) $this->connection->fetchOne('SELECT restock FROM tl_consho_withdrawal_item WHERE id = ?', [$rowId]);
-                    $this->stock->forWithdrawalItem($rowId, $tick, $now, $user);
-                }
+                $stock = $this->stock;
+                $stock->together((int) $order['id'], function () use ($stock, $withdrawal, $restock, $now, $user): void {
+                    foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_withdrawal_item WHERE pid = ?', [$withdrawal['id']]) as $rowId) {
+                        $rowId = (int) $rowId;
+                        $tick = $restock[$rowId] ?? (bool) $this->connection->fetchOne('SELECT restock FROM tl_consho_withdrawal_item WHERE id = ?', [$rowId]);
+                        $stock->forWithdrawalItem($rowId, $tick, $now, $user);
+                    }
+                });
             }
 
             // An empty date keeps the one recorded (D-3): whoever
             // only corrects a quantity must not erase when the goods came.
-            $this->connection->update('tl_consho_withdrawal', ['returnReceivedAt' => $receivedAt > 0 ? $receivedAt : $withdrawal['returnReceivedAt'], 'tstamp' => $now], ['id' => $withdrawal['id']]);
+            $this->writes->update('tl_consho_withdrawal', ['returnReceivedAt' => $receivedAt > 0 ? $receivedAt : $withdrawal['returnReceivedAt'], 'tstamp' => $now], ['id' => $withdrawal['id']]);
 
             return ProcessingResult::done('returnRecorded', [(string) $withdrawal['number']]);
         });
@@ -416,7 +421,7 @@ class WithdrawalProcessing
                 return $booking;
             }
 
-            $this->connection->update('tl_consho_withdrawal', [
+            $this->writes->update('tl_consho_withdrawal', [
                 'refundShipping' => (string) $shippingAmount,
                 'valueCompensation' => (string) $kept,
                 'refundAmount' => $booking->amount,

@@ -32,6 +32,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Setup\SetupGuide;
 use Webwerkwien\ContaoConshoBundle\Stock\StockIssueSource;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 
@@ -236,7 +237,7 @@ final class DashboardBackendControllerTest extends TestCase
 
         for ($id = 1; $id <= $articles; ++$id) {
             $this->connection->insert('tl_consho_product', ['id' => $id, 'title' => 'Spiel '.$id, 'productType' => 1, 'digitalDelivery' => 'key', 'stockWarning' => '1.0000', 'published' => 1]);
-            (new StockRows($this->connection))->sync($id, 100);
+            (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync($id, 100);
         }
     }
 

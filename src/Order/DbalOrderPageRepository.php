@@ -3,6 +3,7 @@
 namespace Webwerkwien\ContaoConshoBundle\Order;
 
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\Invoicing;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
 
@@ -11,8 +12,10 @@ use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
  */
 class DbalOrderPageRepository
 {
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -95,7 +98,9 @@ class DbalOrderPageRepository
      */
     public function confirmEmail(int $orderId, int $now): void
     {
-        $this->connection->executeStatement(
+        $this->writes->statement(
+            'tl_consho_order',
+            $orderId,
             'UPDATE tl_consho_order SET emailConfirmedAt = ? WHERE id = ? AND emailConfirmedAt IS NULL',
             [$now, $orderId],
         );

@@ -18,6 +18,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 
@@ -256,7 +257,7 @@ final class DeliveryMaskListenerTest extends TestCase
 
     private function contents(): DeliveryContents
     {
-        return new DeliveryContents($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
+        return new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
     }
 
     /**

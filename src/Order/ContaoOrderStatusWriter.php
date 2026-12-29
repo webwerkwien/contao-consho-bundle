@@ -4,8 +4,8 @@ namespace Webwerkwien\ContaoConshoBundle\Order;
 
 use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\Versions;
-use Doctrine\DBAL\Connection;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Writes an automatic status change with a version (spec D 5.3).
@@ -26,10 +26,10 @@ final class ContaoOrderStatusWriter implements OrderStatusWriterInterface
 
     public function __construct(
         private readonly ContaoFramework $framework,
-        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly UrlGeneratorInterface $router,
-        // What a cancellation undoes (K6; optional for tests).
-        private readonly OrderCancellation|null $cancellation = null,
+        // What a cancellation undoes (K6).
+        private readonly OrderCancellation $cancellation,
     ) {
     }
 
@@ -47,11 +47,10 @@ final class ContaoOrderStatusWriter implements OrderStatusWriterInterface
         $versions->setEditUrl($this->router->generate('contao_backend', ['do' => 'consho_order', 'act' => 'edit', 'id' => $orderId]));
         $versions->initialize();
 
-        $this->connection->update('tl_consho_order', ['orderStatus' => $status->id, 'tstamp' => $now], ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', ['orderStatus' => $status->id, 'tstamp' => $now], ['id' => $orderId]);
 
         if ($status->isCancelled) {
-            // Without the service (tests built by hand) only `cancelledAt` is set.
-            ($this->cancellation ?? new OrderCancellation($this->connection))->record($orderId, $now);
+            $this->cancellation->record($orderId, $now);
         }
 
         $versions->create();

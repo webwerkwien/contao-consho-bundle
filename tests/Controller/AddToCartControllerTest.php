@@ -36,6 +36,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionOffers;
 use Webwerkwien\ContaoConshoBundle\Tests\Cart\CartSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 
 /**
@@ -620,7 +621,7 @@ class AddToCartControllerTest extends TestCase
         $this->publishArticle();
         $this->afterAddToCart = 'page';
         $this->cartConnection->update('tl_consho_product', ['stockTracked' => 1], ['id' => self::ARTICLE]);
-        (new StockRows($this->cartConnection))->sync(self::ARTICLE, 1_000);
+        (new StockRows($this->cartConnection, TrackedWritesFactory::create($this->cartConnection)))->sync(self::ARTICLE, 1_000);
 
         $token = CartToken::generate();
         (new DbalCartRepository($this->cartConnection))->create(CartToken::hash($token), 0, self::SHOP, 1_000);

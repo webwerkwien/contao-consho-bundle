@@ -13,6 +13,7 @@ use Webwerkwien\ContaoConshoBundle\Digital\DigitalRelease;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\DeliveryServiceListener;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Order\ServicePerformed;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -125,7 +126,7 @@ final class DeliveryServiceListenerTest extends TestCase
 
         return new DeliveryServiceListener(
             $this->connection,
-            new ServicePerformed($this->connection, $this->createStub(PaymentChangeRepositoryInterface::class)),
+            new ServicePerformed($this->connection, TrackedWritesFactory::create($this->connection), $this->createStub(PaymentChangeRepositoryInterface::class)),
             $release,
             $tokens,
             $router,

@@ -7,6 +7,7 @@ use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Intl\Currencies;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\OrderDraft;
 
 /**
@@ -26,6 +27,7 @@ class VoucherRedemption
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly VoucherLedger $ledger,
         private readonly VoucherWallet $wallet,
         private readonly TranslatorInterface|null $translator = null,
@@ -66,7 +68,7 @@ class VoucherRedemption
             // EZ-4: what a single-purpose voucher pays was taxed at its sale.
             $singlePurpose = SinglePurpose::of($row);
 
-            $this->connection->insert('tl_consho_payment', [
+            $this->writes->insert('tl_consho_payment', [
                 'pid' => $orderId,
                 'tstamp' => $now,
                 'receivedAt' => $now,
@@ -78,7 +80,7 @@ class VoucherRedemption
                 'prepaidTax' => null === $singlePurpose ? '0.0000' : $singlePurpose->taxIn((string) $amount, Currencies::getFractionDigits($draft->currency)),
             ]);
 
-            $paymentId = (int) $this->connection->lastInsertId();
+            $paymentId = $this->writes->lastInsertId();
 
             try {
                 $this->ledger->book((int) $voucher['id'], (string) $amount->negated(), VoucherBookingType::Redeem, $now, $orderId, $paymentId);

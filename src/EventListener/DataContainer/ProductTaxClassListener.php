@@ -8,6 +8,7 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\DataContainer;
 use Contao\Message;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Pricing\HomeCountries;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 use Webwerkwien\ContaoConshoBundle\Pricing\PriceEntry;
@@ -49,6 +50,7 @@ class ProductTaxClassListener
      */
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly HomeCountries $homeCountries,
         private readonly PriceEntry $entry,
         private readonly MoneyFormatter $money,
@@ -135,7 +137,7 @@ class ProductTaxClassListener
         foreach ($planned as $price) {
             // Only the net that was read: a row changed meanwhile is the
             // operator's, not this conversion's.
-            if ($this->connection->executeStatement('UPDATE tl_consho_price SET net = ? WHERE id = ? AND net = ?', [$price['newNet'], $price['id'], $price['net']]) > 0) {
+            if ($this->writes->statement('tl_consho_price', $price['id'], 'UPDATE tl_consho_price SET net = ? WHERE id = ? AND net = ?', [$price['newNet'], $price['id'], $price['net']]) > 0) {
                 $converted[] = $price['label'];
             }
         }

@@ -6,10 +6,10 @@ use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\DataContainer;
 use Contao\DC_Table;
-use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Webwerkwien\ContaoConshoBundle\Catalog\CustomField;
 use Webwerkwien\ContaoConshoBundle\Catalog\CustomFieldValues;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Translation\CustomFieldTranslations;
 
 /**
@@ -57,7 +57,7 @@ class CustomFieldsListener
 
     public function __construct(
         private readonly CustomFieldValues $values,
-        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly Security $security,
         private readonly CustomFieldTranslations $translations,
     ) {
@@ -205,7 +205,7 @@ class CustomFieldsListener
             $after = $this->values->merge($before, $this->fields[$id] ?? $this->values->fieldsOf($id), $own);
 
             if ($after !== $before) {
-                $this->connection->update('tl_consho_product', ['customFieldValues' => $this->values->column($after)], ['id' => $id]);
+                $this->writes->update('tl_consho_product', ['customFieldValues' => $this->values->column($after)], ['id' => $id]);
                 $changed = true;
             }
         }

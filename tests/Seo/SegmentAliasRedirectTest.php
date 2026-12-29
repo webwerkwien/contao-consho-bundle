@@ -18,6 +18,7 @@ use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalRedirectResolver;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
@@ -322,7 +323,7 @@ class SegmentAliasRedirectTest extends TestCase
 
         self::assertSame([2], $this->recordedStartpoints());
         self::assertContains([2, '/en/product/kraeuterhaus/herbal-bitters.html', 10], $this->recorded());
-        self::assertSame('herb-house', (new TranslationStorage($this->connection))->read(self::MANUFACTURER, 7, 'en', 'alias'));
+        self::assertSame('herb-house', (new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)))->read(self::MANUFACTURER, 7, 'en', 'alias'));
     }
 
     // ── Restoring a version ─────────────────────────────────────────────
@@ -389,7 +390,7 @@ class SegmentAliasRedirectTest extends TestCase
 
         return new TranslationFieldsListener(
             new ShopLanguages($this->connection),
-            new TranslationStorage($this->connection),
+            new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)),
             new AliasFactory($this->createMock(Slug::class), $this->connection),
             $security,
             $this->recorder(),

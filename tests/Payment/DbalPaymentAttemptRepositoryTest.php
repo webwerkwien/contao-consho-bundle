@@ -9,6 +9,7 @@ use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Payment\AttemptState;
 use Webwerkwien\ContaoConshoBundle\Payment\DbalPaymentAttemptRepository;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -184,6 +185,25 @@ class DbalPaymentAttemptRepositoryTest extends TestCase
         $this->repository()->recordPayment($attempt, '13.9000', 'T-1', 'Test-Anbieter', 301);
     }
 
+    /**
+     * The money changes the order, an attempt does not — and an attempt opened
+     * after a logged payment still answers with its own id.
+     */
+    public function testNurDieZahlungAendertDieBestellung(): void
+    {
+        $repository = $this->repository();
+        $id = $repository->open(4, new PaymentMethod(7, 'test', 'Test', []), '13.9000', 'EUR', str_repeat('a', 64), 100);
+        $repository->setState($id, AttemptState::Succeeded, 200, 'T-1');
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        $attempt = $repository->byId($id);
+        self::assertNotNull($attempt);
+        $repository->recordPayment($attempt, '13.9000', 'T-1', 'Test-Anbieter', 300);
+        self::assertSame(['order 4 change'], TrackedWritesFactory::entries($this->connection));
+
+        self::assertSame($id + 1, $repository->open(4, new PaymentMethod(7, 'test', 'Test', []), '1', 'EUR', str_repeat('b', 64), 400));
+    }
+
     public function testDieTatsaechlicheMethodeStehtInDerZeile(): void
     {
         $this->repository()->open(4, new PaymentMethod(7, 'test', 'Test', []), '13.9000', 'EUR', str_repeat('a', 64), 100);
@@ -197,6 +217,6 @@ class DbalPaymentAttemptRepositoryTest extends TestCase
 
     private function repository(): DbalPaymentAttemptRepository
     {
-        return new DbalPaymentAttemptRepository($this->connection);
+        return new DbalPaymentAttemptRepository($this->connection, TrackedWritesFactory::create($this->connection));
     }
 }

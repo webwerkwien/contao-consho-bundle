@@ -13,6 +13,7 @@ use Webwerkwien\ContaoConshoBundle\Catalog\AliasFactory;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\TranslationFieldsListener;
 use Webwerkwien\ContaoConshoBundle\Seo\DbalProductPageRepository;
 use Webwerkwien\ContaoConshoBundle\Seo\RedirectRecorder;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
@@ -38,6 +39,7 @@ class TranslationFieldsListenerTest extends TestCase
         DcaSchema::createCore($this->connection, 'tl_page');
         // A translated manufacturer alias reaches RedirectRecorder, which reads
         // the manufacturer's own alias and the startpoints.
+        DcaSchema::create($this->connection, 'tl_consho_product');
         DcaSchema::create($this->connection, 'tl_consho_manufacturer');
         DcaSchema::create($this->connection, 'tl_consho_shop');
         DcaSchema::create($this->connection, 'tl_consho_product_shop');
@@ -435,7 +437,7 @@ class TranslationFieldsListenerTest extends TestCase
 
     private function storage(): TranslationStorage
     {
-        return new TranslationStorage($this->connection);
+        return new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
     }
 
     /**

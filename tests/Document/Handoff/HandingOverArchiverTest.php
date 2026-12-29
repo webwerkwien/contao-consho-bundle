@@ -18,6 +18,7 @@ use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoiceProviderInterface;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoiceProviders;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoicingPolicy;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\PendingDocument;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Tests\Document\Invoicing\FakeInvoiceProvider;
@@ -269,6 +270,6 @@ class HandingOverArchiverTest extends TestCase
             return ['pdf' => '%PDF-'.$id, 'fileName' => 're.pdf', 'fromArchive' => false, 'archiveProblem' => false, 'logoMissing' => false];
         });
 
-        return new HandingOverArchiver($inner, $handlers, new DbalDocumentStore($this->connection), $pdfs, $logger ?? $this->createMock(LoggerInterface::class), $policy);
+        return new HandingOverArchiver($inner, $handlers, new DbalDocumentStore($this->connection, TrackedWritesFactory::create($this->connection)), $pdfs, $logger ?? $this->createMock(LoggerInterface::class), $policy);
     }
 }

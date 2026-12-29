@@ -39,10 +39,9 @@ class OrderStatusListener
         private readonly DbalOrderStatusRepository $statuses,
         private readonly OrderBalanceReaderInterface $balances,
         private readonly MoneyFormatter $money,
-        // What a cancellation undoes (K6). Optional for the tests built by
-        // hand; the container wires it.
-        private readonly OrderCancellation|null $cancellation = null,
-        // Who cancelled, for the stock movement (G-8); optional likewise.
+        // What a cancellation undoes (K6).
+        private readonly OrderCancellation $cancellation,
+        // Who cancelled, for the stock movement (G-8). Optional for the tests.
         private readonly Security|null $security = null,
         // dev#1: whether the open invoice can be cancelled with the order.
         private readonly CancellationInvoice|null $invoice = null,
@@ -136,8 +135,7 @@ class OrderStatusListener
         );
 
         if ($cancelling) {
-            // Without the service (tests built by hand) only `cancelledAt` is set.
-            ($this->cancellation ?? new OrderCancellation($this->connection))->record($orderId, $now, $userId);
+            $this->cancellation->record($orderId, $now, $userId);
         }
     }
 

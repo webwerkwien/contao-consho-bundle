@@ -10,6 +10,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\CoupledPriceInputListener;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\PriceInputListener;
 use Webwerkwien\ContaoConshoBundle\Pricing\DbalMarketRepository;
@@ -22,6 +23,7 @@ use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxRateRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\TaxResolver;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
 
 class PriceInputListenerTest extends TestCase
@@ -230,6 +232,7 @@ class PriceInputListenerTest extends TestCase
             $connection,
             new PriceEntry($this->grossCalculator()),
             new RequestStack(),
+            TrackedWritesFactory::create($connection),
         );
 
         self::assertSame(['GBP' => 'GBP'], $listener->currencyOptions());
@@ -623,6 +626,7 @@ class PriceInputListenerTest extends TestCase
             $connection,
             new PriceEntry($calculator ?? $this->grossCalculator(['AT' => '20.0000', 'DE' => '19.0000'])),
             $requests,
+            $this->createMock(TrackedWrites::class),
             static fn (): int => self::NOW,
         );
     }

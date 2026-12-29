@@ -9,6 +9,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 
@@ -80,6 +81,30 @@ final class DeliveryContentsTest extends TestCase
         self::assertFalse($this->contents()->replaced(77), 'eine Reklamation ohne Positionen');
     }
 
+    /** The id is the delivery's, although the log is written in between. */
+    public function testANewDeliveryWithItsItems(): void
+    {
+        $before = \count(TrackedWritesFactory::entries($this->connection));
+        $id = $this->contents()->create(7, [1 => '2', 2 => '0'], 500, 9);
+
+        self::assertSame(6, $id);
+        $row = $this->connection->fetchAssociative('SELECT pid, tstamp, shippedAt, complaint, reportedAt FROM tl_consho_delivery WHERE id = 6');
+        self::assertIsArray($row);
+        self::assertSame([7, 500, 500, 9, null], [(int) $row['pid'], (int) $row['tstamp'], (int) $row['shippedAt'], (int) $row['complaint'], $row['reportedAt']]);
+        self::assertSame([1 => 2.0], array_map(floatval(...), $this->contents()->current($id)), 'none left, no row');
+        self::assertSame(['order 7 change', 'order 7 change'], \array_slice(TrackedWritesFactory::entries($this->connection), $before));
+    }
+
+    /** Emptied, too: the rows are gone, and the order hears of it. */
+    public function testReplacingTheItemsChangesTheOrder(): void
+    {
+        $before = \count(TrackedWritesFactory::entries($this->connection));
+        $this->contents()->replace(5, [], 500);
+
+        self::assertSame([], $this->contents()->current(5));
+        self::assertSame(['order 7 change'], \array_slice(TrackedWritesFactory::entries($this->connection), $before));
+    }
+
     /**
      * @param array<int, string> $items
      */
@@ -101,6 +126,6 @@ final class DeliveryContentsTest extends TestCase
 
     private function contents(): DeliveryContents
     {
-        return new DeliveryContents($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
+        return new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
     }
 }

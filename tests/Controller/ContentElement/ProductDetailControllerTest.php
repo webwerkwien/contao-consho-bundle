@@ -83,6 +83,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLineTerms;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionOffers;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionRule;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -571,7 +572,7 @@ class ProductDetailControllerTest extends TestCase
         self::assertSame(self::ML_750_VARIANT, $before['purchase']['articleId']);
 
         $this->connection->update('tl_consho_product', ['stockTracked' => 1], ['id' => self::PRODUCT]);
-        (new StockRows($this->connection))->sync(self::PRODUCT, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(self::PRODUCT, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '5.0000'], ['article' => self::ML_250_VARIANT]);
         $this->connection->update('tl_consho_stock', ['availableFrom' => 1_798_761_600], ['article' => self::ML_750_VARIANT]);
 
@@ -607,7 +608,7 @@ class ProductDetailControllerTest extends TestCase
     {
         DcaSchema::create($this->connection, 'tl_consho_stock_notice');
         $this->connection->update('tl_consho_product', ['stockTracked' => 1], ['id' => self::PRODUCT]);
-        (new StockRows($this->connection))->sync(self::PRODUCT, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(self::PRODUCT, 100);
 
         $guest = $this->render('https://example.org/produkt/schwedenbitter.html?variant=6')['data'];
         self::assertSame(['articleId' => self::ML_750_VARIANT, 'main' => self::PRODUCT, 'pageId' => 123, 'state' => 'login'], $guest['stockNotice']);

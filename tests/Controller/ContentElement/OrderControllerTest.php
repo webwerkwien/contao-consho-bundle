@@ -73,6 +73,7 @@ use Webwerkwien\ContaoConshoBundle\Digital\DigitalFiles;
 use Webwerkwien\ContaoConshoBundle\Digital\KeyPoolHandler;
 use Webwerkwien\ContaoConshoBundle\Digital\OrderPageDownloads;
 use Webwerkwien\ContaoConshoBundle\Document\ArchiveFolderProtector;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Digital\FakePresentableHandler;
 
 require_once __DIR__.'/../../Notification/OrderConfirmationTest.php';
@@ -1042,7 +1043,7 @@ class OrderControllerTest extends TestCase
 
         return new class(
             new TokenValidator($tokens),
-            new DbalOrderPageRepository($this->connection),
+            new DbalOrderPageRepository($this->connection, TrackedWritesFactory::create($this->connection)),
             new ShopResolver($this->framework()),
             new ShopLanguages($this->connection),
             $source,
@@ -1092,7 +1093,7 @@ class OrderControllerTest extends TestCase
         return new OrderPageWithdrawal(
             $windows,
             $repository,
-            new WithdrawalRecorder($this->connection, $windows, $repository, $mail, $links),
+            new WithdrawalRecorder($this->connection, TrackedWritesFactory::create($this->connection), $windows, $repository, $mail, $links),
             new MoneyFormatter(),
         );
     }

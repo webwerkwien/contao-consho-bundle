@@ -10,6 +10,7 @@ use Symfony\Component\Intl\Currencies;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\ParameterType;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Digital\EntitlementRevocations;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
@@ -63,6 +64,7 @@ class ComplaintProcessing
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
         // These five only build the shared credit lines and refund below.
         DocumentRepositoryInterface $documentRows,
@@ -188,7 +190,7 @@ class ComplaintProcessing
             // Every line is written, so a line left out of a new decision
             // no longer counts with the old one.
             foreach ($rows as $rowId => $row) {
-                $this->connection->update('tl_consho_complaint_item', [
+                $this->writes->update('tl_consho_complaint_item', [
                     'rescindedQuantity' => 'rescission' === $remedy ? ($decided[$rowId] ?? '0') : '0',
                     'reduction' => 'reduction' === $remedy && isset($decided[$rowId]) ? $decided[$rowId] : null,
                     'replacementQuantity' => '0',
@@ -196,7 +198,7 @@ class ComplaintProcessing
                 ], ['id' => $rowId]);
             }
 
-            $this->connection->update('tl_consho_complaint', [
+            $this->writes->update('tl_consho_complaint', [
                 'remedy' => $remedy,
                 'state' => 'inProgress',
                 'decidedAt' => $now,
@@ -312,10 +314,10 @@ class ComplaintProcessing
             }
 
             foreach (array_keys($rows) as $rowId) {
-                $this->connection->update('tl_consho_complaint_item', ['rescindedQuantity' => '0', 'reduction' => null, 'replacementQuantity' => $replace[$rowId] ?? '0', 'tstamp' => $now], ['id' => $rowId]);
+                $this->writes->update('tl_consho_complaint_item', ['rescindedQuantity' => '0', 'reduction' => null, 'replacementQuantity' => $replace[$rowId] ?? '0', 'tstamp' => $now], ['id' => $rowId]);
             }
 
-            $this->connection->update('tl_consho_complaint', [
+            $this->writes->update('tl_consho_complaint', [
                 'remedy' => $remedy,
                 'state' => 'inProgress',
                 'decidedAt' => $now,
@@ -361,13 +363,23 @@ class ComplaintProcessing
                 }
             }
 
-            foreach (array_keys($this->rows($complaintId)) as $rowId) {
-                $this->connection->update('tl_consho_complaint_item', ['rescindedQuantity' => '0', 'reduction' => null, 'replacementQuantity' => '0', 'restock' => 0, 'tstamp' => $now], ['id' => $rowId]);
-                $this->stock?->forComplaintItem($rowId, false, $now, $user);
+            $rowIds = array_keys($this->rows($complaintId));
+
+            foreach ($rowIds as $rowId) {
+                $this->writes->update('tl_consho_complaint_item', ['rescindedQuantity' => '0', 'reduction' => null, 'replacementQuantity' => '0', 'restock' => 0, 'tstamp' => $now], ['id' => $rowId]);
+            }
+
+            if (null !== $this->stock) {
+                $stock = $this->stock;
+                $stock->together($orderId, static function () use ($stock, $rowIds, $now, $user): void {
+                    foreach ($rowIds as $rowId) {
+                        $stock->forComplaintItem($rowId, false, $now, $user);
+                    }
+                });
             }
 
             // No remedy: nothing was granted.
-            $this->connection->update('tl_consho_complaint', [
+            $this->writes->update('tl_consho_complaint', [
                 'state' => 'rejected',
                 'remedy' => '',
                 'rejectReason' => $reason,
@@ -419,7 +431,7 @@ class ComplaintProcessing
                 return ProcessingResult::refused('replacementDraftOpen');
             }
 
-            $this->connection->update('tl_consho_complaint', ['state' => 'resolved', 'resolvedAt' => $now, 'tstamp' => $now], ['id' => $complaint['id']]);
+            $this->writes->update('tl_consho_complaint', ['state' => 'resolved', 'resolvedAt' => $now, 'tstamp' => $now], ['id' => $complaint['id']]);
 
             return ProcessingResult::done('closed', [(string) $complaint['number']]);
         });
@@ -442,15 +454,15 @@ class ComplaintProcessing
             $complaintId = (int) $complaint['id'];
 
             foreach ($this->connection->fetchFirstColumn('SELECT id FROM tl_consho_delivery WHERE complaint = ? AND reportedAt IS NULL', [$complaintId]) as $deliveryId) {
-                $this->connection->delete('tl_consho_delivery_item', ['pid' => (int) $deliveryId]);
-                $this->connection->delete('tl_consho_delivery', ['id' => (int) $deliveryId]);
+                $this->writes->delete('tl_consho_delivery_item', ['pid' => (int) $deliveryId]);
+                $this->writes->delete('tl_consho_delivery', ['id' => (int) $deliveryId]);
             }
 
             foreach (array_keys($this->rows($complaintId)) as $rowId) {
-                $this->connection->update('tl_consho_complaint_item', ['rescindedQuantity' => '0', 'reduction' => null, 'replacementQuantity' => '0', 'tstamp' => $now], ['id' => $rowId]);
+                $this->writes->update('tl_consho_complaint_item', ['rescindedQuantity' => '0', 'reduction' => null, 'replacementQuantity' => '0', 'tstamp' => $now], ['id' => $rowId]);
             }
 
-            $this->connection->update('tl_consho_complaint', [
+            $this->writes->update('tl_consho_complaint', [
                 'remedy' => '',
                 'state' => 'open',
                 'decidedAt' => null,
@@ -549,7 +561,7 @@ class ComplaintProcessing
      */
     public function recordReturn(int $complaintId, int $receivedAt, array $quantities, int $now, array $restock = [], int $user = 0): ProcessingResult
     {
-        return $this->locked($complaintId, function (array $complaint) use ($receivedAt, $quantities, $now, $restock, $user): ProcessingResult {
+        return $this->locked($complaintId, function (array $complaint, array $order) use ($receivedAt, $quantities, $now, $restock, $user): ProcessingResult {
             if ('rejected' === $complaint['state']) {
                 return ProcessingResult::refused('alreadyDecided');
             }
@@ -567,22 +579,24 @@ class ComplaintProcessing
                     return ProcessingResult::refused('invalidQuantity');
                 }
 
-                $this->connection->update('tl_consho_complaint_item', ['returnedQuantity' => (string) $amount, 'tstamp' => $now], ['id' => $rowId]);
+                $this->writes->update('tl_consho_complaint_item', ['returnedQuantity' => (string) $amount, 'tstamp' => $now], ['id' => $rowId]);
             }
 
             // After the quantities: a correction books the difference. Goods
             // in for repair go back to the customer, never into stock (A1).
             if (null !== $this->stock) {
                 $repair = 'repair' === $complaint['remedy'];
-
-                foreach (array_keys($rows) as $rowId) {
-                    $tick = !$repair && ($restock[$rowId] ?? (bool) $this->connection->fetchOne('SELECT restock FROM tl_consho_complaint_item WHERE id = ?', [$rowId]));
-                    $this->stock->forComplaintItem($rowId, $tick, $now, $user);
-                }
+                $stock = $this->stock;
+                $stock->together((int) $order['id'], function () use ($stock, $rows, $repair, $restock, $now, $user): void {
+                    foreach (array_keys($rows) as $rowId) {
+                        $tick = !$repair && ($restock[$rowId] ?? (bool) $this->connection->fetchOne('SELECT restock FROM tl_consho_complaint_item WHERE id = ?', [$rowId]));
+                        $stock->forComplaintItem($rowId, $tick, $now, $user);
+                    }
+                });
             }
 
             // An empty date keeps the one recorded.
-            $this->connection->update('tl_consho_complaint', [
+            $this->writes->update('tl_consho_complaint', [
                 'returnReceivedAt' => $receivedAt > 0 ? $receivedAt : $complaint['returnReceivedAt'],
                 'tstamp' => $now,
             ], ['id' => $complaint['id']]);
@@ -657,7 +671,7 @@ class ComplaintProcessing
                 return $booking;
             }
 
-            $this->connection->update('tl_consho_complaint', [
+            $this->writes->update('tl_consho_complaint', [
                 'refundShipping' => (string) $shippingAmount,
                 'refundAmount' => $booking->amount,
                 'refundedAt' => $now,

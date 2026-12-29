@@ -78,18 +78,7 @@ final class ReplacementDelivery
             return ProcessingResult::refused('nothingToReplace', [(string) $complaint['number']]);
         }
 
-        // As DeliveryListener::onCreate: shipped "now" until the operator says otherwise.
-        $this->connection->insert('tl_consho_delivery', [
-            'pid' => $orderId,
-            'tstamp' => $now,
-            'shippedAt' => $now,
-            'carrier' => '',
-            'trackingNumber' => '',
-            'complaint' => $complaintId,
-        ]);
-
-        $deliveryId = (int) $this->connection->lastInsertId();
-        $this->contents->replace($deliveryId, $items, $now);
+        $deliveryId = $this->contents->create($orderId, $items, $now, $complaintId);
 
         return ProcessingResult::done('replacementCreated', [(string) $complaint['number'], (string) $deliveryId]);
     }

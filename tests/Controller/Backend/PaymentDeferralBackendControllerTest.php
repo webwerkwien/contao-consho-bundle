@@ -22,6 +22,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentDeferral;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 
@@ -137,7 +138,7 @@ final class PaymentDeferralBackendControllerTest extends TestCase
         $twig = new Environment($loader, ['strict_variables' => true]);
         $twig->addGlobal('contao', ['request_token' => 'tok']);
 
-        $deferral = new PaymentDeferral($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
+        $deferral = new PaymentDeferral($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()));
 
         return new PaymentDeferralBackendController($this->connection, $security, $framework, $requests, $twig, $deferral);
     }

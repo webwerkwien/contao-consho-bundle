@@ -6,6 +6,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Symfony\Component\DependencyInjection\Attribute\AutowireServiceClosure;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentRepositoryInterface;
@@ -15,6 +16,7 @@ use Webwerkwien\ContaoConshoBundle\Notification\OrderEventMail;
 use Webwerkwien\ContaoConshoBundle\Notification\OrderPageLink;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentChangeRepositoryInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\InvoicePaymentHandler;
+use Webwerkwien\ContaoConshoBundle\Payment\NotificationProcessor;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentAttempt;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlers;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
@@ -66,6 +68,10 @@ class SubscriptionChargeFallback
         // error channel as ERROR whatever the level.
         #[Autowire(service: 'monolog.logger.contao.general')]
         private readonly LoggerInterface $general = new NullLogger(),
+        // A closure: the processor needs this class, which would otherwise
+        // need it back.
+        #[AutowireServiceClosure(NotificationProcessor::class)]
+        private readonly \Closure|null $notifications = null,
     ) {
     }
 
@@ -155,7 +161,9 @@ class SubscriptionChargeFallback
      * P96: every follow-up order whose charge has not come to anything for
      * PENDING_DAYS. The question is asked of the ORDER, not of an attempt:
      * a charge interrupted before its attempt was opened is found as well.
-     * Never one the customer is paying in the browser right now.
+     * Never one the customer is paying in the browser right now, and never
+     * one whose pending charge the provider, asked, still clears or has
+     * paid (NotificationProcessor::chargeUnderWay()).
      *
      * @return list<int> the orders that went "on account"
      */
@@ -183,7 +191,13 @@ class SubscriptionChargeFallback
 
         foreach ($candidates as $orderId) {
             try {
-                if ($this->toInvoice($orderId, $now, true)) {
+                // Still cleared at the provider, or paid meanwhile: not yet.
+                if (null !== $this->notifications && $this->notifier()->chargeUnderWay($orderId, $now)) {
+                    continue;
+                }
+
+                // Refused when asked just now: the refusal itself put it there.
+                if ($this->toInvoice($orderId, $now, true) || $this->isOnAccount($orderId)) {
                     $lapsed[] = $orderId;
                 }
             } catch (\Throwable $e) {
@@ -192,6 +206,28 @@ class SubscriptionChargeFallback
         }
 
         return $lapsed;
+    }
+
+    /** Only for a candidate of lapse(), which was not "on account" before. */
+    private function isOnAccount(int $orderId): bool
+    {
+        return false !== $this->connection->fetchOne(
+            'SELECT o.id FROM tl_consho_order o
+               JOIN tl_consho_payment_method m ON m.id = o.paymentMethod
+              WHERE o.id = ? AND m.type = ? AND (o.paymentChangedAt IS NULL OR o.paymentChangedAt = 0)',
+            [$orderId, InvoicePaymentHandler::getType()],
+        );
+    }
+
+    private function notifier(): NotificationProcessor
+    {
+        $notifications = ($this->notifications ?? throw new \LogicException('No notification processor.'))();
+
+        if (!$notifications instanceof NotificationProcessor) {
+            throw new \LogicException('Not a notification processor.');
+        }
+
+        return $notifications;
     }
 
     /**

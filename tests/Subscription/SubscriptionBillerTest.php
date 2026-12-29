@@ -15,11 +15,15 @@ use Webwerkwien\ContaoConshoBundle\Address\VatIdValidatorInterface;
 use Webwerkwien\ContaoConshoBundle\Checkout\MemberCheckoutDefaults;
 use Webwerkwien\ContaoConshoBundle\Customer\MemberVatId;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReport;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
+use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\OrderDraft;
 use Webwerkwien\ContaoConshoBundle\Order\OrderFactoryInterface;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineDraft;
+use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Payment\DbalPaymentMethodRepository;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionAgreedPrice;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionBiller;
@@ -28,6 +32,7 @@ use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLineTerms;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLockInterface;
 use Webwerkwien\ContaoConshoBundle\Tax\CountryProvider;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -130,6 +135,8 @@ class SubscriptionBillerTest extends TestCase
         self::assertSame(['E-Book Kräuterkunde', 'EB-001', '4,17 € / Monat · Laufzeit 1 Jahr', 'digital'], [$line->title, $line->sku, $line->terms, $line->kind]);
 
         self::assertSame([1, 'WEB-00090-1', 91], [$billed->subscriptionId, $billed->subscriptionNumber, $billed->orderId]);
+        // The delivery and its line, on the follow-up order.
+        self::assertSame(array_fill(0, 2, 'order 91 change'), TrackedWritesFactory::entries($this->connection));
     }
 
     public function testDiePeriodeKommtAusDemKalenderVomStart(): void
@@ -658,6 +665,7 @@ class SubscriptionBillerTest extends TestCase
             $orders,
             new SubscriptionBillingMethod(new DbalPaymentMethodRepository($this->connection)),
             $deliveries,
+            new DeliveryContents($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator())),
             new SubscriptionCalendar(self::ZONE),
             $archiver,
             new class(function (string $line): void { $this->warnings[] = $line; }) extends AbstractLogger {

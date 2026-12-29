@@ -12,6 +12,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalance;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentState;
 use Webwerkwien\ContaoConshoBundle\Payment\Aftermath\PaymentClaim;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -52,6 +53,7 @@ final class PaymentClaimTest extends TestCase
         $dueAt = (new \DateTimeImmutable('2027-01-20 23:59:59'))->getTimestamp();
         self::assertSame($dueAt, (int) $this->connection->fetchOne('SELECT paymentDueAt FROM tl_consho_order'));
         self::assertSame([[1, '30', $dueAt, (string) $this->orderPage]], $this->mails);
+        self::assertSame(['order 1 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testNothingToClaimWithoutAStandingChargeback(): void
@@ -133,6 +135,6 @@ final class PaymentClaimTest extends TestCase
             return $this->mailSent;
         });
 
-        return new PaymentClaim($this->connection, $balances, $links, $mail);
+        return new PaymentClaim($this->connection, TrackedWritesFactory::create($this->connection), $balances, $links, $mail);
     }
 }

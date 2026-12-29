@@ -15,6 +15,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\PaymentActions;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 
@@ -54,6 +55,15 @@ final class RefundPayoutCorrectionTest extends TestCase
         self::assertSame(self::NOW, (int) $booked['lockedAt']);
         // No money moves: nothing to pay out, nothing a cron would pick up.
         self::assertSame('', $booked['payoutState']);
+    }
+
+    public function testEineKorrekturAendertDieBestellung(): void
+    {
+        self::assertNull($this->payout()->correct(1, 101, '101', 'zu viel', self::NOW));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        $this->payout()->correct(1, 101, '90', '100 statt 10 erfasst', self::NOW);
+        self::assertSame(['order 1 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testHoechstensDerRest(): void
@@ -135,7 +145,7 @@ final class RefundPayoutCorrectionTest extends TestCase
             }
         };
 
-        return new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator([
+        return new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator([
             'card' => static fn (): PaymentHandlerInterface => new FakeRefundingHandler(),
             'prepayment' => static fn (): PaymentHandlerInterface => new PrepaymentHandler(),
         ])));

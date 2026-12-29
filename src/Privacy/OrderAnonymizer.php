@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Removes the personal data of one order whose retention period has ended
@@ -53,6 +54,7 @@ class OrderAnonymizer
 
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         #[Autowire(service: 'contao.filesystem.virtual.files')]
         private readonly VirtualFilesystemInterface $files,
         #[Autowire(service: 'monolog.logger.contao.error')]
@@ -93,7 +95,7 @@ class OrderAnonymizer
                 return null;
             }
 
-            $this->connection->update(
+            $this->writes->update(
                 'tl_consho_order',
                 array_fill_keys(self::ORDER_FIELDS, '') + ['member' => 0, 'anonymizedAt' => $now, 'tstamp' => $now],
                 ['id' => $orderId],
@@ -126,7 +128,7 @@ class OrderAnonymizer
                     $update += ['archiveState' => 'removed', 'archivedPath' => '', 'archivedHash' => ''];
                 }
 
-                $this->connection->update('tl_consho_document', $update, ['id' => $document['id']]);
+                $this->writes->update('tl_consho_document', $update, ['id' => $document['id']]);
             }
 
             $childIds = [];
@@ -135,20 +137,21 @@ class OrderAnonymizer
                 $childIds[$table] = array_map('intval', $this->connection->fetchFirstColumn("SELECT id FROM $table WHERE pid = ?", [$orderId]));
             }
 
-            $this->connection->executeStatement("UPDATE tl_consho_withdrawal SET name = '', email = '', part = NULL, message = NULL, reason = NULL, tstamp = ? WHERE pid = ?", [$now, $orderId]);
+            $this->writes->update('tl_consho_withdrawal', ['name' => '', 'email' => '', 'part' => null, 'message' => null, 'reason' => null, 'tstamp' => $now], ['pid' => $orderId]);
             // Block Reklamation: the lines of the complaints, through their complaint.
             $childIds['tl_consho_complaint_item'] = array_map('intval', $this->connection->fetchFirstColumn(
                 'SELECT ci.id FROM tl_consho_complaint_item ci INNER JOIN tl_consho_complaint c ON c.id = ci.pid WHERE c.pid = ?',
                 [$orderId],
             ));
 
-            $this->connection->executeStatement('UPDATE tl_consho_complaint SET note = NULL, rejectReason = NULL, tstamp = ? WHERE pid = ?', [$now, $orderId]);
-            $this->connection->executeStatement(
-                'UPDATE tl_consho_complaint_item SET defect = NULL, tstamp = ? WHERE pid IN (SELECT id FROM tl_consho_complaint WHERE pid = ?)',
-                [$now, $orderId],
-            );
-            $this->connection->executeStatement("UPDATE tl_consho_payment SET reference = '', tstamp = ? WHERE pid = ?", [$now, $orderId]);
-            $this->connection->executeStatement("UPDATE tl_consho_delivery SET trackingNumber = '', tstamp = ? WHERE pid = ?", [$now, $orderId]);
+            $this->writes->update('tl_consho_complaint', ['note' => null, 'rejectReason' => null, 'tstamp' => $now], ['pid' => $orderId]);
+
+            foreach ($childIds['tl_consho_complaint'] as $complaint) {
+                $this->writes->update('tl_consho_complaint_item', ['defect' => null, 'tstamp' => $now], ['pid' => $complaint]);
+            }
+
+            $this->writes->update('tl_consho_payment', ['reference' => '', 'tstamp' => $now], ['pid' => $orderId]);
+            $this->writes->update('tl_consho_delivery', ['trackingNumber' => '', 'tstamp' => $now], ['pid' => $orderId]);
 
             // The provider's transaction reference names the payer at the
             // provider (D-5); the attempt itself stays. Not the
@@ -294,9 +297,11 @@ class OrderAnonymizer
 
         foreach ($ids as $id) {
             $this->connection->transactional(function () use ($id, $now): void {
-                $this->connection->executeStatement(
-                    "UPDATE tl_consho_withdrawal SET name = '', email = '', orderReference = '', part = NULL, message = NULL, reason = NULL, tstamp = ? WHERE id = ? AND pid = 0",
-                    [$now, $id],
+                // Without an order there is nothing for the change log to name.
+                $this->writes->update(
+                    'tl_consho_withdrawal',
+                    ['name' => '', 'email' => '', 'orderReference' => '', 'part' => null, 'message' => null, 'reason' => null, 'tstamp' => $now],
+                    ['id' => $id, 'pid' => 0],
                 );
                 $this->connection->delete('tl_version', ['fromTable' => 'tl_consho_withdrawal', 'pid' => $id]);
             });

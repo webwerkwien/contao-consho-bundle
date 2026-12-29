@@ -61,6 +61,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentState;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherLedger;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherRedemption;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherWallet;
@@ -458,7 +459,7 @@ class CheckoutAgreesWithOrderTest extends TestCase
 
         // The order as OrderFactory wrote it, into the redemption's database.
         $db->insert('tl_consho_order', ['id' => 1, 'orderNumber' => 'WEB-00001', 'shop' => 1, 'grandTotal' => $grandTotal]);
-        (new VoucherRedemption($db, new VoucherLedger($db), new VoucherWallet($db)))->redeem(1, $draft, self::NOW);
+        (new VoucherRedemption($db, TrackedWritesFactory::create($db), new VoucherLedger($db), new VoucherWallet($db)))->redeem(1, $draft, self::NOW);
 
         $balance = (new OrderBalanceReader($db, new PaymentStateCalculator(), new DeliveryStateCalculator()))->of(1);
         self::assertNotNull($balance);

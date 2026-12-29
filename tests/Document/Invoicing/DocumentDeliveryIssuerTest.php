@@ -12,6 +12,7 @@ use Webwerkwien\ContaoConshoBundle\Document\DocumentDelivery;
 use Webwerkwien\ContaoConshoBundle\Document\InvoiceRenderer;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoiceProviders;
 use Webwerkwien\ContaoConshoBundle\Document\Invoicing\InvoicingPolicy;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -137,7 +138,7 @@ class DocumentDeliveryIssuerTest extends TestCase
         $provider = $this->provider;
 
         return new DocumentDelivery(
-            new DbalDocumentStore($this->connection),
+            new DbalDocumentStore($this->connection, TrackedWritesFactory::create($this->connection)),
             $renderer,
             $this->createMock(VirtualFilesystemInterface::class),
             new InvoicingPolicy($this->connection, new InvoiceProviders(new ServiceLocator(['fake_books' => static fn () => $provider]))),

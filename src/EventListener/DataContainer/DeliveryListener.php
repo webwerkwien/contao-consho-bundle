@@ -10,6 +10,7 @@ use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryContents;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryReported;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
@@ -32,19 +33,17 @@ use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
  */
 class DeliveryListener
 {
-    private readonly DeliveryContents $contents;
-
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly OrderBalanceReaderInterface $balances,
         private readonly MoneyFormatter $money,
-        DeliveryContents|null $contents = null,
+        private readonly DeliveryContents $contents,
         // "Leistung erbracht" at the row of an electronic delivery.
         private readonly DeliveryServiceListener|null $services = null,
         // RK-5, S8: the link of a replacement delivery to its complaint.
         private readonly UrlGeneratorInterface|null $router = null,
     ) {
-        $this->contents = $contents ?? new DeliveryContents($connection, $balances);
     }
 
     /**
@@ -63,7 +62,7 @@ class DeliveryListener
         }
 
         $now = time();
-        $this->connection->update('tl_consho_delivery', ['shippedAt' => $now], ['id' => $insertId]);
+        $this->writes->update('tl_consho_delivery', ['shippedAt' => $now], ['id' => $insertId]);
         $this->contents->replace($insertId, $this->contents->available($orderId, $insertId), $now);
     }
 

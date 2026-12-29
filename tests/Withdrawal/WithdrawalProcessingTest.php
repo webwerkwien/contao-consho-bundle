@@ -38,6 +38,7 @@ use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ProcessingResult;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\ValueCompensation;
 use Webwerkwien\ContaoConshoBundle\Digital\EntitlementRevocations;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalProcessing;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherBookingType;
 use Webwerkwien\ContaoConshoBundle\Voucher\VoucherLedger;
@@ -250,6 +251,7 @@ final class WithdrawalProcessingTest extends TestCase
 
         $calls = [];
         $stock = $this->createMock(StockReturn::class);
+        $stock->method('together')->willReturnCallback(static fn (int $orderId, \Closure $work) => $work());
         $stock->expects(self::exactly(2))->method('forWithdrawalItem')->willReturnCallback(static function (int $id, bool $restock, int $now, int $user) use (&$calls): string {
             $calls[] = [$id, $restock, $user];
 
@@ -262,6 +264,47 @@ final class WithdrawalProcessingTest extends TestCase
         // The second one without a value takes the stored choice — here the
         // default, because the double stores nothing.
         self::assertSame([[$row, false, 5], [$row, true, 0]], $calls);
+    }
+
+    /** Every step of the withdrawal is a change of its order, a refused one is not. */
+    public function testEachStepChangesTheOrder(): void
+    {
+        $logged = 0;
+        $changed = function (bool $expected) use (&$logged): void {
+            $entries = TrackedWritesFactory::entries($this->connection);
+            self::assertSame($expected, \count($entries) > $logged);
+            self::assertSame([], array_diff($entries, ['order '.self::ORDER.' change']));
+            $logged = \count($entries);
+        };
+
+        self::assertFalse($this->processing()->accept(self::WITHDRAWAL, [1 => '3'], self::NOW)->done);
+        $changed(false);
+        self::assertTrue($this->processing()->accept(self::WITHDRAWAL, [1 => '1'], self::NOW)->done);
+        $changed(true);
+        $row = (int) $this->connection->fetchOne('SELECT id FROM tl_consho_withdrawal_item');
+        self::assertTrue($this->processing()->recordReturn(self::WITHDRAWAL, self::NOW, [$row => '1'], self::NOW)->done);
+        $changed(true);
+        self::assertTrue($this->processing()->refund(self::WITHDRAWAL, '0', self::NOW)->done);
+        $changed(true);
+    }
+
+    public function testARejectionChangesTheOrder(): void
+    {
+        self::assertTrue($this->processing()->reject(self::WITHDRAWAL, 'Grund', self::NOW)->done);
+
+        self::assertSame(['order '.self::ORDER.' change'], TrackedWritesFactory::entries($this->connection));
+    }
+
+    /** All lines booked under one lock on the order's stock. */
+    public function testTheReturnIsBookedTogether(): void
+    {
+        $this->processing()->accept(self::WITHDRAWAL, [1 => '1', 2 => '1'], self::NOW);
+
+        $stock = $this->createMock(StockReturn::class);
+        $stock->expects(self::once())->method('together')->with(self::ORDER, self::anything());
+        $stock->expects(self::never())->method('forWithdrawalItem');
+
+        self::assertTrue($this->processing(stock: $stock)->recordReturn(self::WITHDRAWAL, self::NOW, [], self::NOW)->done);
     }
 
     /**
@@ -503,7 +546,7 @@ final class WithdrawalProcessingTest extends TestCase
         $ledger = new VoucherLedger($this->connection);
         $ledger->book(1, '-40', VoucherBookingType::Redeem, self::NOW - 100, self::ORDER, 2);
 
-        return new VoucherReturn($this->connection, $ledger);
+        return new VoucherReturn($this->connection, TrackedWritesFactory::create($this->connection), $ledger);
     }
 
     public function testTeilwiderrufWirdKorrigiertUndErstattet(): void
@@ -1371,6 +1414,7 @@ final class WithdrawalProcessingTest extends TestCase
 
         return new WithdrawalProcessing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $orders,
             $documentRows,
             $documents,
@@ -1406,7 +1450,7 @@ final class WithdrawalProcessingTest extends TestCase
             }
         };
 
-        return new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator([])));
+        return new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator([])));
     }
 
     /**
@@ -1428,6 +1472,6 @@ final class WithdrawalProcessingTest extends TestCase
             }
         };
 
-        return new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $card])));
+        return new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $card])));
     }
 }

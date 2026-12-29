@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Digital\DigitalRelease;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentIssuerInterface;
@@ -56,6 +57,7 @@ class PaymentRecorded
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
         private readonly OrderBalanceReaderInterface $balances,
         private readonly PaymentMethodLookupInterface $methods,
@@ -95,7 +97,7 @@ class PaymentRecorded
                 && $balance->paymentSettled()
             ) {
                 $settled = true;
-                $this->connection->update('tl_consho_order', ['paymentSettledAt' => $now], ['id' => $orderId]);
+                $this->writes->update('tl_consho_order', ['paymentSettledAt' => $now], ['id' => $orderId]);
 
                 if ($this->issuesOnPayment((int) $order['paymentMethod']) && !$this->documents->hasDocument($orderId, DocumentType::Invoice)) {
                     $invoiceId = $this->documents->issueOnce($orderId, (int) $order['shop'], DocumentType::Invoice);
@@ -103,10 +105,7 @@ class PaymentRecorded
 
                 $this->statuses->advance($orderId, OrderEvent::PaymentSettled, $now);
 
-                $this->connection->executeStatement(
-                    'UPDATE tl_consho_payment SET lockedAt = ? WHERE pid = ? AND lockedAt IS NULL',
-                    [$now, $orderId],
-                );
+                $this->writes->update('tl_consho_payment', ['lockedAt' => $now], ['pid' => $orderId, 'lockedAt' => null]);
             } elseif (null !== $order && null !== $balance
                 && '' !== (string) ($order['paymentSettledAt'] ?? '')
                 && $balance->paymentSettled()
@@ -136,10 +135,7 @@ class PaymentRecorded
                  */
                 $resettled = true;
 
-                $this->connection->executeStatement(
-                    'UPDATE tl_consho_payment SET lockedAt = ? WHERE pid = ? AND lockedAt IS NULL',
-                    [$now, $orderId],
-                );
+                $this->writes->update('tl_consho_payment', ['lockedAt' => $now], ['pid' => $orderId, 'lockedAt' => null]);
             }
 
             $this->connection->commit();

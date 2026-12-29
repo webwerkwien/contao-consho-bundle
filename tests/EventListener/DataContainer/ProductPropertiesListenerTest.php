@@ -7,6 +7,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\ProductPropertiesListener;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -45,7 +46,7 @@ class ProductPropertiesListenerTest extends TestCase
     public function testDieGleicheKombinationWieDieSchwesterWirdAbgelehnt(): void
     {
         try {
-            (new ProductPropertiesListener($this->connection))->saveVariantOptions(serialize(['31', '21']), $this->dc(3));
+            (new ProductPropertiesListener($this->connection, TrackedWritesFactory::create($this->connection)))->saveVariantOptions(serialize(['31', '21']), $this->dc(3));
             self::fail('erwartet: Ablehnung');
         } catch (\RuntimeException $e) {
             self::assertSame('doppelt: 2', $e->getMessage(), 'nennt die Schwester');
@@ -56,7 +57,7 @@ class ProductPropertiesListenerTest extends TestCase
 
     public function testEineAndereKombinationGeht(): void
     {
-        (new ProductPropertiesListener($this->connection))->saveVariantOptions(serialize(['21', '32']), $this->dc(3));
+        (new ProductPropertiesListener($this->connection, TrackedWritesFactory::create($this->connection)))->saveVariantOptions(serialize(['21', '32']), $this->dc(3));
 
         self::assertSame(2, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_product_option WHERE pid = 3'));
     }
@@ -64,14 +65,14 @@ class ProductPropertiesListenerTest extends TestCase
     /** A subset is not equal: red alone is a different combination than red, L. */
     public function testEineTeilmengeIstKeineDopplung(): void
     {
-        (new ProductPropertiesListener($this->connection))->saveVariantOptions(serialize(['21']), $this->dc(3));
+        (new ProductPropertiesListener($this->connection, TrackedWritesFactory::create($this->connection)))->saveVariantOptions(serialize(['21']), $this->dc(3));
 
         self::assertSame(1, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_product_option WHERE pid = 3'));
     }
 
     public function testDieVarianteSelbstUndFremdeHauptprodukteZaehlenNicht(): void
     {
-        $listener = new ProductPropertiesListener($this->connection);
+        $listener = new ProductPropertiesListener($this->connection, TrackedWritesFactory::create($this->connection));
 
         // Variant 2 saves its own values again; 11 has them under another product.
         $listener->saveVariantOptions(serialize(['21', '31']), $this->dc(2));
@@ -83,8 +84,8 @@ class ProductPropertiesListenerTest extends TestCase
     {
         $this->connection->insert('tl_consho_product', ['id' => 4, 'pid' => 1]);
 
-        (new ProductPropertiesListener($this->connection))->saveVariantOptions(serialize([]), $this->dc(4));
-        (new ProductPropertiesListener($this->connection))->saveVariantOptions(serialize([]), $this->dc(3));
+        (new ProductPropertiesListener($this->connection, TrackedWritesFactory::create($this->connection)))->saveVariantOptions(serialize([]), $this->dc(4));
+        (new ProductPropertiesListener($this->connection, TrackedWritesFactory::create($this->connection)))->saveVariantOptions(serialize([]), $this->dc(3));
 
         self::assertSame(0, (int) $this->connection->fetchOne('SELECT COUNT(*) FROM tl_consho_product_option WHERE pid IN (3, 4)'));
     }

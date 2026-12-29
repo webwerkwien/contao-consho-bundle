@@ -38,6 +38,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\ProviderEvent;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundResult;
 use Webwerkwien\ContaoConshoBundle\Security\AfterSalesPermission;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 
@@ -588,7 +589,7 @@ final class PaymentRefundBackendControllerTest extends TestCase
             $calls[] = $orderId;
         });
 
-        $payout = new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator([
+        $payout = new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator([
             'card' => fn (): PaymentHandlerInterface => $this->card,
         ])));
 

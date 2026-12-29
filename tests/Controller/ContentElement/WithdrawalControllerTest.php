@@ -24,6 +24,7 @@ use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Shop\ShopResolver;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\DbalWithdrawalRepository;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalRecorder;
 use Webwerkwien\ContaoConshoBundle\Withdrawal\WithdrawalWindowReader;
@@ -391,7 +392,7 @@ final class WithdrawalControllerTest extends TestCase
         return new class(
             new ShopResolver($this->framework()),
             $this->connection,
-            new WithdrawalRecorder($this->connection, $windows, new DbalWithdrawalRepository($this->connection), $mail, $links),
+            new WithdrawalRecorder($this->connection, TrackedWritesFactory::create($this->connection), $windows, new DbalWithdrawalRepository($this->connection), $mail, $links),
             $this->limiter,
         ) extends WithdrawalController implements TestableWithdrawalElement {
             public function respond(FragmentTemplate $template, ContentModel $model, Request $request): Response

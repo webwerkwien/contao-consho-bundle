@@ -25,6 +25,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\SoldOutMarks;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Pricing\SqliteProjectionWriter;
 use Webwerkwien\ContaoConshoBundle\Tests\Tax\TaxFixture;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -169,7 +170,7 @@ class CatalogRefreshListenerTest extends TestCase
         $this->insertProduct(['id' => 11, 'pid' => 1, 'published' => 1]);
         $this->insertProduct(['id' => 12, 'pid' => 1, 'published' => 1]);
         $this->connection->update('tl_consho_product', ['stockTracked' => 1], ['id' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '3.0000'], ['article' => 12]);
 
         $this->queue->add(1);
@@ -199,7 +200,7 @@ class CatalogRefreshListenerTest extends TestCase
         $this->listener()();
 
         $this->connection->update('tl_consho_product', ['stockTracked' => 1], ['id' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
         $this->queue->add(1);
 
         $tags = $this->createMock(CacheTagManager::class);

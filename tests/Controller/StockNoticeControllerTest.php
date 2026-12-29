@@ -23,6 +23,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\StockNotices;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 use Webwerkwien\ContaoConshoBundle\Translation\ShopLanguages;
@@ -56,7 +57,7 @@ class StockNoticeControllerTest extends TestCase
         $this->connection->insert('tl_consho_product', ['id' => 1, 'title' => 'Wanderstock', 'stockTracked' => 1]);
         $this->connection->insert('tl_consho_product', ['id' => 2, 'pid' => 1]);
         $this->connection->insert('tl_consho_product', ['id' => 3, 'pid' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
         $this->connection->update('tl_consho_stock', ['quantity' => '4.0000'], ['article' => 2]);
 
         // Both variants are shown at this start point (K5).

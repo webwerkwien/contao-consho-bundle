@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Order\Manual\ManualOrderRefused;
 use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 use Webwerkwien\ContaoConshoBundle\Tests\Catalog\CatalogSchema;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 
 /**
  * The SKU an operator names, checked as "add to basket" checks it — against
@@ -97,7 +98,7 @@ class DbalManualOrderArticlesTest extends TestCase
     {
         $this->product(1, 'SB-250');
         $this->catalogConnection->update('tl_consho_product', ['stockTracked' => 1], ['id' => 1]);
-        (new StockRows($this->catalogConnection))->sync(1, 1_000);
+        (new StockRows($this->catalogConnection, TrackedWritesFactory::create($this->catalogConnection)))->sync(1, 1_000);
 
         $this->expectException(ManualOrderRefused::class);
         $this->expectExceptionMessage('The product "SB-250" is sold out.');

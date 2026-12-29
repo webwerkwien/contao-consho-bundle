@@ -7,6 +7,7 @@ use Brick\Math\RoundingMode;
 use Doctrine\DBAL\Connection;
 use Symfony\Component\Intl\Currencies;
 use Symfony\Contracts\Translation\TranslatorInterface;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * Money back onto vouchers, and vouchers taken back (block Wertgutscheine,
@@ -29,6 +30,7 @@ class VoucherReturn
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly VoucherLedger $ledger,
         private readonly TranslatorInterface|null $translator = null,
     ) {
@@ -92,7 +94,7 @@ class VoucherReturn
         $payments = [];
 
         foreach ($this->plan($orderId, $amount, $lines) as ['voucher' => $voucherId, 'code' => $code, 'back' => $back, 'prepaid' => $prepaid]) {
-            $this->connection->insert('tl_consho_payment', [
+            $this->writes->insert('tl_consho_payment', [
                 'pid' => $orderId,
                 'tstamp' => $now,
                 'receivedAt' => $now,
@@ -106,7 +108,7 @@ class VoucherReturn
                 'prepaidTax' => null === $prepaid ? '0.0000' : (string) $prepaid['tax']->negated(),
             ]);
 
-            $paymentId = (int) $this->connection->lastInsertId();
+            $paymentId = $this->writes->lastInsertId();
             $payments[] = $paymentId;
 
             $this->ledger->book($voucherId, (string) $back, VoucherBookingType::Refund, $now, $orderId, $paymentId, 0, $reference);

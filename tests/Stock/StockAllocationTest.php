@@ -11,6 +11,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
 use Webwerkwien\ContaoConshoBundle\Stock\SoldOutMarks;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 use Webwerkwien\ContaoConshoBundle\Stock\StockState;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -37,7 +38,7 @@ class StockAllocationTest extends TestCase
         $this->connection->insert('tl_consho_product', ['id' => 1, 'productType' => 1, 'stockTracked' => 1, 'stockWarning' => '2.0000']);
         $this->connection->insert('tl_consho_product', ['id' => 2, 'productType' => 1]);
         $this->connection->insert('tl_consho_product', ['id' => 3, 'productType' => 2, 'stockTracked' => 1]);
-        (new StockRows($this->connection))->sync(1, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(1, 100);
         $this->setStock(1, '5');
     }
 
@@ -90,6 +91,7 @@ class StockAllocationTest extends TestCase
 
         $movement = $this->connection->fetchAssociative('SELECT delta, reason, orderId FROM tl_consho_stock_movement');
         self::assertIsArray($movement);
+        self::assertContains('order 7 change', TrackedWritesFactory::entries($this->connection));
         self::assertSame(['-2.0000', 'order', 7], [StockBooking::scaled($movement['delta']), $movement['reason'], (int) $movement['orderId']]);
     }
 
@@ -177,6 +179,9 @@ class StockAllocationTest extends TestCase
         self::assertSame(['2.0000', '0.0000'], array_map(StockBooking::scaled(...), $this->connection->fetchFirstColumn('SELECT stockBooked FROM tl_consho_delivery_item ORDER BY id')));
         $movement = $this->connection->fetchAssociative('SELECT delta, reason, orderId, complaintId, withdrawalId FROM tl_consho_stock_movement');
         self::assertIsArray($movement);
+        // The order, not its delivery 3.
+        self::assertContains('order 7 change', TrackedWritesFactory::entries($this->connection));
+        self::assertNotContains('order 3 change', TrackedWritesFactory::entries($this->connection));
         self::assertSame(['-2.0000', 'replacement', 7, 12, 0], [StockBooking::scaled($movement['delta']), $movement['reason'], (int) $movement['orderId'], (int) $movement['complaintId'], (int) $movement['withdrawalId']]);
     }
 
@@ -214,7 +219,7 @@ class StockAllocationTest extends TestCase
     {
         DcaSchema::create($this->connection, 'tl_consho_sold_out');
         $this->connection->insert('tl_consho_product', ['id' => 4, 'productType' => 1, 'stockTracked' => 1]);
-        (new StockRows($this->connection))->sync(4, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(4, 100);
         $this->setStock(4, '1');
         $this->line(10, 7, 4, '1');
         $this->line(11, 7, 1, '5');
@@ -232,7 +237,7 @@ class StockAllocationTest extends TestCase
             }
         };
 
-        (new StockAllocation($this->connection, $availability, new StockBooking($this->connection, soldOut: $marks), soldOut: $marks))->bookOrder(7, 1000);
+        (new StockAllocation($this->connection, TrackedWritesFactory::create($this->connection), $availability, new StockBooking($this->connection, TrackedWritesFactory::create($this->connection), soldOut: $marks), soldOut: $marks))->bookOrder(7, 1000);
 
         self::assertSame([4, 1], end($marks->calls), 'der letzte Aufruf trägt beide — gesammelt, nicht je Zeile');
         self::assertSame([1, 4], array_map(intval(...), $this->connection->fetchFirstColumn('SELECT article FROM tl_consho_sold_out ORDER BY article')));
@@ -240,7 +245,7 @@ class StockAllocationTest extends TestCase
 
     private function allocation(): StockAllocation
     {
-        return new StockAllocation($this->connection, new Availability($this->connection), new StockBooking($this->connection));
+        return new StockAllocation($this->connection, TrackedWritesFactory::create($this->connection), new Availability($this->connection), new StockBooking($this->connection, TrackedWritesFactory::create($this->connection)));
     }
 
     private function line(int $id, int $order, int $article, string $quantity): void

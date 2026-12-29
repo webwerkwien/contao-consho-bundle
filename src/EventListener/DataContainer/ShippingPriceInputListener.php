@@ -76,6 +76,11 @@ class ShippingPriceInputListener extends CoupledPriceInputListener
         parent::onCopy($insertId, $dc);
     }
 
+    protected function markDraft(int $id): void
+    {
+        $this->connection->update('tl_consho_shipping_price', ['tstamp' => 0], ['id' => $id]);
+    }
+
     protected function table(): string
     {
         return 'tl_consho_shipping_price';

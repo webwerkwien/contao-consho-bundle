@@ -59,6 +59,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\TestPaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Notification\ContaoLikeTranslator;
 use Webwerkwien\ContaoConshoBundle\Tests\Notification\ErrorSpyLogger;
@@ -617,18 +618,18 @@ final class AfterSaleAgreesWithOrderTest extends TestCase
 
     private function wire(): void
     {
-        $orders = new DbalPaymentChangeRepository($this->connection);
+        $orders = new DbalPaymentChangeRepository($this->connection, TrackedWritesFactory::create($this->connection));
         $this->balances = new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator());
         $payloads = new DocumentPayloadBuilder();
         $money = new MoneyFormatter();
-        $documentRows = new DbalDocumentRepository($this->connection);
+        $documentRows = new DbalDocumentRepository($this->connection, TrackedWritesFactory::create($this->connection));
 
         $this->issuer = new DocumentIssuer(
             $documentRows,
             new NumberRangeAllocator($this->connection),
             $payloads,
             // The file system is only asked for a logo; the shop has none.
-            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances),
+            new DbalDocumentSource($this->connection, new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection)), new ShopLanguages($this->connection), $this->createStub(VirtualFilesystemInterface::class), $this->balances),
         );
 
         // CONSHO_TEST_PAYMENT=1: without the switch PaymentHandlers does not know the test provider.
@@ -671,11 +672,11 @@ final class AfterSaleAgreesWithOrderTest extends TestCase
         $mail = $this->mail($payloads, $money);
         $methods = new DbalPaymentMethodRepository($this->connection);
 
-        $this->payments = new PaymentRecorded($this->connection, $orders, $this->balances, $methods, $handlers, $this->issuer, $archiver, $statuses, $links, $mail, $this->logger);
-        $this->deliveries = new DeliveryReported($this->connection, $orders, $this->balances, $methods, $handlers, $this->issuer, $archiver, $statuses, $links, $mail, $money, $this->logger);
+        $this->payments = new PaymentRecorded($this->connection, TrackedWritesFactory::create($this->connection), $orders, $this->balances, $methods, $handlers, $this->issuer, $archiver, $statuses, $links, $mail, $this->logger);
+        $this->deliveries = new DeliveryReported($this->connection, TrackedWritesFactory::create($this->connection), $orders, $this->balances, $methods, $handlers, $this->issuer, $archiver, $statuses, $links, $mail, $money, $this->logger);
         $this->windows = new WithdrawalWindowReader($this->connection, $this->balances);
-        $this->recorder = new WithdrawalRecorder($this->connection, $this->windows, new DbalWithdrawalRepository($this->connection), $mail, $links, $this->logger);
-        $this->processing = new WithdrawalProcessing($this->connection, $orders, $documentRows, $this->issuer, $archiver, $payloads, $this->balances, $statuses, $links, $mail, $money, new RefundPayout($this->connection, $orders, $methods, $handlers));
+        $this->recorder = new WithdrawalRecorder($this->connection, TrackedWritesFactory::create($this->connection), $this->windows, new DbalWithdrawalRepository($this->connection), $mail, $links, $this->logger);
+        $this->processing = new WithdrawalProcessing($this->connection, TrackedWritesFactory::create($this->connection), $orders, $documentRows, $this->issuer, $archiver, $payloads, $this->balances, $statuses, $links, $mail, $money, new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, $handlers));
     }
 
     private function mail(DocumentPayloadBuilder $payloads, MoneyFormatter $money): OrderEventMail
@@ -719,7 +720,7 @@ final class AfterSaleAgreesWithOrderTest extends TestCase
         };
 
         return new OrderEventMail(
-            new DbalOrderConfirmationSource($this->connection),
+            new DbalOrderConfirmationSource($this->connection, TrackedWritesFactory::create($this->connection)),
             new MailRenderer($twig, $translator),
             new RecipientResolver(),
             $factory,

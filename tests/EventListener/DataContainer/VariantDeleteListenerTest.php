@@ -9,6 +9,7 @@ use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\VariantDeleteListener;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -72,6 +73,7 @@ class VariantDeleteListenerTest extends TestCase
         self::assertSame([], $this->ids('tl_consho_product_option'));
         // Only the variant's translation, not that of manufacturer 6.
         self::assertSame([62], $this->ids('tl_consho_translation'));
+        self::assertSame(['product 5 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testAllesStehtImSelbenPapierkorbEintrag(): void
@@ -175,7 +177,7 @@ class VariantDeleteListenerTest extends TestCase
 
     private function listener(): VariantDeleteListener
     {
-        return new VariantDeleteListener($this->connection);
+        return new VariantDeleteListener($this->connection, TrackedWritesFactory::log($this->connection));
     }
 
     private function dc(int $id): DataContainer

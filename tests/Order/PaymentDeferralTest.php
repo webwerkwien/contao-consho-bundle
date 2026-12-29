@@ -10,6 +10,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentDeferral;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionDelinquencyRun;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
 
@@ -55,6 +56,7 @@ final class PaymentDeferralTest extends TestCase
 
         self::assertSame((new \DateTimeImmutable('2026-10-31 23:59:59'))->getTimestamp(), (int) $this->connection->fetchOne('SELECT paymentDueAt FROM tl_consho_order WHERE id = 1'));
         self::assertSame([1], $this->reassessed, 'ein ruhendes Abo läuft sofort wieder, nicht erst mit dem Cron');
+        self::assertSame(['order 1 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testNurEinSpaetererTag(): void
@@ -104,6 +106,6 @@ final class PaymentDeferralTest extends TestCase
             return [];
         });
 
-        return new PaymentDeferral($this->connection, new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()), $run);
+        return new PaymentDeferral($this->connection, TrackedWritesFactory::create($this->connection), new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()), $run);
     }
 }

@@ -7,6 +7,7 @@ use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
 use Webwerkwien\ContaoConshoBundle\Migration\StockRowsMigration;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -38,9 +39,18 @@ class StockRowsMigrationTest extends TestCase
         $this->connection->insert('tl_consho_product', ['id' => 7]);
     }
 
+    /** On an update, Contao runs the migrations before it creates the new tables, and once more afterwards. */
+    public function testWaitsForTheChangeLog(): void
+    {
+        $rows = new StockRows($this->connection, TrackedWritesFactory::create($this->connection));
+        $this->connection->executeStatement('DROP TABLE tl_consho_change');
+
+        self::assertFalse((new StockRowsMigration($this->connection, $rows))->shouldRun());
+    }
+
     public function testLegtDieZeilenEinmalAn(): void
     {
-        $migration = new StockRowsMigration($this->connection, new StockRows($this->connection));
+        $migration = new StockRowsMigration($this->connection, new StockRows($this->connection, TrackedWritesFactory::create($this->connection)));
 
         self::assertTrue($migration->shouldRun());
         self::assertTrue($migration->run()->isSuccessful());

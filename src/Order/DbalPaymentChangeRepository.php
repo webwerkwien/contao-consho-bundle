@@ -6,6 +6,7 @@ use Contao\StringUtil;
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\ParameterType;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Payment\AttemptState;
 use Webwerkwien\ContaoConshoBundle\Payment\ChargebackRow;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
@@ -15,8 +16,10 @@ final class DbalPaymentChangeRepository implements PaymentChangeRepositoryInterf
 {
     private const PAYMENT_LINE_TYPES = [OrderLineType::PaymentFee->value, OrderLineType::PaymentDiscount->value];
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     public function order(int $orderId): array|null
@@ -136,11 +139,9 @@ final class DbalPaymentChangeRepository implements PaymentChangeRepositoryInterf
 
     public function replacePaymentLines(int $orderId, array $lines, int $now): void
     {
-        $this->connection->executeStatement(
-            'DELETE FROM tl_consho_order_item WHERE pid = ? AND lineType IN (?)',
-            [$orderId, self::PAYMENT_LINE_TYPES],
-            [1 => ArrayParameterType::STRING],
-        );
+        foreach (self::PAYMENT_LINE_TYPES as $type) {
+            $this->writes->delete('tl_consho_order_item', ['pid' => $orderId, 'lineType' => $type]);
+        }
 
         // After everything that stays, in the order the purchase wrote them:
         // goods, shipping, then payment.
@@ -148,13 +149,13 @@ final class DbalPaymentChangeRepository implements PaymentChangeRepositoryInterf
 
         foreach ($lines as $line) {
             $sorting += 128;
-            $this->connection->insert('tl_consho_order_item', ['pid' => $orderId, 'sorting' => $sorting, 'tstamp' => $now] + $line);
+            $this->writes->insert('tl_consho_order_item', ['pid' => $orderId, 'sorting' => $sorting, 'tstamp' => $now] + $line);
         }
     }
 
     public function updateOrder(int $orderId, array $fields): void
     {
-        $this->connection->update('tl_consho_order', $fields, ['id' => $orderId]);
+        $this->writes->update('tl_consho_order', $fields, ['id' => $orderId]);
     }
 
     public function hasReportedDelivery(int $orderId): bool

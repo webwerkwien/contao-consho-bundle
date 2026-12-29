@@ -48,6 +48,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundPayout;
 use Webwerkwien\ContaoConshoBundle\Payment\Refund\RefundResult;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Payment\FakeRefundingHandler;
 
 /**
@@ -518,7 +519,7 @@ final class WithdrawalBackendControllerTest extends TestCase
             }
         };
 
-        return new RefundPayout($this->connection, $orders, $methods, new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $card])));
+        return new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, $methods, new PaymentHandlers(new ServiceLocator(['card' => static fn (): PaymentHandlerInterface => $card])));
     }
 
     private function redirectOf(\Closure $action): string
@@ -590,6 +591,7 @@ final class WithdrawalBackendControllerTest extends TestCase
 
         $processing = new WithdrawalProcessing(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $orders,
             $this->createStub(DocumentRepositoryInterface::class),
             $this->createStub(DocumentIssuerInterface::class),
@@ -600,7 +602,7 @@ final class WithdrawalBackendControllerTest extends TestCase
             $this->createStub(OrderPageLink::class),
             $this->createStub(OrderEventMail::class),
             new MoneyFormatter(),
-            $payouts ?? new RefundPayout($this->connection, $orders, new class implements PaymentMethodLookupInterface {
+            $payouts ?? new RefundPayout($this->connection, TrackedWritesFactory::create($this->connection), $orders, new class implements PaymentMethodLookupInterface {
                 public function byId(int $methodId): PaymentMethod|null
                 {
                     return null;
@@ -630,7 +632,7 @@ final class WithdrawalBackendControllerTest extends TestCase
             new WithdrawalSignals($this->connection),
             $router,
             new ValueCompensation($this->connection),
-            new WithdrawalAssignment($this->connection, new WithdrawalWindowReader($this->connection, $balances)),
+            new WithdrawalAssignment($this->connection, TrackedWritesFactory::create($this->connection), new WithdrawalWindowReader($this->connection, $balances)),
             new ComplaintDeliveryDates($this->connection),
         );
     }

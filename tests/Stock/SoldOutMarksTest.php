@@ -10,6 +10,7 @@ use Webwerkwien\ContaoConshoBundle\Stock\Availability;
 use Webwerkwien\ContaoConshoBundle\Stock\StockState;
 use Webwerkwien\ContaoConshoBundle\Stock\SoldOutMarks;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\SqliteWithoutRowLocks;
 
@@ -44,7 +45,7 @@ class SoldOutMarksTest extends TestCase
         $this->connection->insert('tl_consho_product', ['id' => 3, 'title' => 'Karte', 'published' => 1]);
 
         foreach ([1, 2, 3] as $main) {
-            (new StockRows($this->connection))->sync($main, 100);
+            (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync($main, 100);
         }
 
         $this->stock(1, '0');
@@ -198,7 +199,7 @@ class SoldOutMarksTest extends TestCase
     {
         $this->connection->insert('tl_consho_product_type', ['id' => 1, 'kind' => 'digital']);
         $this->connection->insert('tl_consho_product', ['id' => 4, 'title' => 'Spiel', 'productType' => 1, 'digitalDelivery' => 'key', 'published' => 1]);
-        (new StockRows($this->connection))->sync(4, 100);
+        (new StockRows($this->connection, TrackedWritesFactory::create($this->connection)))->sync(4, 100);
 
         $this->marks()->rebuild(200);
         self::assertContains(4, $this->stored());

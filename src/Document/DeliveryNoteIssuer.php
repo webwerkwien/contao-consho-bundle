@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\Document;
 use Brick\Math\BigDecimal;
 use Doctrine\DBAL\Connection;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Order\NumberAllocatorInterface;
 use Webwerkwien\ContaoConshoBundle\Order\OrderLineType;
 
@@ -38,6 +39,7 @@ class DeliveryNoteIssuer
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly DocumentRepositoryInterface $repository,
         private readonly NumberAllocatorInterface $allocator,
         private readonly DocumentPayloadBuilder $payloadBuilder,
@@ -105,7 +107,7 @@ class DeliveryNoteIssuer
         // issued must not burn a number.
         $number = $this->allocator->next($shopId, DocumentType::DeliveryNote->numberRange());
         $documentId = $this->repository->insert($orderId, $shopId, DocumentType::DeliveryNote, $number, time(), 0, $payload);
-        $this->connection->update('tl_consho_document', ['delivery' => $deliveryId], ['id' => $documentId]);
+        $this->writes->update('tl_consho_document', ['delivery' => $deliveryId], ['id' => $documentId]);
 
         return $documentId;
     }

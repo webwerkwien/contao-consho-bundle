@@ -4,6 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Catalog;
 
 use Doctrine\DBAL\ArrayParameterType;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 
 /**
  * The property values of a product — as description (`tl_consho_product_property`)
@@ -21,8 +22,10 @@ class ProductProperties
 
     public const OPTIONS = 'tl_consho_product_option';
 
-    public function __construct(private readonly Connection $connection)
-    {
+    public function __construct(
+        private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
+    ) {
     }
 
     /**
@@ -159,11 +162,11 @@ class ProductProperties
         $current = $this->assigned($table, $productId);
 
         foreach (array_diff($current, $selected) as $optionId) {
-            $this->connection->delete($table, ['pid' => $productId, 'optionId' => $optionId]);
+            $this->writes->delete($table, ['pid' => $productId, 'optionId' => $optionId]);
         }
 
         foreach (array_diff($selected, $current) as $optionId) {
-            $this->connection->insert($table, [
+            $this->writes->insert($table, [
                 'pid' => $productId,
                 'optionId' => $optionId,
                 'tstamp' => time(),

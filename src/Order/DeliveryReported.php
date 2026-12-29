@@ -11,6 +11,7 @@ use Psr\Log\NullLogger;
 use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
+use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Document\DeferredArchive;
 use Webwerkwien\ContaoConshoBundle\Document\DeliveryNoteIssuer;
 use Webwerkwien\ContaoConshoBundle\Document\DocumentArchiverInterface;
@@ -53,6 +54,7 @@ class DeliveryReported
 {
     public function __construct(
         private readonly Connection $connection,
+        private readonly TrackedWrites $writes,
         private readonly PaymentChangeRepositoryInterface $orders,
         private readonly OrderBalanceReaderInterface $balances,
         private readonly PaymentMethodLookupInterface $methods,
@@ -143,7 +145,7 @@ class DeliveryReported
             }
 
             $versions = $this->versions($orderId, $deliveryId);
-            $this->connection->update('tl_consho_delivery', ['reportedAt' => $now, 'lockedAt' => $now, 'tstamp' => $now], ['id' => $deliveryId]);
+            $this->writes->update('tl_consho_delivery', ['reportedAt' => $now, 'lockedAt' => $now, 'tstamp' => $now], ['id' => $deliveryId]);
             $versions?->create();
 
             if (null === $before || !BigDecimal::of($before->claim)->isZero()) {
@@ -360,7 +362,7 @@ class DeliveryReported
     private function markNotified(int $deliveryId, int $at, array $order): void
     {
         try {
-            $this->connection->update('tl_consho_delivery', ['notifiedAt' => $at], ['id' => $deliveryId]);
+            $this->writes->update('tl_consho_delivery', ['notifiedAt' => $at], ['id' => $deliveryId]);
         } catch (\Throwable $e) {
             $this->logger->error(\sprintf('The shipping notice of a delivery of order %s was sent, but the time could not be recorded — do not resend it: %s', (string) ($order['orderNumber'] ?? ''), $e->getMessage()), ['exception' => $e]);
         }
@@ -399,7 +401,7 @@ class DeliveryReported
             return DeliveryReport::notReplacement();
         }
 
-        $contents = new DeliveryContents($this->connection, $this->balances);
+        $contents = new DeliveryContents($this->connection, $this->writes, $this->balances);
         $left = $contents->replaceable($complaintId, $deliveryId);
         $tooMuch = [];
 
@@ -425,14 +427,14 @@ class DeliveryReported
         }
 
         $versions = $this->versions($orderId, $deliveryId);
-        $this->connection->update('tl_consho_delivery', ['reportedAt' => $now, 'lockedAt' => $now, 'tstamp' => $now], ['id' => $deliveryId]);
+        $this->writes->update('tl_consho_delivery', ['reportedAt' => $now, 'lockedAt' => $now, 'tstamp' => $now], ['id' => $deliveryId]);
         $versions?->create();
 
         $after = $this->balances->of($orderId);
         $deliveryNoteId = $this->deliveryNotes?->issue($deliveryId, $after->openGoods ?? []);
 
         if ($contents->replaced($complaintId)) {
-            $this->connection->update('tl_consho_complaint', ['state' => 'resolved', 'resolvedAt' => $now, 'tstamp' => $now], ['id' => $complaintId]);
+            $this->writes->update('tl_consho_complaint', ['state' => 'resolved', 'resolvedAt' => $now, 'tstamp' => $now], ['id' => $complaintId]);
         }
 
         $this->connection->commit();

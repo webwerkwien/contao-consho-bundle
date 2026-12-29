@@ -18,6 +18,8 @@ $GLOBALS['TL_DCA']['tl_consho_delivery'] = [
         // twice, locked and undeletable (D-1).
         'notCopyable' => true,
         'doNotCopyRecords' => true,
+        // What was sent stays with its order.
+        'notSortable' => true,
         'sql' => ['keys' => ['id' => 'primary', 'pid' => 'index']],
     ],
 

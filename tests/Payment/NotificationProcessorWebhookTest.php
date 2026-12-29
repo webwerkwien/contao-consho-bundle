@@ -114,11 +114,30 @@ class NotificationProcessorWebhookTest extends TestCase
     public function testEineNachfrageMitAusstehenderZahlungHaeltDenVersuch(): void
     {
         $this->handler->polled = static fn () => NotificationResult::pending('ORDER-3');
+        $silent = $this->createMock(LoggerInterface::class);
+        $silent->expects(self::never())->method(self::anything());
 
-        self::assertTrue($this->processor()->processPolled($this->attempts->attempts[3], 100));
+        self::assertTrue($this->processor(null, $silent, $silent)->processPolled($this->attempts->attempts[3], 100));
         self::assertSame([], $this->attempts->payments);
         self::assertSame(AttemptState::Open, $this->attempts->attempts[3]->state);
         self::assertSame([], $this->attempts->polled, 'nothing booked, nothing marked');
+    }
+
+    /**
+     * Nothing went wrong: said once, and not in the channel Contao lists as
+     * ERROR.
+     */
+    public function testEineAusstehendeZahlungIstKeinFehlerImLog(): void
+    {
+        $this->handler->reference = static fn () => WebhookReference::about('ORDER-3');
+        $this->handler->notification = static fn () => NotificationResult::pending('ORDER-3');
+        $errors = $this->createMock(LoggerInterface::class);
+        $errors->expects(self::never())->method(self::anything());
+        $general = $this->createMock(LoggerInterface::class);
+        $general->expects(self::once())->method('info')->with('Payment for attempt 3 is pending at the provider.');
+
+        self::assertSame(200, $this->processor(null, $errors, $general)->processWebhook(7, new Request(), 100));
+        self::assertSame([], $this->attempts->payments);
     }
 
     public function testEineUnbekannteReferenzIst200MitWarnung(): void
@@ -212,7 +231,7 @@ class NotificationProcessorWebhookTest extends TestCase
         self::assertFalse($this->processor($plain)->processPolled($this->attempts->attempts[3], 100));
     }
 
-    private function processor(PaymentHandlerInterface|null $handler = null, LoggerInterface|null $logger = null): NotificationProcessor
+    private function processor(PaymentHandlerInterface|null $handler = null, LoggerInterface|null $logger = null, LoggerInterface|null $general = null): NotificationProcessor
     {
         $methods = $this->createStub(PaymentMethodLookupInterface::class);
         $methods->method('byId')->willReturnCallback(static fn (int $id): PaymentMethod|null => match ($id) {
@@ -234,6 +253,7 @@ class NotificationProcessorWebhookTest extends TestCase
             new PaymentHandlers(new ServiceLocator(['hook' => static fn () => $handler])),
             $recorded,
             $logger ?? $this->createStub(LoggerInterface::class),
+            general: $general ?? $this->createStub(LoggerInterface::class),
         );
     }
 }

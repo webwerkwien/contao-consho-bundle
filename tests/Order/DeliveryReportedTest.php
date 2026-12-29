@@ -32,6 +32,7 @@ use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethodLookupInterface;
 use Webwerkwien\ContaoConshoBundle\Pricing\MoneyFormatter;
 use Webwerkwien\ContaoConshoBundle\Stock\StockAllocation;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -108,6 +109,8 @@ final class DeliveryReportedTest extends TestCase
 
         $row = $this->connection->fetchAssociative('SELECT reportedAt, lockedAt FROM tl_consho_delivery WHERE id = 1');
         self::assertSame([100, 100], [(int) $row['reportedAt'], (int) $row['lockedAt']]);
+        // Reported, and the mail noted.
+        self::assertSame(array_fill(0, 2, 'order '.self::ORDER.' change'), TrackedWritesFactory::entries($this->connection));
     }
 
     /**
@@ -479,6 +482,7 @@ final class DeliveryReportedTest extends TestCase
 
         self::assertSame('outOfStock', $report->outcome);
         self::assertSame(['Wanderstock'], $report->tooMuch);
+        self::assertSame([], TrackedWritesFactory::entries($this->connection), 'nothing happened');
         self::assertNull($this->connection->fetchOne('SELECT reportedAt FROM tl_consho_delivery WHERE id = 2'));
         self::assertSame(0.0, (float) $this->connection->fetchOne('SELECT stockBooked FROM tl_consho_delivery_item WHERE pid = 2'), 'zurückgerollt');
         self::assertSame('inProgress', $this->connection->fetchOne('SELECT state FROM tl_consho_complaint WHERE id = 4'));
@@ -570,6 +574,7 @@ final class DeliveryReportedTest extends TestCase
 
         return new DeliveryReported(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $orders,
             new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator()),
             $methods,

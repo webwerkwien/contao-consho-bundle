@@ -5,6 +5,7 @@ namespace Webwerkwien\ContaoConshoBundle\Tests\Translation;
 use Doctrine\DBAL\Connection;
 use Doctrine\DBAL\DriverManager;
 use PHPUnit\Framework\TestCase;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Translation\TranslationStorage;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
@@ -22,6 +23,7 @@ class TranslationStorageTest extends TestCase
 
         // The test schema must be at least as strict as the real database —
         // see contao/dca/tl_consho_translation.php.
+        DcaSchema::create($this->connection, 'tl_consho_product');
         DcaSchema::create($this->connection, 'tl_consho_translation');
     }
 
@@ -30,6 +32,25 @@ class TranslationStorageTest extends TestCase
         $this->storage()->write('tl_consho_product', 1, 'en', ['title' => 'Bitters']);
 
         self::assertSame('Bitters', $this->storage()->read('tl_consho_product', 1, 'en', 'title'));
+    }
+
+    /** Manufacturers, types and others share the table and are not products. */
+    public function testOnlyAProductsTranslationIsLogged(): void
+    {
+        $this->connection->insert('tl_consho_product', ['id' => 5, 'pid' => 0]);
+        $this->connection->insert('tl_consho_product', ['id' => 6, 'pid' => 5]);
+
+        foreach ([['title' => 'Bitters'], ['title' => 'Bitters (new)'], []] as $values) {
+            $this->storage()->write('tl_consho_manufacturer', 6, 'en', $values);
+        }
+
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
+
+        foreach ([['title' => 'Bitters'], ['title' => 'Bitters (new)'], []] as $values) {
+            $this->storage()->write('tl_consho_product', 6, 'en', $values);
+        }
+
+        self::assertSame(array_fill(0, 3, 'product 5 change'), TrackedWritesFactory::entries($this->connection));
     }
 
     public function testAnUnknownLanguageReadsAsEmptyString(): void
@@ -184,6 +205,6 @@ class TranslationStorageTest extends TestCase
 
     private function storage(): TranslationStorage
     {
-        return new TranslationStorage($this->connection);
+        return new TranslationStorage($this->connection, TrackedWritesFactory::create($this->connection));
     }
 }

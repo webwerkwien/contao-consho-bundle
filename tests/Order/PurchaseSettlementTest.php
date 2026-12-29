@@ -16,6 +16,7 @@ use Webwerkwien\ContaoConshoBundle\Order\PurchaseSettlement;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlerInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentHandlers;
 use Webwerkwien\ContaoConshoBundle\Payment\PaymentMethod;
+use Webwerkwien\ContaoConshoBundle\Tests\Change\TrackedWritesFactory;
 use Webwerkwien\ContaoConshoBundle\Tests\Dca\DcaSchema;
 
 /**
@@ -44,6 +45,7 @@ class PurchaseSettlementTest extends TestCase
         $this->settlement(statuses: $statuses)->settleIfNothingOpen(1, 3, $this->method(), 1_800_000_000);
 
         self::assertSame(1_800_000_000, (int) $this->connection->fetchOne('SELECT paymentSettledAt FROM tl_consho_order WHERE id = 1'));
+        self::assertSame(['order 1 change'], TrackedWritesFactory::entries($this->connection));
     }
 
     public function testEineBestellungMitOffenemBetragBleibtOffen(): void
@@ -58,6 +60,7 @@ class PurchaseSettlementTest extends TestCase
 
         self::assertNull($this->settlement($documents, $statuses, DocumentTrigger::OnPayment)->settleIfNothingOpen(1, 3, $this->method(), 1_800_000_000));
         self::assertSame('', (string) $this->connection->fetchOne('SELECT paymentSettledAt FROM tl_consho_order WHERE id = 1'));
+        self::assertSame([], TrackedWritesFactory::entries($this->connection));
     }
 
     /**
@@ -149,6 +152,7 @@ class PurchaseSettlementTest extends TestCase
 
         return new PurchaseSettlement(
             $this->connection,
+            TrackedWritesFactory::create($this->connection),
             $documents ?? $this->createStub(DocumentIssuerInterface::class),
             new PaymentHandlers($locator),
             $statuses ?? $this->createStub(OrderStatusAdvancer::class),
