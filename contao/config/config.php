@@ -143,6 +143,9 @@ $conshoBackendModules = [
             // "Erneut senden" at an order (C-9).
             'resendConfirmation' => [Webwerkwien\ContaoConshoBundle\Controller\Backend\OrderConfirmationBackendController::class, 'resend'],
 
+            // "E-Mail berichtigen" at an order.
+            'correctEmail' => [Webwerkwien\ContaoConshoBundle\Controller\Backend\OrderEmailBackendController::class, '__invoke'],
+
             // "Zahlungsziel verschieben" at an order (E8).
             'deferPayment' => [Webwerkwien\ContaoConshoBundle\Controller\Backend\PaymentDeferralBackendController::class, '__invoke'],
 

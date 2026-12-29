@@ -5,6 +5,16 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.9.26] – 2026-12-29
+
+### Added
+
+- **E-Mail berichtigen** in the list of orders: a mistyped address can be corrected at any time, also after the invoice — with prepayment the invoice is issued with the order, and until now it locked the address for good. The page asks for a reason, which goes into the system log with the user; the version of the order keeps the old address. All links to the order sent so far stop working, and the confirmation goes to the new address right away unless the box is unticked. Documents already issued and the customer account stay as they are. Needs the right to edit the order and its field **E-Mail**. `Order\OrderEmailCorrection` does the work.
+
+### Changed
+
+- **E-Mail** and **Land** (billing and delivery) are read-only on the order in every state, and saving refuses them too. Changing the country recalculated neither tax nor shipping costs; an order to the wrong country is cancelled and placed again. The address has its own page, see above.
+
 ## [0.9.25] – 2026-12-22
 
 ### Added

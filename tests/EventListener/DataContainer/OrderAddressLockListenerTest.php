@@ -45,7 +45,7 @@ final class OrderAddressLockListenerTest extends TestCase
         $fields = ['orderStatus' => ['inputType' => 'select', 'eval' => []]];
 
         foreach ([...OrderAddressLockListener::CUSTOMER_FIELDS, ...OrderAddressLockListener::SHIPPING_FIELDS] as $field) {
-            $fields[$field] = ['inputType' => str_ends_with($field, 'Country') ? 'select' : 'text', 'eval' => []];
+            $fields[$field] = ['inputType' => str_ends_with($field, 'State') ? 'select' : 'text', 'eval' => []];
         }
 
         $fields['remainderDeliveryDays'] = ['inputType' => 'text', 'eval' => []];
@@ -251,8 +251,8 @@ final class OrderAddressLockListenerTest extends TestCase
         $this->listener()($this->dc(5));
 
         $fields = $GLOBALS['TL_DCA']['tl_consho_order']['fields'];
-        self::assertTrue($fields['billingCountry']['eval']['disabled'] ?? false);
-        self::assertArrayNotHasKey('readonly', $fields['billingCountry']['eval']);
+        self::assertTrue($fields['billingState']['eval']['disabled'] ?? false);
+        self::assertArrayNotHasKey('readonly', $fields['billingState']['eval']);
         self::assertTrue($fields['billingStreet']['eval']['readonly'] ?? false);
         self::assertArrayNotHasKey('disabled', $fields['billingStreet']['eval']);
     }
@@ -324,9 +324,48 @@ final class OrderAddressLockListenerTest extends TestCase
         self::assertSame($values, $this->listener()->refuseFrozen($values, $this->dc(5)), 'Status und noch offene Lieferadresse');
         self::assertSame(['billingCity' => 'Graz'], $this->listener()->refuseFrozen(['billingCity' => 'Graz'], $this->dc(6)), 'eine andere Bestellung');
 
-        $this->expectExceptionObject(new \RuntimeException('Eingefroren (billingStreet, email)'));
+        $this->expectExceptionObject(new \RuntimeException('Eingefroren (billingStreet, phone)'));
 
-        $this->listener()->refuseFrozen(['orderStatus' => 3, 'billingStreet' => 'Neu 2', 'email' => 'neu@example.org'], $this->dc(5));
+        $this->listener()->refuseFrozen(['orderStatus' => 3, 'billingStreet' => 'Neu 2', 'phone' => '1'], $this->dc(5));
+    }
+
+    /**
+     * Without any document or delivery: the countries decided the tax and the
+     * shipping costs, and the address has a page of its own.
+     *
+     * @dataProvider festeFelder
+     */
+    public function testEMailUndLandLehntDasSpeichernImmerAb(string $field): void
+    {
+        $GLOBALS['TL_LANG']['tl_consho_order']['fieldsFixed'] = 'Fest';
+
+        $this->expectExceptionObject(new \RuntimeException('Fest ('.$field.')'));
+
+        $this->listener()->refuseFrozen(['billingStreet' => 'Neu 1', $field => 'x'], $this->dc(5));
+    }
+
+    /**
+     * @return iterable<string, array{0: string}>
+     */
+    public static function festeFelder(): iterable
+    {
+        yield 'E-Mail' => ['email'];
+        yield 'Land der Rechnung' => ['billingCountry'];
+        yield 'Land der Lieferung' => ['shippingCountry'];
+    }
+
+    /** In the DCA itself, not by a callback: "edit multiple" shows them locked too. */
+    public function testDieDcaZeigtDieFestenFelderGesperrt(): void
+    {
+        unset($GLOBALS['TL_DCA']);
+        $GLOBALS['TL_LANG']['tl_consho_order'] = [];
+        include __DIR__.'/../../../contao/dca/tl_consho_order.php';
+
+        foreach (OrderAddressLockListener::FIXED_FIELDS as $field) {
+            $config = $GLOBALS['TL_DCA']['tl_consho_order']['fields'][$field];
+
+            self::assertTrue($config['eval']['select' === $config['inputType'] ? 'disabled' : 'readonly'] ?? false, $field);
+        }
     }
 
     public function testDieCallbacksSindAngemeldet(): void

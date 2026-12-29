@@ -191,6 +191,10 @@ $GLOBALS['TL_DCA']['tl_consho_order'] = [
             // form with the request token, not a link any page could trigger.
             'resendConfirmation' => ['href' => 'key=resendConfirmation', 'icon' => 'resend.svg', 'method' => 'POST', 'primary' => false],
 
+            // A mistyped address: a page of its own, because it also ends the
+            // links sent so far (OrderEmailCorrection).
+            'correctEmail' => ['href' => 'key=correctEmail', 'icon' => 'bundles/contaoconsho/icons/email-correct.svg', 'primary' => false],
+
             // E8: a later payment term agreed with the customer — a page with
             // a form, like "Pausieren" at a subscription.
             'deferPayment' => ['href' => 'key=deferPayment', 'icon' => 'forward.svg', 'primary' => false],
@@ -616,5 +620,14 @@ foreach ($conshoOrderStrings as $conshoName => $conshoLength) {
     // fills these, and showColumns reads the label straight off the field.
     $GLOBALS['TL_DCA']['tl_consho_order']['fields'][$conshoName]['label'] = &$GLOBALS['TL_LANG']['tl_consho_order'][$conshoName];
 }
+
+/*
+ * Never edited here, whatever the order's state (OrderAddressLockListener,
+ * FIXED_FIELDS). Marked in the DCA itself, so that "edit multiple" shows them
+ * locked as well. A select is disabled: browsers ignore read-only on it.
+ */
+$GLOBALS['TL_DCA']['tl_consho_order']['fields']['email']['eval']['readonly'] = true;
+$GLOBALS['TL_DCA']['tl_consho_order']['fields']['billingCountry']['eval']['disabled'] = true;
+$GLOBALS['TL_DCA']['tl_consho_order']['fields']['shippingCountry']['eval']['disabled'] = true;
 
 unset($conshoOrderStrings, $conshoName, $conshoLength);

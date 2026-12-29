@@ -61,7 +61,7 @@ class EveryDeleteButtonAsksBeforeDeletingTest extends TestCase
      * where it does not apply, in the row as in the menu.
      */
     private const IN_THE_MENU = [
-        'tl_consho_order' => ['documents', 'entitlements', 'legal', 'show', 'resendConfirmation', 'deferPayment', 'versions'],
+        'tl_consho_order' => ['documents', 'entitlements', 'legal', 'show', 'resendConfirmation', 'correctEmail', 'deferPayment', 'versions'],
     ];
 
     protected function tearDown(): void

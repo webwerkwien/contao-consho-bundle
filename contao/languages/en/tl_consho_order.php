@@ -9,7 +9,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['member'] = ['Member', '"Guest" for a gue
 
 $GLOBALS['TL_LANG']['tl_consho_order']['firstname'] = ['First name', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['lastname'] = ['Last name', ''];
-$GLOBALS['TL_LANG']['tl_consho_order']['email'] = ['Email', ''];
+$GLOBALS['TL_LANG']['tl_consho_order']['email'] = ['Email', 'Correct a wrong address in the list of orders with "Correct email".'];
 $GLOBALS['TL_LANG']['tl_consho_order']['phone'] = ['Phone', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['company'] = ['Company', ''];
 
@@ -17,7 +17,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['billingStreet'] = ['Street and number', 
 $GLOBALS['TL_LANG']['tl_consho_order']['billingPostal'] = ['Postal code', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['billingCity'] = ['City', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['billingState'] = ['State', ''];
-$GLOBALS['TL_LANG']['tl_consho_order']['billingCountry'] = ['Country', ''];
+$GLOBALS['TL_LANG']['tl_consho_order']['billingCountry'] = ['Country', 'The country cannot be changed, because the tax depends on it. If the customer chose the wrong country, cancel the order and have them order again.'];
 
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingCompany'] = ['Company', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingFirstname'] = ['First name', ''];
@@ -27,7 +27,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['shippingPostal'] = ['Postal code', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingCity'] = ['City', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingState'] = ['State', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingPhone'] = ['Phone for the carrier', 'Only stored when the chosen shipping method needs it.'];
-$GLOBALS['TL_LANG']['tl_consho_order']['shippingCountry'] = ['Country', ''];
+$GLOBALS['TL_LANG']['tl_consho_order']['shippingCountry'] = ['Country', 'The country cannot be changed, because tax and shipping costs depend on it. If the customer chose the wrong country, cancel the order and have them order again.'];
 
 $GLOBALS['TL_LANG']['tl_consho_order']['vatId'] = ['VAT ID', 'As given for this order.'];
 $GLOBALS['TL_LANG']['tl_consho_order']['vatIdStatus'] = ['Check result', 'The state at the time of the order — not today\'s.'];
@@ -188,6 +188,25 @@ $GLOBALS['TL_LANG']['tl_consho_order']['deferRefused'] = [
     'notLater' => 'The new payment term must be after the current one.',
 ];
 
+// A mistyped address, corrected on a page of its own
+$GLOBALS['TL_LANG']['tl_consho_order']['correctEmail'] = ['Correct email', 'Correct the email address of order ID %s'];
+$GLOBALS['TL_LANG']['tl_consho_order']['emailLegend'] = 'Email address';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailExplain'] = 'All links to the order sent so far stop working. Documents already issued and the customer account stay as they are.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailVouchers'] = 'A gift voucher was issued from this order and can still be redeemed. Whoever has already received the code can go on using it. It is not sent again.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailNew'] = 'New email address';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailCurrent'] = 'The order currently has: %s';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailReason'] = 'Reason';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailReasonHelp'] = 'The reason is written to the system log. Do not enter names or addresses.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailSend'] = 'Send the order confirmation with a new link to the new address right away';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailSubmit'] = 'Correct';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailDone'] = 'The email address of order %s is now %s.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailRefused'] = [
+    'notCorrectable' => 'The customer data of this order has been anonymised.',
+    'invalid' => 'Please enter a valid email address.',
+    'unchanged' => 'The order already has this address.',
+    'noReason' => 'Please enter a reason.',
+];
+
 // D-1: a status must not claim what payments and deliveries do not bear out.
 $GLOBALS['TL_LANG']['tl_consho_order']['statusRefused'] = 'The status "%s" cannot be set: %s.';
 $GLOBALS['TL_LANG']['tl_consho_order']['digitalAddressUnconfirmed'] = 'The digital goods of this order went to %s — an address nobody has confirmed yet. Here the mail is the way of delivery: if the customer says nothing arrived, check the address first.';
@@ -269,6 +288,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['pricesNet'] = ['Shown net', 'The buyer w
 $GLOBALS['TL_LANG']['tl_consho_order']['entitlements'] = ['Entitlements', 'Entitlements from the digital lines of order ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['captureWithdrawal'] = ['Record withdrawal', 'Record withdrawal'];
 $GLOBALS['TL_LANG']['tl_consho_order']['addressesFrozen'] = 'These fields are locked: customer and billing address after an invoice, the delivery address after a delivery or a delivery note or where there are no goods to send, the period for the remainder after the invoice or once nothing is left to ship, and everything but the status in a status that locks or completes the order. An invoice is corrected by an invoice correction, not here.';
+$GLOBALS['TL_LANG']['tl_consho_order']['fieldsFixed'] = 'Email and country cannot be changed on the order. Correct the email address in the list of orders with "Correct email". If the country is wrong, cancel the order and have the customer order again.';
 $GLOBALS['TL_LANG']['tl_consho_order']['editNotice'] = 'Only %s can be edited here. Everything else is the state at the purchase.';
 $GLOBALS['TL_LANG']['tl_consho_order']['editNoticeSingle'] = 'Only %s can be edited here. Everything else is the state at the purchase.';
 $GLOBALS['TL_LANG']['tl_consho_order']['editNoticeAnd'] = ' and ';

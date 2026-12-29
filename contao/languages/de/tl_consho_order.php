@@ -9,7 +9,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['member'] = ['Mitglied', '„Gast“ bei 
 
 $GLOBALS['TL_LANG']['tl_consho_order']['firstname'] = ['Vorname', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['lastname'] = ['Nachname', ''];
-$GLOBALS['TL_LANG']['tl_consho_order']['email'] = ['E-Mail', ''];
+$GLOBALS['TL_LANG']['tl_consho_order']['email'] = ['E-Mail', 'Eine falsche Adresse wird in der Bestellliste über „E-Mail berichtigen“ geändert.'];
 $GLOBALS['TL_LANG']['tl_consho_order']['phone'] = ['Telefon', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['company'] = ['Firma', ''];
 
@@ -17,7 +17,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['billingStreet'] = ['Straße und Hausnumm
 $GLOBALS['TL_LANG']['tl_consho_order']['billingPostal'] = ['PLZ', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['billingCity'] = ['Ort', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['billingState'] = ['Bundesland', ''];
-$GLOBALS['TL_LANG']['tl_consho_order']['billingCountry'] = ['Land', ''];
+$GLOBALS['TL_LANG']['tl_consho_order']['billingCountry'] = ['Land', 'Das Land ist nicht änderbar, weil davon die Steuer abhängt. Bei einem falschen Land die Bestellung stornieren und den Kunden neu bestellen lassen.'];
 
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingCompany'] = ['Firma', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingFirstname'] = ['Vorname', ''];
@@ -27,7 +27,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['shippingPostal'] = ['PLZ', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingCity'] = ['Ort', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingState'] = ['Bundesland', ''];
 $GLOBALS['TL_LANG']['tl_consho_order']['shippingPhone'] = ['Telefon für den Paketdienst', 'Nur gespeichert, wenn die gewählte Versandart sie braucht.'];
-$GLOBALS['TL_LANG']['tl_consho_order']['shippingCountry'] = ['Land', ''];
+$GLOBALS['TL_LANG']['tl_consho_order']['shippingCountry'] = ['Land', 'Das Land ist nicht änderbar, weil davon Steuer und Versandkosten abhängen. Bei einem falschen Land die Bestellung stornieren und den Kunden neu bestellen lassen.'];
 
 $GLOBALS['TL_LANG']['tl_consho_order']['vatId'] = ['UID-Nummer', 'Wie sie bei dieser Bestellung angegeben wurde.'];
 $GLOBALS['TL_LANG']['tl_consho_order']['vatIdStatus'] = ['Prüfergebnis', 'Der Stand zum Zeitpunkt der Bestellung — nicht der heutige.'];
@@ -188,6 +188,25 @@ $GLOBALS['TL_LANG']['tl_consho_order']['deferRefused'] = [
     'notLater' => 'Das neue Zahlungsziel muss nach dem bisherigen liegen.',
 ];
 
+// A mistyped address, corrected on a page of its own
+$GLOBALS['TL_LANG']['tl_consho_order']['correctEmail'] = ['E-Mail berichtigen', 'Die E-Mail-Adresse der Bestellung ID %s berichtigen'];
+$GLOBALS['TL_LANG']['tl_consho_order']['emailLegend'] = 'E-Mail-Adresse';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailExplain'] = 'Alle Links zur Bestellung, die bisher verschickt wurden, werden damit ungültig. Bereits ausgestellte Belege und das Kundenkonto bleiben unverändert.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailVouchers'] = 'Aus der Bestellung ist ein Gutschein entstanden, der noch einlösbar ist. Wer den Code schon erhalten hat, kann ihn weiterhin verwenden. Er wird nicht noch einmal verschickt.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailNew'] = 'Neue E-Mail-Adresse';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailCurrent'] = 'Derzeit steht in der Bestellung: %s';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailReason'] = 'Grund';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailReasonHelp'] = 'Der Grund steht im Systemlog. Bitte keine Namen und keine Adressen nennen.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailSend'] = 'Bestellbestätigung mit neuem Link gleich an die neue Adresse senden';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailSubmit'] = 'Berichtigen';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailDone'] = 'Die E-Mail-Adresse der Bestellung %s ist jetzt %s.';
+$GLOBALS['TL_LANG']['tl_consho_order']['emailRefused'] = [
+    'notCorrectable' => 'Die Kundendaten dieser Bestellung sind anonymisiert.',
+    'invalid' => 'Bitte eine gültige E-Mail-Adresse eingeben.',
+    'unchanged' => 'Diese Adresse steht bereits in der Bestellung.',
+    'noReason' => 'Bitte einen Grund angeben.',
+];
+
 // D-1: a status must not claim what payments and deliveries do not bear out.
 $GLOBALS['TL_LANG']['tl_consho_order']['statusRefused'] = 'Der Status „%s" kann nicht gesetzt werden: %s.';
 $GLOBALS['TL_LANG']['tl_consho_order']['digitalAddressUnconfirmed'] = 'Die digitalen Güter dieser Bestellung gingen an %s — eine Adresse, die noch niemand bestätigt hat. Die Mail ist hier der Lieferweg: Meldet sich der Kunde, er habe nichts bekommen, zuerst die Adresse prüfen.';
@@ -270,6 +289,7 @@ $GLOBALS['TL_LANG']['tl_consho_order']['pricesNet'] = ['Netto angezeigt', 'Dem K
 $GLOBALS['TL_LANG']['tl_consho_order']['entitlements'] = ['Berechtigungen', 'Berechtigungen aus den digitalen Positionen der Bestellung ID %s'];
 $GLOBALS['TL_LANG']['tl_consho_order']['captureWithdrawal'] = ['Widerruf erfassen', 'Widerruf erfassen'];
 $GLOBALS['TL_LANG']['tl_consho_order']['addressesFrozen'] = 'Diese Felder sind gesperrt: Kunde und Rechnungsadresse nach einer Rechnung, die Lieferadresse nach einer Lieferung oder einem Lieferschein oder wenn keine Ware zu versenden ist, die Frist für die Restlieferung nach der Rechnung oder wenn nichts mehr zu liefern ist, und in einem Status, der die Bestellung sperrt oder abschließt, alles außer dem Status. Eine Rechnung wird mit einer Rechnungskorrektur berichtigt, nicht hier.';
+$GLOBALS['TL_LANG']['tl_consho_order']['fieldsFixed'] = 'E-Mail und Land sind an der Bestellung nicht änderbar. Die E-Mail-Adresse wird in der Bestellliste über „E-Mail berichtigen“ geändert. Bei einem falschen Land die Bestellung stornieren und den Kunden neu bestellen lassen.';
 $GLOBALS['TL_LANG']['tl_consho_order']['editNotice'] = 'Bearbeitbar sind hier nur %s. Alles andere ist der Stand beim Kauf.';
 $GLOBALS['TL_LANG']['tl_consho_order']['editNoticeSingle'] = 'Bearbeitbar ist hier nur %s. Alles andere ist der Stand beim Kauf.';
 $GLOBALS['TL_LANG']['tl_consho_order']['editNoticeAnd'] = ' und ';

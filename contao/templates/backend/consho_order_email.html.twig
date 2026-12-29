@@ -1,0 +1,52 @@
+{#
+  "E-Mail berichtigen" at an order. Rendered inside the back end frame by
+  OrderEmailBackendController; the form posts back to the same address with
+  Contao's request token.
+#}
+<div id="tl_buttons">
+    <a href="{{ back }}" class="header_back" accesskey="b">{{ lang.deferBack|default('Zurück') }}</a>
+</div>
+
+{# Contao's own HTML. #}
+{{ messages|raw }}
+
+{% if not correctable %}
+    <div class="tl_formbody_edit">
+        <fieldset class="tl_box">
+            <legend>{{ lang.emailLegend|default('E-Mail-Adresse') }}: {{ number }}</legend>
+            <p class="tl_info">{{ lang.emailRefused.notCorrectable|default('') }}</p>
+        </fieldset>
+    </div>
+{% else %}
+    <form action="{{ action }}" method="post" class="tl_form">
+        <div class="tl_formbody_edit">
+            <input type="hidden" name="FORM_SUBMIT" value="consho_order_email">
+            <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
+            <fieldset class="tl_box">
+                <legend>{{ lang.emailLegend|default('E-Mail-Adresse') }}: {{ number }}</legend>
+                <p class="tl_info">{{ lang.emailExplain|default('') }}{% if vouchers %} {{ lang.emailVouchers|default('') }}{% endif %}</p>
+                <div class="widget w50">
+                    <h3><label for="ctrl_consho_email">{{ lang.emailNew|default('Neue E-Mail-Adresse') }}</label></h3>
+                    <input type="email" name="consho_email" id="ctrl_consho_email" class="tl_text" maxlength="254" autocomplete="off" required>
+                    <p class="tl_help tl_tip">{{ lang.emailCurrent|default('%s')|format(current) }}</p>
+                </div>
+                <div class="widget w50">
+                    <h3><label for="ctrl_consho_reason">{{ lang.emailReason|default('Grund') }}</label></h3>
+                    <input type="text" name="consho_reason" id="ctrl_consho_reason" class="tl_text" maxlength="255" required>
+                    <p class="tl_help tl_tip">{{ lang.emailReasonHelp|default('') }}</p>
+                </div>
+                <div class="widget clr">
+                    <div class="tl_checkbox_single_container">
+                        <input type="checkbox" name="consho_send" id="ctrl_consho_send" class="tl_checkbox" value="1" checked>
+                        <label for="ctrl_consho_send">{{ lang.emailSend|default('Bestätigung senden') }}</label>
+                    </div>
+                </div>
+            </fieldset>
+        </div>
+        <div class="tl_formbody_submit">
+            <div class="tl_submit_container">
+                <button type="submit" class="tl_submit">{{ lang.emailSubmit|default('Berichtigen') }}</button>
+            </div>
+        </div>
+    </form>
+{% endif %}

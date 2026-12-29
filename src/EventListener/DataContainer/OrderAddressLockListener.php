@@ -20,6 +20,10 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
  * and the delivery note or invoice would tell two stories, and an invoice is
  * corrected by a document of its own, not by editing the order. So:
  *
+ * - e-mail and both countries: never editable here. The countries decided tax
+ *   and shipping costs, and nothing recalculates them; an order to another
+ *   country is a new order. The address is corrected by OrderEmailCorrection,
+ *   which also ends the links sent to the old one;
  * - delivery address and the carrier's phone: read-only once a delivery is
  *   recorded or a delivery note issued, or where no physical goods are left
  *   to ship — digital goods, services and vouchers go into no parcel the
@@ -57,15 +61,18 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 class OrderAddressLockListener
 {
     public const CUSTOMER_FIELDS = [
-        'firstname', 'lastname', 'email', 'phone', 'company',
-        'billingStreet', 'billingPostal', 'billingCity', 'billingState', 'billingCountry',
+        'firstname', 'lastname', 'phone', 'company',
+        'billingStreet', 'billingPostal', 'billingCity', 'billingState',
     ];
 
     public const SHIPPING_FIELDS = [
         'shippingCompany', 'shippingFirstname', 'shippingLastname',
-        'shippingStreet', 'shippingPostal', 'shippingCity', 'shippingState', 'shippingCountry',
+        'shippingStreet', 'shippingPostal', 'shippingCity', 'shippingState',
         'shippingPhone',
     ];
+
+    /** Never editable here; the DCA marks them itself. */
+    public const FIXED_FIELDS = ['email', 'billingCountry', 'shippingCountry'];
 
     public const REMAINDER_FIELD = 'remainderDeliveryDays';
 
@@ -106,6 +113,12 @@ class OrderAddressLockListener
     #[AsCallback(table: 'tl_consho_order', target: 'config.onbeforesubmit')]
     public function refuseFrozen(array $values, DataContainer $dc): array
     {
+        $fixed = array_values(array_intersect(array_keys($values), self::FIXED_FIELDS));
+
+        if ([] !== $fixed) {
+            throw new \RuntimeException(\sprintf('%s (%s)', $GLOBALS['TL_LANG']['tl_consho_order']['fieldsFixed'] ?? 'fieldsFixed', implode(', ', $fixed)));
+        }
+
         $changed = (int) $dc->id < 1 ? [] : array_values(array_intersect(array_keys($values), $this->locked($this->state((int) $dc->id))));
 
         if ([] !== $changed) {
