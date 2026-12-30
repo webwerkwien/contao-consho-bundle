@@ -69,9 +69,18 @@ final class RegistrationUsername
     }
 
     /**
+     * Whether the username is this address, so that it has to follow a
+     * changed one. A username the customer chose stays.
+     */
+    public static function isAddress(string $username, string $email): bool
+    {
+        return '' !== trim($email) && 0 === strcasecmp(trim($username), trim($email));
+    }
+
+    /**
      * Makes the address the member's username, where it can be one; returns
-     * why not otherwise. Also used when a customer changes their address
-     * (UsernameFollowsEmail).
+     * why not otherwise. Also used when an address changes
+     * (UsernameFollowsEmail, MemberEmailUpdate).
      */
     public function assign(int $id, string $email): string|null
     {

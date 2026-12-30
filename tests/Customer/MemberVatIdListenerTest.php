@@ -173,7 +173,50 @@ final class MemberVatIdListenerTest extends TestCase
         self::assertSame([['DE123456789', null]], $this->queries);
     }
 
+    /**
+     * Another system changes the VAT ID (block RA): checked with the shop's
+     * own, the groups added — and still marked as automatic, which a save in
+     * the back end would take away.
+     */
+    public function testVonAussenGeaendertWirdGeprueftUndDerVermerkBleibt(): void
+    {
+        $update = $this->vatIdUpdate();
+        $result = $update->change(5, 'de 987-654321', $update->requesterForShop(1), 200);
+
+        self::assertSame(VatIdStatus::Valid, $result?->status);
+        self::assertSame([['DE987654321', 'ATU11111111']], $this->queries);
+        self::assertSame('DE987654321', $this->connection->fetchOne('SELECT consho_vatId FROM tl_member WHERE id = 5'));
+        self::assertSame([['3', '8'], ['8']], [$this->member()['groups'], $this->member()['auto']]);
+
+        // Removed: no check, and the stored result goes with it.
+        self::assertNull($update->change(5, '', $update->requesterForShop(1), 300));
+        self::assertSame(1, $this->queryCount());
+        self::assertSame(['', ''], array_values($this->connection->fetchAssociative('SELECT consho_vatId, consho_vatIdStatus FROM tl_member WHERE id = 5') ?: []));
+        self::assertSame('', $update->requesterForShop(99));
+    }
+
+    /**
+     * @testWith ["DE12345678901234567890123456789012X"]
+     *           ["DE123&456"]
+     *           ["{{date}}"]
+     */
+    public function testKeineUidWirdNichtGespeichert(string $vatId): void
+    {
+        try {
+            $this->vatIdUpdate()->change(5, $vatId, '', 200);
+            self::fail('Stored: '.$vatId);
+        } catch (\InvalidArgumentException) {
+            self::assertSame('DE123456789', $this->connection->fetchOne('SELECT consho_vatId FROM tl_member WHERE id = 5'));
+            self::assertSame([], $this->queries);
+        }
+    }
+
     private function listener(): MemberVatIdListener
+    {
+        return new MemberVatIdListener($this->connection, $this->vatIdUpdate(), new RegistrationActivation($this->connection, $this->requests()));
+    }
+
+    private function vatIdUpdate(): MemberVatIdUpdate
     {
         $validator = new class($this) implements VatIdValidatorInterface {
             public function __construct(private readonly MemberVatIdListenerTest $test)
@@ -186,9 +229,7 @@ final class MemberVatIdListenerTest extends TestCase
             }
         };
 
-        $update = new MemberVatIdUpdate($this->connection, new MemberVatId($this->connection, $validator), new NetGroupAssigner($this->connection));
-
-        return new MemberVatIdListener($this->connection, $update, new RegistrationActivation($this->connection, $this->requests()));
+        return new MemberVatIdUpdate($this->connection, new MemberVatId($this->connection, $validator), new NetGroupAssigner($this->connection));
     }
 
     /**

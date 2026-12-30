@@ -4,6 +4,7 @@ namespace Webwerkwien\ContaoConshoBundle\Customer;
 
 use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
+use Webwerkwien\ContaoConshoBundle\Address\VatIdCheckResult;
 
 /**
  * Where a member's VAT ID is SET — registration, "Persönliche Daten", the back
@@ -23,10 +24,54 @@ final class MemberVatIdUpdate
     ) {
     }
 
-    public function update(int $memberId, string $requester, int $now): void
+    /**
+     * @return VatIdCheckResult|null null where the member has no VAT ID
+     */
+    public function update(int $memberId, string $requester, int $now): VatIdCheckResult|null
     {
-        $this->vatIds->ensure($memberId, $requester, false, $now);
+        $result = $this->vatIds->ensure($memberId, $requester, false, $now);
         $this->groups->assign($memberId, $now);
+
+        return $result;
+    }
+
+    /**
+     * A VAT ID reported by another system (block RA): stored and checked as
+     * in "Persönliche Daten". Not the back end's way (MemberVatIdListener::
+     * onBackendSubmit()), which takes the groups added automatically as
+     * confirmed by the operator — nobody has looked at them here.
+     *
+     * It asks VIES: not inside a transaction, which would hold its locks for
+     * as long as the answer takes.
+     *
+     * '' removes it. The result of the check is never taken from outside.
+     *
+     * @throws \InvalidArgumentException the VAT ID is too long, or holds other characters than letters and digits; nothing changed
+     */
+    public function change(int $memberId, string $vatId, string $requester, int $now): VatIdCheckResult|null
+    {
+        if (!self::isStorable($vatId)) {
+            throw new \InvalidArgumentException('A VAT ID has at most 32 letters and digits.');
+        }
+
+        $vatId = MemberVatId::normalize($vatId);
+
+        $this->connection->update('tl_member', ['consho_vatId' => $vatId, 'tstamp' => $now], ['id' => $memberId]);
+
+        return $this->update($memberId, $requester, $now);
+    }
+
+    public static function isStorable(string $vatId): bool
+    {
+        return 1 === preg_match('/^[A-Z0-9+*]{0,32}\z/', MemberVatId::normalize($vatId));
+    }
+
+    /**
+     * The shop's own VAT ID, which its checks are asked with.
+     */
+    public function requesterForShop(int $shopId): string
+    {
+        return (string) $this->connection->fetchOne('SELECT vatId FROM tl_consho_shop WHERE id = ?', [$shopId]);
     }
 
     /**

@@ -112,6 +112,7 @@ $GLOBALS['TL_LANG']['tl_consho_product']['stockBackorder'] = ['Auch ohne Bestand
 $GLOBALS['TL_LANG']['tl_consho_product']['stockWarning'] = ['Nur noch wenige ab', 'Bis zu diesem Bestand steht beim Artikel „nur noch wenige", und das Backend warnt. Bei Schlüsseln zählen die freien Codes abzüglich der offenen Bestellungen. 0: erst, wenn nichts mehr da ist.'];
 $GLOBALS['TL_LANG']['tl_consho_product']['stockQuantity'] = ['Bestand', 'Der Bestand dieses Artikels. Gebucht wird die Änderung gegenüber dem Wert beim Öffnen der Maske — ein Verkauf in der Zwischenzeit geht nicht verloren.'];
 $GLOBALS['TL_LANG']['tl_consho_product']['stockAvailableFrom'] = ['Wieder lieferbar ab', 'Wird bei einem nicht verfügbaren Artikel angezeigt. Leer: kein Datum.'];
+$GLOBALS['TL_LANG']['tl_consho_product']['stockLedElsewhere'] = 'Den Bestand führt „%s“. Er wird dort geändert, nicht im Shop. Verkäufe, Stornos und Rücksendungen bucht der Shop weiter.';
 $GLOBALS['TL_LANG']['tl_consho_product']['stockInvalid'] = 'Bitte beim Bestand eine Zahl eingeben.';
 
 // Block G (G-7): purchasing.

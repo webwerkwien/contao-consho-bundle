@@ -66,7 +66,7 @@ final class AccountFromOrderActivationTest extends TestCase
             $this->connection->insert('tl_member_group', ['id' => $id, 'name' => 'Gruppe '.$id]);
         }
         $this->connection->update('tl_consho_shop', ['netPriceGroups' => serialize(['8']), 'vatIdNetGroups' => 1], ['id' => 1]);
-        $this->connection->update('tl_member', ['consho_vatId' => 'DE123456789', 'consho_vatIdStatus' => 'valid'], ['id' => 5]);
+        $this->connection->update('tl_member', ['consho_vatId' => 'DE123456789', 'consho_vatIdChecked' => 'DE123456789', 'consho_vatIdStatus' => 'valid'], ['id' => 5]);
 
         $activation = new AccountFromOrderActivation(
             $this->connection,

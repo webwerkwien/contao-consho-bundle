@@ -48,10 +48,12 @@ class ServicePerformed
      */
     public function report(int $orderItemId, int $now): string
     {
+        // Before the transaction, see DeliveryReported::report().
+        $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_order_item WHERE id = ?', [$orderItemId]);
+
         $this->connection->beginTransaction();
 
         try {
-            $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_order_item WHERE id = ?', [$orderItemId]);
             $order = $orderId > 0 ? $this->orders->lockOrder($orderId) : null;
             $item = null === $order ? false : $this->connection->fetchAssociative('SELECT * FROM tl_consho_order_item WHERE id = ?', [$orderItemId]);
             $outcome = false === $item ? self::NOT_SERVICE : $this->check($item);

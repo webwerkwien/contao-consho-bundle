@@ -13,6 +13,7 @@ use Contao\CoreBundle\Framework\ContaoFramework;
 use Contao\CoreBundle\Security\ContaoCorePermissions;
 use Contao\DataContainer;
 use Contao\Message;
+use Contao\StringUtil;
 use Contao\System;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
@@ -26,6 +27,7 @@ use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Twig\Environment;
 use Webwerkwien\ContaoConshoBundle\Stock\PurchaseLists;
 use Webwerkwien\ContaoConshoBundle\Stock\StockBooking;
+use Webwerkwien\ContaoConshoBundle\Stock\StockLeaderInterface;
 
 /**
  * "Einkauf", its output and "Eingang" (Block G, G-7) — `key` actions of the
@@ -58,6 +60,7 @@ final class PurchaseBackendController
         private readonly RequestStack $requests,
         private readonly Environment $twig,
         private readonly UrlGeneratorInterface $router,
+        private readonly StockLeaderInterface|null $leader = null,
     ) {
     }
 
@@ -184,7 +187,7 @@ final class PurchaseBackendController
 
             null === $error
                 ? $this->message()->addConfirmation(\sprintf((string) ($lang['received'] ?? 'Receipt booked for %s.'), (string) $list['number']))
-                : $this->message()->addError((string) ($lang[$error] ?? $error));
+                : $this->message()->addError(\sprintf((string) ($lang[$error] ?? $error), StringUtil::specialchars((string) $this->leader?->ledBy())));
 
             throw new RedirectResponseException($request->getUri());
         }
@@ -194,6 +197,7 @@ final class PurchaseBackendController
             'action' => null === $request ? '' : $request->getUri(),
             'back' => $this->framework->getAdapter(System::class)->getReferer(),
             'lang' => $lang,
+            'ledBy' => $this->leader?->ledBy(),
             'itemStates' => $GLOBALS['TL_LANG']['tl_consho_purchase_item']['states'] ?? [],
             'list' => $list,
             'items' => array_map(static fn (array $item): array => [

@@ -17,6 +17,8 @@ class ManualStock
     public function __construct(
         private readonly StockRows $rows,
         private readonly StockBooking $booking,
+        // Optional for the tests; services.yaml always has an answer.
+        private readonly StockLeaderInterface|null $leader = null,
     ) {
     }
 
@@ -24,6 +26,8 @@ class ManualStock
      * @return string|null the quantity after, four decimals — or NULL when
      *                     the article keeps no stock by hand (not tracked,
      *                     a main product with variants, a key pool, unknown)
+     *
+     * @throws StockLedElsewhere another system keeps the stock
      */
     public function adjust(int $article, BigDecimal $delta, int $user, int $now): string|null
     {
@@ -38,6 +42,12 @@ class ManualStock
 
         if ($delta->isZero()) {
             return StockBooking::scaled($row['quantity']);
+        }
+
+        $ledBy = $this->leader?->ledBy();
+
+        if (null !== $ledBy) {
+            throw new StockLedElsewhere($ledBy);
         }
 
         return $this->booking->book($row['id'], $delta, StockReason::Manual, $now, $user);

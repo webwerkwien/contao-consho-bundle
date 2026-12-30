@@ -12,6 +12,7 @@ use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\OrderAddressLockListener;
 use Webwerkwien\ContaoConshoBundle\Order\DeliveryStateCalculator;
+use Webwerkwien\ContaoConshoBundle\Order\OrderAddressLock;
 use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReader;
 use Webwerkwien\ContaoConshoBundle\Order\PaymentStateCalculator;
 use Webwerkwien\ContaoConshoBundle\Tests\Withdrawal\WithdrawalSchema;
@@ -446,7 +447,7 @@ final class OrderAddressLockListenerTest extends TestCase
         // The real reader, not a stub: what counts as "left to ship" is its decision.
         $balances = new OrderBalanceReader($this->connection, new PaymentStateCalculator(), new DeliveryStateCalculator());
 
-        return new OrderAddressLockListener($this->connection, $requests, $framework, $balances);
+        return new OrderAddressLockListener($requests, $framework, new OrderAddressLock($this->connection, $balances));
     }
 
     private function dc(int $id): DataContainer

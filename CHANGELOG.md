@@ -5,6 +5,36 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.11.0] – 2026-12-30
+
+### Added
+
+- Groundwork for connecting other systems, such as an inventory management or accounting software. The shop itself
+  works as before; an extension that offers the interface uses these services:
+  - `Order\Read\OrderReader` reads an order in full, with or without the customer's personal data.
+  - `Catalog\Read\ProductReader` reads the products of a shop with variants, prices and titles in every language, and
+    `Document\Read\DocumentReader` the documents with their amounts per tax rate as they were issued.
+  - `Order\ExternalShipment` reports a shipment. It is refused for an order that is cancelled, anonymised, held by its
+    status, with an undecided withdrawal, or unpaid where the payment method is paid before shipping.
+  - `Order\OrderAddressLock` says which address fields of an order can still be changed, and why not;
+    `Order\ExternalAddressChange` changes them and keeps a version of the order.
+  - `Stock\ExternalStock` books a change or a count; what the shop sold since the count is taken into account.
+  - `Customer\MemberEmailUpdate` and `Customer\MemberVatIdUpdate::change()` change the e-mail address and the VAT ID of
+    a customer account with the same consequences as **Persönliche Daten**; `Customer\ExternalMember` reads and changes
+    an account that has an order in the shop.
+- The stock can be kept by another system. An extension says so through `Stock\StockLeaderInterface`; the stock field,
+  the goods receipt of purchase lists and `consho:stock:book` are then locked and name that system. Purchases,
+  cancellations and returns go on booking.
+- Stock movements know the reason **external**, for bookings by another system.
+
+### Fixed
+
+- Two clicks on **Als versandt melden** at the same moment could report a delivery twice, with two mails, on a database that
+  runs with MariaDB's default isolation level. The same went for resolving a refund made at the payment provider: two
+  operators at once could both record it. The second request now sees what the first one did.
+- The net price groups given for a verified VAT ID are no longer added if the customer changed the VAT ID while it was
+  being checked.
+
 ## [0.10.0] – 2026-12-29
 
 ### Before updating

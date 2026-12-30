@@ -112,6 +112,7 @@ $GLOBALS['TL_LANG']['tl_consho_product']['stockBackorder'] = ['Sell without stoc
 $GLOBALS['TL_LANG']['tl_consho_product']['stockWarning'] = ['Only a few from', 'Up to this stock the article reads "only a few left" and the back end warns. For keys the free codes less the open orders count. 0: only once nothing is left.'];
 $GLOBALS['TL_LANG']['tl_consho_product']['stockQuantity'] = ['Stock', 'The stock of this article. What is booked is the change against the figure when the form opened — a sale in between is not lost.'];
 $GLOBALS['TL_LANG']['tl_consho_product']['stockAvailableFrom'] = ['Available again from', 'Shown with an unavailable article. Empty: no date.'];
+$GLOBALS['TL_LANG']['tl_consho_product']['stockLedElsewhere'] = 'The stock is kept by "%s". Change it there, not in the shop. The shop goes on booking sales, cancellations and returns.';
 $GLOBALS['TL_LANG']['tl_consho_product']['stockInvalid'] = 'Please enter a number for the stock.';
 
 // Block G (G-7): purchasing.

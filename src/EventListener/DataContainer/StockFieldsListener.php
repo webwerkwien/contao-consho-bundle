@@ -7,12 +7,15 @@ use Brick\Math\Exception\MathException;
 use Contao\BackendUser;
 use Contao\CoreBundle\DependencyInjection\Attribute\AsCallback;
 use Contao\DataContainer;
+use Contao\StringUtil;
 use Doctrine\DBAL\Connection;
 use Symfony\Bundle\SecurityBundle\Security;
 use Symfony\Component\HttpFoundation\RequestStack;
 use Webwerkwien\ContaoConshoBundle\Catalog\ProductKind;
 use Webwerkwien\ContaoConshoBundle\Change\TrackedWrites;
 use Webwerkwien\ContaoConshoBundle\Stock\ManualStock;
+use Webwerkwien\ContaoConshoBundle\Stock\StockLeaderInterface;
+use Webwerkwien\ContaoConshoBundle\Stock\StockLedElsewhere;
 use Webwerkwien\ContaoConshoBundle\Stock\StockRows;
 
 /**
@@ -49,6 +52,8 @@ final class StockFieldsListener
         private readonly StockRows $rows,
         private readonly ManualStock $stock,
         private readonly Security $security,
+        // Optional for the tests; services.yaml always has an answer.
+        private readonly StockLeaderInterface|null $leader = null,
     ) {
     }
 
@@ -65,6 +70,19 @@ final class StockFieldsListener
         }
 
         $GLOBALS['TL_DCA']['tl_consho_product']['palettes']['default'] = $palette;
+
+        // In every form, "edit multiple" included: a read-only field is not
+        // submitted. ManualStock refuses what reaches it anyway.
+        $ledBy = $this->leader?->ledBy();
+
+        if (null !== $ledBy) {
+            $label = $GLOBALS['TL_LANG']['tl_consho_product']['stockQuantity'] ?? [];
+            $GLOBALS['TL_DCA']['tl_consho_product']['fields']['stockQuantity']['eval']['readonly'] = true;
+            $GLOBALS['TL_DCA']['tl_consho_product']['fields']['stockQuantity']['label'] = [
+                (string) ($label[0] ?? 'stockQuantity'),
+                self::ledElsewhere($ledBy),
+            ];
+        }
     }
 
     #[AsCallback(table: 'tl_consho_product', target: 'fields.stockQuantity.load')]
@@ -114,7 +132,11 @@ final class StockFieldsListener
             throw new \RuntimeException($GLOBALS['TL_LANG']['tl_consho_product']['stockInvalid'] ?? 'Please enter a number.');
         }
 
-        $this->stock->adjust($article, $entered->minus($before), $this->userId(), $now);
+        try {
+            $this->stock->adjust($article, $entered->minus($before), $this->userId(), $now);
+        } catch (StockLedElsewhere $refused) {
+            throw new \RuntimeException(self::ledElsewhere($refused->ledBy), 0, $refused);
+        }
 
         return null;
     }
@@ -245,6 +267,11 @@ final class StockFieldsListener
         $user = $this->security->getUser();
 
         return $user instanceof BackendUser ? (int) $user->id : 0;
+    }
+
+    private static function ledElsewhere(string $ledBy): string
+    {
+        return \sprintf($GLOBALS['TL_LANG']['tl_consho_product']['stockLedElsewhere'] ?? 'The stock is kept by "%s".', StringUtil::specialchars($ledBy));
     }
 
     private static function display(string $quantity): string

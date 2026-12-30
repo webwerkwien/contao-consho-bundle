@@ -30,6 +30,11 @@ services:
     Webwerkwien\ContaoConshoBundle\Catalog\FilterCountsInterface:
         alias: Webwerkwien\ContaoConshoBundle\Catalog\ProductQuery
 
+    # Who keeps the stock (block RA): the shop, unless an extension points this
+    # at its own service because another system does.
+    Webwerkwien\ContaoConshoBundle\Stock\StockLeaderInterface:
+        alias: Webwerkwien\ContaoConshoBundle\Stock\ShopLeadsStock
+
     # The basket asks for a line price through this name. Explicit, like the
     # filter counts above, so the place to override is written down rather than
     # left to autowiring's single-implementation guess.

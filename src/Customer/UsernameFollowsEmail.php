@@ -70,7 +70,7 @@ final class UsernameFollowsEmail implements ResetInterface
         $old = trim((string) $dc->email);
         $new = trim($value);
 
-        if ('' !== $old && '' !== $new && $new !== $old && 0 === strcasecmp(trim((string) $dc->username), $old)) {
+        if ('' !== $new && $new !== $old && RegistrationUsername::isAddress((string) $dc->username, $old)) {
             $this->pending[(int) $dc->id] = $new;
         } else {
             unset($this->pending[(int) $dc->id]);

@@ -51,6 +51,7 @@ $GLOBALS['TL_LANG']['tl_consho_purchase_list'] = array_replace($GLOBALS['TL_LANG
     'invalidItem' => 'A line does not belong to this list.',
     'receiveButton' => 'Book receipt',
     'unavailableWithRest' => 'With "Rest not deliverable" ticked, the whole rest cannot be entered as received as well. Enter what came (0 is fine) and tick it.',
+    'ledElsewhere' => 'The stock is kept by "%s". Please book the receipt there. Here only "Rest not deliverable" can be set.',
     'noStock' => 'An article on the list no longer keeps stock; its receipt cannot be booked.',
     'nothingToOrder' => 'Nothing is chosen.',
 ]);

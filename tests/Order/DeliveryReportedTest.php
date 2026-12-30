@@ -354,6 +354,38 @@ final class DeliveryReportedTest extends TestCase
         self::assertSame('empty', $this->reported()->report(1, 100)->outcome);
     }
 
+    /**
+     * The caller's question (ExternalShipment): asked with the locked order,
+     * a refusal leaves nothing behind — and it is not asked about a delivery
+     * already reported, or a repeated call would be refused for what the
+     * first one did.
+     */
+    public function testDieFrageDesAufrufersKannDieMeldungAblehnen(): void
+    {
+        $this->parcel(1, [1 => '2']);
+        $asked = [];
+
+        try {
+            $this->reported()->report(1, 100, true, function (array $order) use (&$asked): never {
+                $asked[] = [(int) $order['id'], $this->connection->isTransactionActive()];
+
+                throw new \RuntimeException('no');
+            });
+            self::fail('Reported.');
+        } catch (\RuntimeException $e) {
+            self::assertSame('no', $e->getMessage());
+        }
+
+        self::assertSame([[self::ORDER, true]], $asked);
+        self::assertFalse($this->connection->isTransactionActive());
+        self::assertSame([[], [], []], [$this->mails, $this->issued, $this->advanced]);
+        self::assertNull($this->connection->fetchOne('SELECT reportedAt FROM tl_consho_delivery WHERE id = 1'));
+
+        $this->reported()->report(1, 100);
+        $outcome = $this->reported()->report(1, 101, true, static fn () => self::fail('Asked again.'))->outcome;
+        self::assertSame('alreadyReported', $outcome);
+    }
+
     public function testZweimalMeldenSchicktEineMail(): void
     {
         $this->parcel(1, [1 => '2']);

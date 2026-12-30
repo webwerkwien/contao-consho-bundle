@@ -6,7 +6,8 @@
  * transaction as the change itself — a stock figure nobody can explain is the
  * thing this table exists to prevent.
  *
- * `reason`: order, cancellation, return, manual, receipt, replacement (StockReason).
+ * `reason`: order, cancellation, return, manual, receipt, replacement,
+ * external (StockReason).
  * `user`: the back end user for `manual`, 0 for Consho itself.
  * `withdrawalId` / `complaintId`: the withdrawal or complaint a return or a
  * replacement delivery belongs to, 0 otherwise.

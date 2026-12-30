@@ -17,6 +17,7 @@ use Webwerkwien\ContaoConshoBundle\Order\OrderBalanceReaderInterface;
 use Webwerkwien\ContaoConshoBundle\Payment\CashOnDeliveryHandler;
 use Webwerkwien\ContaoConshoBundle\Payment\CorrectionRow;
 use Webwerkwien\ContaoConshoBundle\Payment\InvoicePaymentHandler;
+use Webwerkwien\ContaoConshoBundle\Payment\PaidBeforeShipping;
 use Webwerkwien\ContaoConshoBundle\Payment\PrepaymentHandler;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionBiller;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionCalendar;
@@ -343,10 +344,9 @@ final class DbalDocumentSource implements DocumentSourceInterface
             // is paid before the goods go out and names no term.
             'dueDays' => InvoicePaymentHandler::getType() === (string) ($row['type'] ?? '') ? InvoicePaymentHandler::dueDays($settings) : null,
             'meansCode' => self::meansCode((string) ($row['type'] ?? ''), $details),
-            // L-1: paid before the goods go out — every method but a purchase
-            // on account and cash on delivery. An invoice issued before
-            // shipping then covers an advance payment (UStR 2000 Rz 1524).
-            'advance' => !\in_array((string) ($row['type'] ?? ''), [InvoicePaymentHandler::getType(), CashOnDeliveryHandler::getType()], true),
+            // L-1: an invoice issued before shipping then covers an advance
+            // payment (UStR 2000 Rz 1524).
+            'advance' => PaidBeforeShipping::appliesTo((string) ($row['type'] ?? '')),
         ];
     }
 

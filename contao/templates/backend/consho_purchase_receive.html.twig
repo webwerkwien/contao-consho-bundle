@@ -14,6 +14,10 @@
 <div class="tl_formbody_edit consho-purchase-page">
     <h2 class="sub_headline">{{ list.number }}</h2>
 
+    {% if ledBy %}
+        <p class="tl_info">{{ l.ledElsewhere|default('The stock is kept by "%s".')|format(ledBy) }}</p>
+    {% endif %}
+
     <form action="{{ action }}" method="post">
         <input type="hidden" name="REQUEST_TOKEN" value="{{ contao.request_token }}">
 
@@ -37,7 +41,7 @@
                         <td class="tl_file_list"></td>
                         <td class="tl_file_list"></td>
                     {% else %}
-                        <td class="tl_file_list"><input type="text" inputmode="decimal" class="tl_text consho-quantity" name="received[{{ item.id }}]" value="{{ item.rest }}" aria-label="{{ l.colReceiveNow|default('jetzt erhalten') }}: {{ item.title }}"></td>
+                        <td class="tl_file_list"><input type="text" inputmode="decimal" class="tl_text consho-quantity" name="received[{{ item.id }}]" value="{{ ledBy ? '0' : item.rest }}"{% if ledBy %} readonly{% endif %} aria-label="{{ l.colReceiveNow|default('jetzt erhalten') }}: {{ item.title }}"></td>
                         <td class="tl_file_list"><input type="checkbox" class="tl_checkbox" name="unavailable[{{ item.id }}]" value="1" onchange="if (this.checked) { this.form.elements['received[{{ item.id }}]'].value = '0'; }" aria-label="{{ l.colUnavailable|default('Rest nicht lieferbar') }}: {{ item.title }}"></td>
                     {% endif %}
                 </tr>
@@ -45,7 +49,7 @@
             </tbody>
         </table>
 
-        <p class="tl_help">{{ l.receiveHint|default('Vorbelegt ist, was noch offen ist. „Rest nicht lieferbar" schließt die Zeile; der Artikel erscheint im nächsten Einkauf wieder.') }}</p>
+        {% if not ledBy %}<p class="tl_help">{{ l.receiveHint|default('Vorbelegt ist, was noch offen ist. „Rest nicht lieferbar" schließt die Zeile; der Artikel erscheint im nächsten Einkauf wieder.') }}</p>{% endif %}
 
         <div class="tl_submit_container">
             <button type="submit" class="tl_submit">{{ l.receiveButton|default('Eingang buchen') }}</button>

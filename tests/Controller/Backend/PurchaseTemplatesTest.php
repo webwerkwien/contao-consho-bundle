@@ -44,7 +44,15 @@ class PurchaseTemplatesTest extends TestCase
             ['id' => 6, 'title' => 'Rucksack', 'sku' => '', 'supplier' => '', 'quantity' => '4', 'received' => '0', 'rest' => '4', 'state' => 'unavailable', 'done' => true],
         ]]);
         self::assertStringContainsString($receiveButton, $receive);
+        self::assertStringContainsString('name="received[5]" value="12" aria-label', $receive);
         self::assertStringContainsString((string) $items['unavailable'], $receive, 'Zustände der Positionen, nicht der Liste (L1)');
+
+        // Another system keeps the stock (block RA): nothing prefilled, and the page says who.
+        $led = $twig->render('@Contao/backend/consho_purchase_receive.html.twig', ['messages' => '', 'action' => '/contao', 'back' => '/contao', 'lang' => $list, 'itemStates' => $items, 'list' => $row, 'ledBy' => 'WAWI <1>', 'items' => [
+            ['id' => 5, 'title' => 'Wanderstock', 'sku' => 'WS', 'supplier' => 'Bergsport', 'quantity' => '18', 'received' => '6', 'rest' => '12', 'state' => 'partial', 'done' => false],
+        ]]);
+        self::assertStringContainsString('name="received[5]" value="0" readonly', $led);
+        self::assertStringContainsString('WAWI &lt;1&gt;', $led);
 
         $output = $twig->render('@Contao/backend/consho_purchase_output.html.twig', ['lang' => $list, 'list' => $row, 'back' => '/contao', 'url' => '/contao?do=consho_stock&id=1', 'saved' => true, 'then' => 'csv']);
         self::assertStringContainsString('EK-0001', $output);

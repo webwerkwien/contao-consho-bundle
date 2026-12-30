@@ -35,6 +35,8 @@ class PurchaseLists
     public function __construct(
         private readonly Connection $connection,
         private readonly StockBooking $booking,
+        // Optional for the tests; services.yaml always has an answer.
+        private readonly StockLeaderInterface|null $leader = null,
     ) {
     }
 
@@ -193,7 +195,9 @@ class PurchaseLists
     }
 
     /**
-     * Records what came (E3) and books it into stock.
+     * Records what came (E3) and books it into stock — refused while another
+     * system keeps the stock, which books the receipt itself. A rest can still
+     * be marked as not deliverable, so that an open list can be closed.
      *
      * @param array<int, string> $received    item id => pieces that came now
      * @param array<int, bool>   $unavailable item id => the supplier cannot deliver the rest
@@ -202,7 +206,9 @@ class PurchaseLists
      */
     public function receive(int $listId, array $received, array $unavailable, int $user, int $now): string|null
     {
-        return $this->connection->transactional(function () use ($listId, $received, $unavailable, $user, $now): string|null {
+        $ledElsewhere = null !== $this->leader?->ledBy();
+
+        return $this->connection->transactional(function () use ($listId, $received, $unavailable, $user, $now, $ledElsewhere): string|null {
             $items = $this->connection->fetchAllAssociativeIndexed(
                 'SELECT id, article, quantity, received, state FROM tl_consho_purchase_item WHERE pid = ? FOR UPDATE',
                 [$listId],
@@ -224,6 +230,10 @@ class PurchaseLists
 
                 if ($amount->isNegative() || $amount->isGreaterThan($rest) || (\in_array($item['state'], ['received', 'unavailable'], true) && !$amount->isZero())) {
                     return 'invalidQuantity';
+                }
+
+                if ($ledElsewhere && $amount->isPositive()) {
+                    return 'ledElsewhere';
                 }
 
                 // "Rest nicht lieferbar" with the whole rest entered as come

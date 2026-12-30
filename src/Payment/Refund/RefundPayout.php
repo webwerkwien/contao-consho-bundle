@@ -769,11 +769,12 @@ class RefundPayout
             return false;
         }
 
+        // Before the transaction, see DeliveryReported::report().
+        $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_payment WHERE id = ?', [$rowId]);
+
         $this->connection->beginTransaction();
 
         try {
-            $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_payment WHERE id = ?', [$rowId]);
-
             if ($orderId < 1 || null === $this->orders->lockOrder($orderId)) {
                 $this->connection->commit();
 
@@ -864,10 +865,12 @@ class RefundPayout
      */
     public function recordForeign(int $eventId, int $now, string $by = '', \Closure|null $alongside = null): string|null
     {
+        $orderId = $this->orderOfEvent($eventId);
+
         $this->connection->beginTransaction();
 
         try {
-            $event = $this->openRefund($eventId);
+            $event = $this->openRefund($orderId, $eventId);
 
             if (null === $event) {
                 $this->connection->commit();
@@ -963,10 +966,12 @@ class RefundPayout
      */
     public function assignForeign(int $eventId, int $rowId, int $now, string $by = ''): string|null
     {
+        $orderId = $this->orderOfEvent($eventId);
+
         $this->connection->beginTransaction();
 
         try {
-            $event = $this->openRefund($eventId);
+            $event = $this->openRefund($orderId, $eventId);
 
             if (null === $event) {
                 $this->connection->commit();
@@ -995,14 +1000,20 @@ class RefundPayout
     }
 
     /**
+     * Call it before the transaction, see DeliveryReported::report().
+     */
+    private function orderOfEvent(int $eventId): int
+    {
+        return (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_provider_event WHERE id = ?', [$eventId]);
+    }
+
+    /**
      * An open foreign refund, with its order locked; call in a transaction.
      *
      * @return array<string, mixed>|null
      */
-    private function openRefund(int $eventId): array|null
+    private function openRefund(int $orderId, int $eventId): array|null
     {
-        $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_provider_event WHERE id = ?', [$eventId]);
-
         if ($orderId < 1 || null === $this->orders->lockOrder($orderId)) {
             return null;
         }

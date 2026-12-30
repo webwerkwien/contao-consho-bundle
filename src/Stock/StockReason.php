@@ -24,4 +24,7 @@ enum StockReason: string
 
     /** Sent out with a replacement delivery for a complaint (RK-5). */
     case Replacement = 'replacement';
+
+    /** Booked by another system (block RA). */
+    case External = 'external';
 }

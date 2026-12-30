@@ -88,16 +88,20 @@ class DeliveryReported
      * @param bool $mail false for the electronic release (F-4): it rides on
      *                   a mail of its own, and "Versendet" would name a parcel
      *                   that does not exist
+     * @param (\Closure(array<string, string>): void)|null $check asked with the locked order before anything is written, for a delivery not reported yet; throws to refuse
      */
-    public function report(int $deliveryId, int $now, bool $mail = true): DeliveryReport
+    public function report(int $deliveryId, int $now, bool $mail = true, \Closure|null $check = null): DeliveryReport
     {
         $invoiceId = null;
         $deliveryNoteId = null;
 
+        // Before the transaction: its first plain read fixes what it sees
+        // (REPEATABLE READ), and that has to be the state after the lock.
+        $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_delivery WHERE id = ?', [$deliveryId]);
+
         $this->connection->beginTransaction();
 
         try {
-            $orderId = (int) $this->connection->fetchOne('SELECT pid FROM tl_consho_delivery WHERE id = ?', [$deliveryId]);
             $order = $orderId > 0 ? $this->orders->lockOrder($orderId) : null;
 
             // Read under the lock: two reports of the same delivery wait here.
@@ -113,6 +117,10 @@ class DeliveryReported
                 $this->connection->commit();
 
                 return DeliveryReport::alreadyReported();
+            }
+
+            if (null !== $check) {
+                $check($order);
             }
 
             $items = $this->itemsOf($deliveryId);

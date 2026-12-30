@@ -18,8 +18,13 @@ use Symfony\Component\DependencyInjection\Reference;
 use Symfony\Component\Routing\Generator\UrlGeneratorInterface;
 use Webwerkwien\ContaoConshoBundle\Cart\ShopPageUrls;
 use Webwerkwien\ContaoConshoBundle\Controller\Backend\MoneyFlowBackendController;
+use Webwerkwien\ContaoConshoBundle\Controller\Backend\PurchaseBackendController;
 use Webwerkwien\ContaoConshoBundle\Customer\MySubscriptionsFlow;
+use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\StockFieldsListener;
 use Webwerkwien\ContaoConshoBundle\EventListener\DataContainer\SubscriptionListLabelListener;
+use Webwerkwien\ContaoConshoBundle\Stock\ManualStock;
+use Webwerkwien\ContaoConshoBundle\Stock\PurchaseLists;
+use Webwerkwien\ContaoConshoBundle\Stock\StockLeaderInterface;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionAgreedPrice;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionBiller;
 use Webwerkwien\ContaoConshoBundle\Subscription\SubscriptionLifecycleRun;
@@ -115,6 +120,14 @@ class OptionalCollaboratorsAreWiredTest extends TestCase
         self::assertSame(SubscriptionPriceOfferRun::class, $this->argument(MySubscriptionsFlow::class, '$prices'));
         self::assertSame(ShopPageUrls::class, $this->argument(SubscriptionPriceOfferRun::class, '$pageUrls'));
         self::assertSame(Connection::class, $this->argument(SubscriptionListLabelListener::class, '$connection'));
+    }
+
+    /** Without an answer the shop would book beside the system that keeps the stock. */
+    public function testWerDenBestandFuehrtWirdUeberallGefragt(): void
+    {
+        foreach ([ManualStock::class, PurchaseLists::class, StockFieldsListener::class, PurchaseBackendController::class] as $service) {
+            self::assertSame(StockLeaderInterface::class, $this->argument($service, '$leader'), $service);
+        }
     }
 
     private function argument(string $service, string $name): string|null

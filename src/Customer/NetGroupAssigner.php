@@ -52,11 +52,16 @@ final class NetGroupAssigner
 
         for ($attempt = 0; $attempt < 3; ++$attempt) {
             $member = $this->connection->fetchAssociative(
-                \sprintf('SELECT %s AS grp, consho_vatIdStatus, consho_netGroupsAuto FROM tl_member WHERE id = ?', $groupsColumn),
+                \sprintf('SELECT %s AS grp, consho_vatId, consho_vatIdChecked, consho_vatIdStatus, consho_netGroupsAuto FROM tl_member WHERE id = ?', $groupsColumn),
                 [$memberId],
             );
 
             if (false === $member || 'valid' !== $member['consho_vatIdStatus']) {
+                return [];
+            }
+
+            // Changed since the check: valid was said of another VAT ID.
+            if (MemberVatId::normalize((string) $member['consho_vatIdChecked']) !== MemberVatId::normalize((string) $member['consho_vatId'])) {
                 return [];
             }
 

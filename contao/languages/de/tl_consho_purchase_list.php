@@ -51,6 +51,7 @@ $GLOBALS['TL_LANG']['tl_consho_purchase_list'] = array_replace($GLOBALS['TL_LANG
     'invalidItem' => 'Eine Position gehört nicht zu dieser Liste.',
     'receiveButton' => 'Eingang buchen',
     'unavailableWithRest' => 'Ist „Rest nicht lieferbar" angehakt, darf nicht zugleich der ganze Rest als erhalten eingetragen sein. Eintragen, was kam (auch 0), und das Häkchen setzen.',
+    'ledElsewhere' => 'Den Bestand führt „%s“. Den Wareneingang bitte dort buchen. Hier lässt sich nur „Rest nicht lieferbar“ setzen.',
     'noStock' => 'Ein Artikel der Liste führt keinen Bestand mehr; sein Eingang kann nicht gebucht werden.',
     'nothingToOrder' => 'Es ist nichts ausgewählt.',
 ]);

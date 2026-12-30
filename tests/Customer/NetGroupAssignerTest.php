@@ -36,7 +36,15 @@ final class NetGroupAssignerTest extends TestCase
         $this->connection->insert('tl_consho_shop', ['id' => 1, 'title' => 'A', 'netPriceGroups' => serialize(['7', '8']), 'vatIdNetGroups' => 1]);
         $this->connection->insert('tl_consho_shop', ['id' => 2, 'title' => 'B', 'netPriceGroups' => serialize(['9']), 'vatIdNetGroups' => 0]);
         $this->logger = new InfoSpyLogger();
-        $this->connection->insert('tl_member', ['id' => 5, 'username' => 'kunde', '"groups"' => serialize(['3']), 'consho_vatIdStatus' => 'valid']);
+        $this->connection->insert('tl_member', ['id' => 5, 'username' => 'kunde', '"groups"' => serialize(['3']), 'consho_vatId' => 'de 123', 'consho_vatIdChecked' => 'DE123', 'consho_vatIdStatus' => 'valid']);
+    }
+
+    /** Changed while the old one was being checked. */
+    public function testEinErgebnisFuerEineAndereUidGibtKeineGruppen(): void
+    {
+        $this->connection->update('tl_member', ['consho_vatId' => 'DE999'], ['id' => 5]);
+
+        self::assertSame([], $this->assigner()->assign(5, self::NOW));
     }
 
     public function testFuegtDieGruppenDerShopsMitSchalterHinzu(): void

@@ -243,21 +243,21 @@ final class DeliveryContents
     }
 
     /**
-     * A new delivery of the order with these items, shipped "now" until
+     * A new delivery of the order with these items, shipped "now" unless
      * somebody says otherwise. For a complaint it is a replacement (RK-5).
      *
      * @param array<int, string> $items order item id => quantity
      *
      * @return int the delivery's id
      */
-    public function create(int $orderId, array $items, int $now, int $complaintId = 0): int
+    public function create(int $orderId, array $items, int $now, int $complaintId = 0, string $carrier = '', string $trackingNumber = '', int|null $shippedAt = null): int
     {
         $this->writes->insert('tl_consho_delivery', [
             'pid' => $orderId,
             'tstamp' => $now,
-            'shippedAt' => $now,
-            'carrier' => '',
-            'trackingNumber' => '',
+            'shippedAt' => $shippedAt ?? $now,
+            'carrier' => $carrier,
+            'trackingNumber' => $trackingNumber,
             'complaint' => $complaintId,
         ]);
 
