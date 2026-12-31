@@ -323,6 +323,10 @@ enum ConfigurationFinding: string
     case BusinessShopOpen = 'businessShopOpen';
     case BusinessWithdrawalPageSet = 'businessWithdrawalPageSet';
 
+    // Another system that is told of changes has not taken any for days. The
+    // extension with the interface reports it.
+    case WebhookNotDelivered = 'webhookNotDelivered';
+
     /**
      * The back end modules in which the finding is put right (H1): a user sees it if they may open ONE of them. An empty
      * list is for what no module repairs — a console command, an environment
@@ -348,6 +352,8 @@ enum ConfigurationFinding: string
             self::RetentionPeriodMissing, self::AutomaticStatusCancels, self::ShopWithoutOrderStatus, self::EInvoiceIncomplete,
             self::InvoicingOff, self::InvoiceProviderMissing => ['consho_shop'],
             self::MailTransportMissing, self::SenderDomainMismatch => ['consho_shop', 'consho_mail'],
+            // The module of the extension: without it there is no such finding.
+            self::WebhookNotDelivered => ['consho_connect_key'],
             self::ShippingPriceMissing, self::ShippingMethodMissing, self::AgeGateMissing,
             self::DeliveryCountryWithoutShipping => ['consho_shop', 'consho_shipping'],
             self::PaymentMethodMissing, self::SubscriptionBillingMethodMissing => ['consho_shop', 'consho_payment'],
@@ -821,6 +827,9 @@ enum ConfigurationFinding: string
             // Orders went without invoice, status and mail until the cron
             // asked; the next ones too, until the address is right. A warning.
             self::PaymentWithoutWebhook => true,
+
+            // The other system works with old orders and stocks. A warning.
+            self::WebhookNotDelivered => true,
 
             // An order waits for money that may never come; the provider
             // decides, but someone should look. A warning.

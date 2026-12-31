@@ -5,6 +5,13 @@ Alle nennenswerten Änderungen an diesem Paket.
 Das Format orientiert sich an [Keep a Changelog](https://keepachangelog.com/de/1.1.0/),
 die Versionierung an [Semantic Versioning](https://semver.org/lang/de/).
 
+## [0.11.1] – 2026-12-31
+
+### Added
+
+- A warning on the start page and in `consho:check` for an extension to report: another system has not taken any changes
+  for days.
+
 ## [0.11.0] – 2026-12-30
 
 ### Added

@@ -296,7 +296,8 @@ class BackendSystemMessagesListenerTest extends TestCase
         // Contao's own: site structure, articles, and the themes with their front end modules (Nachlese KA5),
         // the file manager (block GARAN: a label in a folder that is not public),
         // and the members (net price groups from a verified VAT ID).
-        $modules = [...$matches[1], 'page', 'article', 'themes', 'files', 'member'];
+        // and the module of the extension that reports its own finding.
+        $modules = [...$matches[1], 'page', 'article', 'themes', 'files', 'member', 'consho_connect_key'];
 
         foreach (ConfigurationFinding::cases() as $finding) {
             foreach ($finding->fixedIn() as $module) {
